@@ -1,0 +1,103 @@
+# The desktop app
+
+A window around the one server, with a row of tabs and one page of the app per tab. Proven on
+Linux only, and not a thing to hand to someone else yet.
+
+## Run it
+
+```sh
+pnpm build
+pnpm desktop       # cargo run in src-tauri: builds the shell, opens the window
+```
+
+A Tauri window around the one server of [server.md](server.md) (`src-tauri/`, Rust; it needs
+Rust's cargo on the PATH).
+It opens at once on a small bundled page, starts `server/start.ts` with the data in the
+system's folder for the app (`~/.local/share/com.simon-lund.tiles/data` on Linux, or
+`TILES_DATA_DIR`), and moves to the app when the server says it is open. Quitting stops the
+server and its database; so does killing the app (Linux). Opening it a second time brings the
+first window forward. Its own ports are 47610 (the app, and `http://localhost:47610/mcp` for
+agents) and 47611, 47612 (the database), fixed so that what the browser keeps and the address
+an agent was given stay valid.
+
+- **The window** (`src/routes/desktop/_lib/desktop-window.svelte`): at the left, full
+  height, the rail, the window's own and one for all tabs. Beside it the row of tabs, and
+  under the row one page of the app per tab, each in a frame of its own and drawn without a
+  rail (the server knows a page is fetched for a frame from the request's `Sec-Fetch-Dest`,
+  which WebKitGTK sends as Chrome does; a browser that does not say is found out once the
+  page runs). The rail acts on the tab in front: a place opens there (Ctrl click or the
+  middle button: in a tab of its own), Search and Settings open over that tab's page, and
+  the rail marks where that tab is. In the window the rail also carries Back and Forward.
+  The window's own page never goes anywhere: a move away from it is shown in the tab in
+  front instead.
+- **Tabs** (rules in `src/lib/desktop/tabs.ts`, what window and tab tell each other in
+  `bridge.ts`): a tab keeps its scroll place, what was typed and its Undo while another is in
+  front. „+“ or Ctrl T opens a tab on Home; a plain click opens a tile in the tab itself,
+  Ctrl click or the middle button in a tab behind it (with Shift, in front); Ctrl W, the
+  middle button on a tab or Delete on it closes it; Ctrl Tab steps. The tabs come back after
+  a restart. Back undoes the last move in the window, and the tab it happened in comes to the
+  front. The same page works in a browser at `/desktop`, which is how the browser tests
+  drive it. Search or Settings, opened over a tab's page, do not cover the rail.
+- **More tabs than fit:** they shrink to 104px each, then the row scrolls inside itself and
+  never pushes its end („+“, the window's keys) out of the window. The tab in front is
+  brought into view, a plain wheel over the row moves it sideways, and an end where tabs go
+  on fades out. A page that only says a new name or address does not move a row someone
+  scrolled.
+- **A tab moves to another place** by dragging it: it comes to the front and follows the
+  pointer, the others step aside once it covers more than half of them, and near an end of a
+  scrolling row the row is carried along. The tab holds the pointer, so the drag goes on over
+  the pages under the row; Escape puts it back. The same from the keyboard, for the tab in
+  front: Ctrl (⌘) Shift Page Up and Page Down, in the row and from inside a page (listed in
+  the `?` sheet). A moved tab keeps its page: frames never change their order. Built on
+  pointer events, not on the browser's drag and drop: on Windows that one does not reach a
+  page in a Tauri window while the shell's own handler for dropped files is on, which is
+  Tauri's default and what this shell leaves (Tauri's note on `dragDropEnabled`). Not built:
+  dragging with a finger (a touch scrolls the row), a tab dragged out into a window of its own.
+- **Tabs without a screen** (`src/lib/headless/tabs`): the rules of the row
+  in plain TypeScript, with no DOM and no framework, so that others can build their own row
+  on them. `list.ts` is the row as data (`activated`, `stepped`, `moved`, `shifted`);
+  `reorder.ts` is a drag as numbers: the caller measures its tabs and feeds the pointer in,
+  and gets back how far the dragged tab is from its place, which tabs stand aside, and the
+  place it lands on. Nothing in the folder imports from outside it
+  (`tests/headless.test.ts`), so it can become a package of its own; its README lists what is
+  still in this app's code. This app's row (`tab-strip.svelte`) is one screen built on it.
+- **The row of tabs is the window's title bar.** The system's title bar is gone (on a Mac
+  its three buttons stay, over the row's start): the row's free room moves the window, and at
+  its end are the keys to minimise, maximise and close; the rail's head, in the same strip,
+  moves the window too. That is all the pages may ask of the
+  shell (`src-tauri/capabilities/default.json`: move, minimise, maximise, close; no files, no
+  shell, no menus, no other windows), and only the window's own page has the bridge to ask
+  with: inside a page tile's sandboxed frame there is none. The window goes to this app's own
+  address and nowhere else; another site's address is refused and nothing is opened for it.
+- **A firewall that asks about new programs** (it can deny the new binary): the shell learns
+  from the server's log that the app is open, so the program itself needs no connection. The
+  window's requests are the system web view's. The server needs the network once, on its first
+  start on a machine without the database program: Node fetches the program from github.com
+  and `release-assets.githubusercontent.com`, where GitHub keeps the file, and the bundled
+  page says so while it does (the shell reads the server's log for it).
+- **Proven** (Linux, WebKitGTK 2.52, on a virtual display): the window draws the app and the
+  tabs; a second launch ends by itself; the app killed with `kill -9` takes its server and
+  database with it; the server killed, then a new start, comes up; a start that fails shows
+  why and where the log is; a tile's Download lands in the Downloads folder, under its own
+  name (the shell says where on its error stream, the window does not). A hostile page tile
+  (the browser test's, with more ways out) got no HTTP request to another server, could not
+  read the app's page or the window's, had no storage, and saw no Tauri object; and the
+  window takes a tab's words from its tabs' own pages only, not from a frame inside one
+  (`e2e/desktop.e2e.ts`). The tabs themselves are proven in Chrome (`e2e/desktop.e2e.ts`, with
+  axe in light and dark) and their rules in `tests/tabs.test.ts`.
+- **Not working or not verified:**
+  - The bundled page's words while the server fetches its database program: the shell's code
+    for them passes its compiler, and a node test holds the log lines it waits for, but the
+    window has not been opened on a machine without the program.
+  - Copy link, Print and file Import in the window (nothing could click there on the virtual
+    display; Download was pressed by a script).
+  - The window says nothing after a Download, so the person has to know to look in Downloads.
+  - A link to another site (it does nothing: opening the system browser from here needs a way
+    that agent-written HTML cannot use).
+  - A real display (NVIDIA and Wayland) has shown the window with the system's title bar,
+    which the row of tabs has since replaced.
+  - Moving and resizing the window by its own row could not be tried on the virtual display.
+  - macOS and Windows (the title bar's code for them is written and never run).
+- **Not a thing to hand to someone else yet:** the shell runs this checkout (`pnpm build`
+  first) with the Node found on this machine. A package that carries Node, the built app, the
+  functions with the Convex CLI and the database program is its own piece.

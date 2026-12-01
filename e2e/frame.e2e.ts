@@ -1,0 +1,483 @@
+import { execFileSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { expect, test, type WebSocketRoute } from '@playwright/test';
+import {
+	chooseFile,
+	content,
+	deleteForGood,
+	failOnPageErrors,
+	find,
+	home,
+	name,
+	openFind,
+	rail,
+	run,
+	saved,
+	startDocument,
+	startTile,
+	trashFromPage,
+	trashRow
+} from './_lib.ts';
+
+/*
+ * The frame's paths, as a person takes them: ⌘K (find, start, go), the rail (pins, projects,
+ * hiding it, its width, dropping a tile on a project), a tile's Info, the Trash (restore,
+ * delete for good), Settings (sections, appearance, shortcuts) and a tile's History (restore,
+ * Undo). Each test makes what it needs under a name of its own and deletes it for good at the
+ * end.
+ */
+
+failOnPageErrors();
+
+test('⌘K starts a tile, then finds it by its title', async ({ page }) => {
+	const title = name('Find me');
+	await startDocument(page, title);
+
+	await home(page);
+	const dialog = await openFind(page);
+	// Empty, it offers what was changed last, starting, and the places.
+	await expect(dialog.getByText('Recent', { exact: true })).toBeVisible();
+	await expect(dialog.getByRole('option', { name: 'New sheet' })).toBeVisible();
+	await expect(dialog.getByRole('option', { name: /Trash/ })).toBeVisible();
+	await dialog.getByPlaceholder('Find a tile, a project or an action').fill(`Find me ${run}`);
+	await dialog
+		.getByRole('option', { name: new RegExp(title) })
+		.first()
+		.click();
+	await page.waitForURL(/\/a\//);
+	await expect(page.getByRole('heading', { name: title }).first()).toBeVisible();
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('⌘K goes to places: Trash, then Settings', async ({ page }) => {
+	await home(page);
+	let dialog = await openFind(page);
+	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('trash');
+	await dialog.getByRole('option', { name: /Trash/ }).click();
+	await expect(page).toHaveURL(/\/trash$/);
+	dialog = await openFind(page);
+	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('settings');
+	await dialog.getByRole('option', { name: /Settings/ }).click();
+	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+});
+
+test('a pinned tile sits in the rail until it is unpinned', async ({ page }) => {
+	const title = name('Pinned');
+	await startDocument(page, title);
+	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page.getByRole('menuitem', { name: 'Pin to sidebar' }).click();
+	const pinned = rail(page).getByRole('link', { name: title });
+	await expect(pinned).toBeVisible();
+	await expect(pinned).toHaveAttribute('aria-current', 'page');
+
+	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page.getByRole('menuitem', { name: 'Unpin from sidebar' }).click();
+	await expect(pinned).toHaveCount(0);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('Info beside a tile says who made it, and closes', async ({ page }) => {
+	const title = name('Info');
+	await startDocument(page, title);
+	const key = page.getByRole('button', { name: 'Info', exact: true });
+	await key.click();
+	const panel = page.getByRole('complementary', { name: 'Info' });
+	await expect(panel.getByText('Made by')).toBeVisible();
+	await expect(panel.getByText('Document', { exact: true })).toBeVisible();
+	await expect(key).toHaveAttribute('aria-pressed', 'true');
+	await panel.getByRole('button', { name: 'Close info' }).click();
+	await expect(panel).toBeHidden();
+	await expect(key).toHaveAttribute('aria-pressed', 'false');
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('the rail hides and comes back, and keeps its width', async ({ page }) => {
+	await home(page);
+	await page.keyboard.press('Control+\\');
+	await expect(rail(page)).toBeHidden();
+	const show = page.getByRole('button', { name: 'Show sidebar' });
+	await expect(show).toBeVisible();
+	await page.reload();
+	await expect(show).toBeVisible();
+	await show.click();
+	await expect(rail(page)).toBeVisible();
+
+	const edge = page.getByRole('separator', { name: 'Sidebar width' });
+	await edge.focus();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await expect(edge).toHaveAttribute('aria-valuenow', '248');
+	await page.reload();
+	await expect(page.getByRole('separator', { name: 'Sidebar width' })).toHaveAttribute(
+		'aria-valuenow',
+		'248'
+	);
+	await page.getByRole('separator', { name: 'Sidebar width' }).dblclick();
+	await expect(page.getByRole('separator', { name: 'Sidebar width' })).toHaveAttribute(
+		'aria-valuenow',
+		'216'
+	);
+});
+
+test('a tile dragged onto a project in the rail is filed there, with Undo', async ({ page }) => {
+	const title = name('Dragged');
+	const project = name('Project');
+	await startDocument(page, title);
+
+	await home(page);
+	await rail(page).getByRole('button', { name: 'New project' }).click();
+	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create project' }).click();
+	await page.waitForURL(/\/p\//);
+
+	await home(page);
+	const row = page.getByRole('link', { name: title, exact: true }).first();
+	await row.dragTo(rail(page).getByRole('link', { name: project }));
+	await expect(page.getByText(`Filed in ${project}`)).toBeVisible();
+	await rail(page).getByRole('link', { name: project }).click();
+	await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+
+	// Clean up: the project, then the tile.
+	await page.getByRole('button', { name: 'Actions for this project' }).click();
+	await page.getByRole('menuitem', { name: 'Remove project' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.waitForURL((url) => url.pathname === '/');
+	await page.getByRole('link', { name: title, exact: true }).first().click();
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('the Trash restores a tile, and deletes one for good after asking', async ({ page }) => {
+	const title = name('Trashed');
+	await startDocument(page, title);
+	await trashFromPage(page, title);
+
+	await page.keyboard.press('g');
+	await page.keyboard.press('t');
+	await expect(page).toHaveURL(/\/trash$/);
+	const row = trashRow(page, title);
+	await expect(row).toContainText('deleted for good in 30 days');
+	await row.getByRole('button', { name: 'Restore' }).click();
+	await expect(row).toHaveCount(0);
+	await expect(page.getByText('Restored')).toBeVisible();
+	await page.getByRole('button', { name: 'Open' }).click();
+	await page.waitForURL(/\/a\//);
+
+	await trashFromPage(page, title);
+	await page.goto('/trash');
+	await row.getByRole('button', { name: 'Delete for good' }).click();
+	// Cancel keeps it.
+	await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+	await expect(row).toBeVisible();
+	await deleteForGood(page, title);
+});
+
+test('Settings: sections, appearance, and the keyboard shortcuts', async ({ page }) => {
+	await home(page);
+	await page.keyboard.press('g');
+	await page.keyboard.press('s');
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await expect(settings).toBeVisible();
+
+	await settings.getByRole('button', { name: 'Dark' }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(rail(page).getByRole('button', { name: 'Switch appearance' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await settings.getByRole('button', { name: 'System' }).click();
+	await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+	await expect(settings.getByText(/^Version /)).toBeVisible();
+
+	await settings.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+	await expect(settings.getByText('Find a tile or run an action')).toBeVisible();
+	await expect(settings.getByText('Hide or show the sidebar')).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+});
+
+test('⌘K closed in place gives the focus back to the key that opened it', async ({ page }) => {
+	await home(page);
+	const search = rail(page).getByRole('button', { name: 'Search' });
+	await search.click();
+	await expect(find(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(find(page)).toBeHidden();
+	await expect(search).toBeFocused();
+});
+
+test('⌘K closes on its own key, and opens again while it fades out', async ({ page }) => {
+	await home(page);
+	const dialog = await openFind(page);
+	const field = dialog.getByPlaceholder('Find a tile, a project or an action');
+	await field.fill('trash');
+	await page.keyboard.press('Control+k');
+	await expect(dialog).toBeHidden();
+	// open, close, and open again before the fade is over
+	await page.keyboard.press('Control+k');
+	await page.keyboard.press('Control+k');
+	await page.keyboard.press('Control+k');
+	await expect(dialog).toBeVisible();
+	await expect(field).toBeFocused();
+	await expect(field).toHaveValue('');
+});
+
+test('a tile dropped on the Trash goes there, and Undo brings it back', async ({ page }) => {
+	const title = name('Dropped');
+	await startDocument(page, title);
+	await home(page);
+	await page
+		.getByRole('link', { name: title, exact: true })
+		.first()
+		.dragTo(rail(page).getByRole('link', { name: 'Trash' }));
+	const toast = page.locator('[data-slot="toaster-item"]').filter({ hasText: title });
+	await expect(toast).toContainText('In the trash');
+	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+
+	await page.getByRole('link', { name: title, exact: true }).first().click();
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('Empty trash asks first, naming how many go; Cancel keeps them', async ({ page }) => {
+	const title = name('Emptied');
+	await startDocument(page, title);
+	await trashFromPage(page, title);
+	await page.goto('/trash');
+	await page.getByRole('button', { name: 'Empty trash' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Empty the trash?' });
+	await expect(confirm).toContainText(/deleted for good/);
+	// Not confirmed here: it would empty this workspace's whole trash, not only this test's tile
+	// (convex/places.test.ts proves what confirming does).
+	await confirm.getByRole('button', { name: 'Cancel' }).click();
+	await expect(trashRow(page, title)).toBeVisible();
+	await deleteForGood(page, title);
+});
+
+test('a lost connection is said until it is back', async ({ page }) => {
+	let offline = false;
+	const sockets: WebSocketRoute[] = [];
+	// The database's socket: on its own port in development, under the app's address when the
+	// database runs beside the app (server/start.ts).
+	await page.routeWebSocket(/\/api\/[\d.]+\/sync$/, (ws) => {
+		if (offline) return void ws.close();
+		ws.connectToServer();
+		sockets.push(ws);
+	});
+	await home(page);
+	offline = true;
+	for (const ws of sockets) await ws.close();
+	await expect(page.getByText(/^No connection/)).toBeVisible({ timeout: 15_000 });
+	offline = false;
+	await expect(page.getByText('Back online')).toBeVisible({ timeout: 40_000 });
+	await expect(page.getByText(/^No connection/)).toBeHidden();
+});
+
+/**
+ * Keeps the tile as it is now as a version (history:keep): a session ends only after quiet
+ * minutes. It asks the development database (.env.local) unless the run names another one:
+ * E2E_CONVEX_ENV_FILE is the `convex.env` in the data folder of a self-contained server.
+ */
+function keepVersion(id: string) {
+	const bin = dirname(process.execPath);
+	const database = process.env.E2E_CONVEX_ENV_FILE
+		? ['--env-file', process.env.E2E_CONVEX_ENV_FILE]
+		: [];
+	execFileSync(
+		join(bin, 'npx'),
+		['convex', 'run', 'history:keep', JSON.stringify({ artifactId: id }), ...database],
+		{
+			env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+			stdio: 'ignore'
+		}
+	);
+}
+
+for (const kind of ['document', 'sheet', 'slides'] as const) {
+	test(`version history, ${kind}: a version comes back with Restore, holds, and Undo takes it back`, async ({
+		page
+	}) => {
+		const title = name(`History ${kind}`);
+		const id = await startTile(page, kind, title);
+		const { read, write } = content[kind];
+		// Read whole, not trimmed: a paragraph nobody wrote (an empty line an open document once
+		// added beside a restored text) must fail this, not hide in the white space around it.
+		const shows = (text: string) => expect.poll(() => read(page)).toBe(text);
+
+		// Each value is on the server before the next step: it is there again after a reload.
+		await write(page, 'First words');
+		await saved(page);
+		await page.reload();
+		await shows('First words');
+		keepVersion(id);
+		await write(page, 'Second words');
+		await saved(page);
+		await page.reload();
+		await shows('Second words');
+
+		await page.getByRole('button', { name: `Actions for ${title}` }).click();
+		await page.getByRole('menuitem', { name: 'Version history' }).click();
+		const panel = page.getByRole('complementary', { name: 'Version history' });
+		const rows = panel.locator('[data-slot="item"]');
+		await rows.first().getByRole('button', { name: 'Restore' }).click();
+		await shows('First words');
+		// It holds: the open editor does not write its older state back, now or after a reload.
+		await page.waitForTimeout(3000);
+		await shows('First words');
+		await page.reload();
+		await shows('First words');
+
+		// What was there before the restore is a version of its own; restoring it says so,
+		// and the toast's Undo goes back again.
+		await rows
+			.filter({ hasText: 'What was there before a restore' })
+			.getByRole('button', { name: 'Restore' })
+			.click();
+		await shows('Second words');
+		const toast = page
+			.locator('[data-slot="toaster-item"]')
+			.filter({ hasText: 'Version restored' });
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await shows('First words');
+
+		await trashFromPage(page, title);
+		await deleteForGood(page, title);
+	});
+}
+
+test('a board keeps what is drawn on it', async ({ page }) => {
+	const title = name('Board');
+	await startTile(page, 'board', title);
+	const hint = page.getByText('Nothing on this board yet', { exact: false });
+	await expect(hint).toBeVisible();
+
+	// A rectangle, dragged out with its tool: the engine draws it and the board saves it.
+	await page.getByRole('radio', { name: 'Rectangle' }).click();
+	const canvas = page.locator('.board');
+	const box = (await canvas.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2 - 60);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 8 });
+	await page.mouse.up();
+	await expect(hint).toHaveCount(0);
+	await saved(page);
+
+	await page.reload();
+	await expect(page.getByRole('radio', { name: 'Rectangle' })).toBeVisible();
+	await expect(hint).toHaveCount(0);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('Import makes a tile from a file: Markdown from the band, CSV from ⌘K; another kind of file says why', async ({
+	page
+}) => {
+	const title = name('Imported');
+	await home(page);
+	const band = page.getByRole('region', { name: 'New' });
+	const importKey = band.getByRole('button', { name: 'Import' });
+
+	// A file no kind opens: said under the band, and nothing is made.
+	await chooseFile(page, () => importKey.click(), { name: 'budget.xlsx', text: 'PK' });
+	await expect(band.getByRole('alert')).toContainText('can’t open this kind of file');
+	await expect(page).toHaveURL(/\/$/);
+
+	// Markdown becomes a document named after the file.
+	await chooseFile(page, () => importKey.click(), {
+		name: `${title}.md`,
+		text: '## Plan\n\nFirst words of the file.\n'
+	});
+	await page.waitForURL(/\/a\/[a-z0-9]+$/);
+	await expect(page.getByRole('heading', { name: title }).first()).toBeVisible();
+	await expect(page.locator('[data-slot="editor-textbox"]')).toContainText(
+		'First words of the file.'
+	);
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+
+	// From ⌘K: a CSV as Excel writes it where the comma is the decimal sign becomes a sheet.
+	const sheetTitle = name('Imported sheet');
+	await home(page);
+	const dialog = await openFind(page);
+	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('import');
+	await chooseFile(page, () => dialog.getByRole('option', { name: 'Import a file' }).click(), {
+		name: `${sheetTitle}.csv`,
+		text: 'Mehl;1,5\r\nButter;2\r\n'
+	});
+	await page.waitForURL(/\/a\/[a-z0-9]+$/);
+	await expect(page.locator('[data-slot="command-dialog-overlay"]')).toHaveCount(0);
+	await expect(content.sheet.a1(page)).toHaveText('Mehl');
+	await expect(
+		page.locator('[role="row"][aria-rowindex="1"] [role="gridcell"][aria-colindex="2"]').first()
+	).toHaveText('1.5');
+	await trashFromPage(page, sheetTitle);
+	await deleteForGood(page, sheetTitle);
+});
+
+test('Copy link puts the tile’s address on the clipboard', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const title = name('Linked');
+	const id = await startDocument(page, title);
+	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page.getByRole('menuitem', { name: 'Copy link' }).click();
+	await expect(
+		page.locator('[data-slot="toaster-item"]').filter({ hasText: 'Link copied' })
+	).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		new URL(`/a/${id}`, page.url()).href
+	);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('„Move to“ in the tile menu files a tile in a project and takes it out again, by pointer and by keyboard', async ({
+	page
+}) => {
+	const title = name('Moved');
+	const project = name('Shelf');
+	await home(page);
+	await rail(page).getByRole('button', { name: 'New project' }).click();
+	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create project' }).click();
+	await page.waitForURL(/\/p\//);
+	await startDocument(page, title);
+	const trail = page.getByRole('navigation', { name: 'Path' });
+	const menuKey = page.getByRole('button', { name: `Actions for ${title}` });
+
+	// By pointer: the menu, „Move to“, the project.
+	await menuKey.click();
+	await page.getByRole('menuitem', { name: 'Move to', exact: true }).click();
+	await page.getByRole('menuitemradio', { name: project }).click();
+	await expect(trail.getByRole('link', { name: project })).toBeVisible();
+
+	// By keyboard: the same menu, opened and steered with the keys alone, back out of the project.
+	await menuKey.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('menuitem', { name: 'Move to', exact: true })).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByRole('menuitemradio', { name: 'No project' })).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(trail.getByRole('link', { name: project })).toHaveCount(0);
+
+	// Clean up: the tile, then the project.
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+	await rail(page).getByRole('link', { name: project }).click();
+	await page.getByRole('button', { name: 'Actions for this project' }).click();
+	await page.getByRole('menuitem', { name: 'Remove project' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.waitForURL((url) => url.pathname === '/');
+});

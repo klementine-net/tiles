@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="color-scheme" content="light dark" />
+		<title>Tiles</title>
+		<style>
+			/* The window shows this while the local server starts, and when it does not. It ships
+			   inside the shell and can't use the app's theme, so the two grounds and inks are the
+			   theme's own values, and the shapes are the app's: a 216px rail, a 60px bar, Home's
+			   row of keys for a new tile and the list under it. */
+			html {
+				height: 100%;
+				background: light-dark(#f2efe7, #1b1916);
+				color: light-dark(#24231d, #f2efe7);
+				font:
+					15px/1.5 'Instrument Sans',
+					system-ui,
+					sans-serif;
+				-webkit-user-select: none;
+				user-select: none;
+				cursor: default;
+			}
+			body {
+				height: 100%;
+				margin: 0;
+				display: grid;
+				grid-template-columns: 216px 1fr;
+				grid-template-rows: 44px minmax(0, 1fr);
+				overflow: hidden;
+			}
+			/* The window has no system title bar: this row is where it is taken by and closed,
+			   as the row of tabs is once the app is up. A Mac keeps its own buttons, at the start. */
+			.top {
+				grid-column: 1 / -1;
+				display: flex;
+				align-items: center;
+				justify-content: flex-end;
+				padding: 0 8px;
+			}
+			.top button {
+				display: grid;
+				place-items: center;
+				width: 32px;
+				height: 32px;
+				border: 0;
+				border-radius: 50%;
+				background: none;
+				color: light-dark(#5c594e, #bdb6a8);
+				font: inherit;
+				cursor: pointer;
+			}
+			.top button:hover {
+				background: color-mix(in oklab, currentColor 12%, transparent);
+			}
+			.top button:focus-visible {
+				outline: 2px solid currentColor;
+				outline-offset: -2px;
+			}
+			.ghost {
+				background: color-mix(in oklab, currentColor 7%, transparent);
+				border-radius: 8px;
+			}
+			.rail {
+				display: grid;
+				align-content: start;
+				gap: 10px;
+				padding: 18px 14px;
+			}
+			.rail .ghost {
+				height: 28px;
+			}
+			.rail .ghost:first-child {
+				width: 64px;
+				margin-bottom: 14px;
+			}
+			.main {
+				display: grid;
+				grid-template-rows: 60px 1fr;
+				min-width: 0;
+			}
+			.bar {
+				display: flex;
+				align-items: center;
+				padding: 0 20px;
+			}
+			.bar .ghost {
+				width: 120px;
+				height: 24px;
+			}
+			.home {
+				display: grid;
+				align-content: start;
+				gap: 28px;
+				padding: 20px;
+				min-height: 0;
+			}
+			.keys {
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+				gap: 10px;
+			}
+			.keys .ghost {
+				height: 56px;
+				border-radius: 14px;
+			}
+			.list {
+				display: grid;
+				gap: 8px;
+			}
+			.list .ghost {
+				height: 44px;
+				border-radius: 12px;
+			}
+			.told {
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				gap: 8px;
+				text-align: center;
+				padding: 24px;
+				-webkit-user-select: text;
+				user-select: text;
+				cursor: auto;
+			}
+			h1 {
+				margin: 0;
+				font-size: 21px;
+				letter-spacing: -0.03em;
+			}
+			p {
+				margin: 0;
+				max-width: 52ch;
+				color: light-dark(#5c594e, #bdb6a8);
+			}
+			code {
+				font-family: 'JetBrains Mono', ui-monospace, monospace;
+				font-size: 13px;
+				overflow-wrap: anywhere;
+			}
+			[hidden] {
+				display: none !important;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.ghost {
+					animation: breathe 1.6s ease-in-out infinite alternate;
+				}
+				@keyframes breathe {
+					to {
+						opacity: 0.55;
+					}
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div class="top" data-tauri-drag-region>
+			<button type="button" id="close" hidden>
+				<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+					<path
+						d="M3.5 3.5l9 9m0-9l-9 9"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+					/>
+				</svg>
+			</button>
+		</div>
+		<div class="rail" aria-hidden="true">
+			<div class="ghost"></div>
+			<div class="ghost"></div>
+			<div class="ghost"></div>
+			<div class="ghost"></div>
+		</div>
+		<div class="main">
+			<div class="bar" aria-hidden="true"><div class="ghost"></div></div>
+			<!-- loading: the server is starting; the shapes are where Home's parts will be -->
+			<div class="home" id="ghosts" aria-hidden="true">
+				<div class="keys">
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+				</div>
+				<div class="list">
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+					<div class="ghost"></div>
+				</div>
+			</div>
+			<!-- error: the shell said why the app's page has not come (src/lib.rs, bring_up) -->
+			<div class="told" id="told" role="alert" hidden>
+				<h1 id="title"></h1>
+				<p id="text"></p>
+			</div>
+		</div>
+		<script>
+			// The app's words live in the server; this page has only these, in both languages. The
+			// shell keeps trying whatever is shown, and brings the app up as soon as the server
+			// answers. `{log}` is the server's log file, which the shell names.
+			const WORDS = {
+				en: {
+					fetching: [
+						'Tiles is fetching its database',
+						'Once, on the first start: 50 to 65 MB from GitHub. If a firewall asks about Node, allow it.'
+					],
+					waiting: [
+						'Tiles is still starting',
+						'The first start sets up the database and takes a little longer. If a firewall asked about this app, allow it: the app only connects to this computer. Its server fetches the database program once, from github.com.'
+					],
+					exited: [
+						'Tiles could not start',
+						'The reason is at the end of <code>{log}</code>. Once it is fixed, open the app again.'
+					],
+					no_node: [
+						'Node was not found',
+						'Tiles runs on Node. Install Node 24, or set <code>TILES_NODE</code> to its path, then open the app again.'
+					],
+					taken: [
+						'Another program is using port 47610',
+						'Close it. The app opens by itself once the port is free.'
+					]
+				},
+				de: {
+					fetching: [
+						'Tiles lädt seine Datenbank',
+						'Einmalig beim ersten Start: 50 bis 65 MB von GitHub. Falls eine Firewall nach Node fragt, erlaube es.'
+					],
+					waiting: [
+						'Tiles startet noch',
+						'Der erste Start richtet die Datenbank ein und dauert etwas länger. Falls eine Firewall nach dieser App gefragt hat, erlaube sie: Die App verbindet sich nur mit diesem Computer. Ihr Server lädt das Datenbankprogramm einmalig von github.com.'
+					],
+					exited: [
+						'Tiles konnte nicht starten',
+						'Der Grund steht am Ende von <code>{log}</code>. Sobald er behoben ist, öffne die App erneut.'
+					],
+					no_node: [
+						'Node wurde nicht gefunden',
+						'Tiles läuft mit Node. Installiere Node 24 oder setze <code>TILES_NODE</code> auf den Pfad und öffne die App dann erneut.'
+					],
+					taken: [
+						'Ein anderes Programm nutzt Port 47610',
+						'Schließe es. Die App öffnet sich von selbst, sobald der Port frei ist.'
+					]
+				}
+			};
+			const lang = navigator.language.startsWith('de') ? 'de' : 'en';
+			document.documentElement.lang = lang;
+
+			// Closing the window, where the system gives it no button of its own (not on a Mac).
+			const shell = window.__TAURI__ && window.__TAURI__.window.getCurrentWindow();
+			const close = document.getElementById('close');
+			if (shell && !/mac/i.test(navigator.platform)) {
+				close.hidden = false;
+				close.setAttribute('aria-label', lang === 'de' ? 'Fenster schließen' : 'Close window');
+				close.addEventListener('click', () => shell.close());
+			}
+
+			let shown = 'starting';
+			/** Called by the shell with one word (starting, fetching, waiting, exited, no_node or taken) and the log's path. */
+			window.say = (word, log) => {
+				if (word === shown) return;
+				shown = word;
+				const words = WORDS[lang][word];
+				document.getElementById('ghosts').hidden = !!words;
+				document.getElementById('told').hidden = !words;
+				if (!words) return;
+				document.getElementById('title').textContent = words[0];
+				// The path is put in as text, never as markup.
+				const text = document.getElementById('text');
+				text.innerHTML = words[1];
+				const code = text.querySelector('code');
+				if (code && code.textContent === '{log}') code.textContent = log || 'server.log';
+			};
+		</script>
+	</body>
+</html>

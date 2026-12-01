@@ -1,0 +1,11 @@
+# A workspace of its own: without this file pnpm would take a workspace in a folder above
+# this one, where there is one, as the workspace and install there.
+packages:
+  - '.'
+
+# pnpm 11 refuses dependency build scripts unless they are listed here.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  # wrangler's image support; ships prebuilt, so its install script is declined
+  sharp: false

@@ -1,0 +1,124 @@
+# The look and the screens' shape
+
+How Tiles looks and how its screens are laid out: where the design system's parts come from,
+the rail and the slim footer, what stands on a screen and where, Klementine's face, the icon,
+and how what a screen offers reaches ⌘K.
+
+## The look
+
+The design system is klementine.ui (v3): the theme at `src/lib/klementine/theme.css` and the
+components under `src/lib/registry/ui/`, installed with the shadcn-svelte CLI from the design
+system's registry and committed here. They are not edited in this repository. The app imports
+the components as `#lib/registry/ui/<part>`.
+
+- **Only what the app uses is here:** 37 of the design system's parts, each a folder of its
+  own, and nothing of it comes from a package.
+- **Updating it:** the design system's own repository is not public, so the maintainers update
+  it: after a change there, they install the part again from its registry.
+
+`src/app.css` imports Tailwind, the theme, `@klementine/svelte-draw`'s stylesheet and the
+fonts, served from the app's own address (Instrument Sans and JetBrains Mono from `@fontsource`:
+no request to Google); `src/app.html` applies the saved appearance before first paint.
+
+The chrome is a rail, a slim footer and columns that scroll themselves. The rail
+(`src/routes/_lib/components/rail.svelte`) is 216px wide by default; its edge sets 184 to 360px
+and ⌘\ hides it, both kept per device (`src/routes/_lib/rail.svelte.ts`). It holds the wordmark,
+the workspace, Search (⌘K), Home and Settings, then the person's pinned tiles and the
+workspace's projects scrolling by themselves, the Trash, and the account initial and the
+appearance key at the foot. The footer and a document's paper are described under
+[The screens' shape](#the-screens-shape). Generic shell pieces (appearance, page change,
+shortcuts and the `?` sheet) are in `src/lib/shell/`. Language and Sign out live in Settings.
+Orange is Klementine's alone.
+
+## The screens' shape
+
+In the desktop window and in a browser alike: nothing stands at a screen's top but the screen
+itself, and what is said about it as a whole stands under it.
+
+- **A list screen** (Home, a project, the Trash) begins with one centred heading
+  (`src/routes/_lib/components/page-title.svelte`). Home greets (a line that follows the
+  time of day on the person's own clock, the same all day: `src/lib/greeting.ts`, twelve
+  lines per language). A line may be said in two beats, a set-up and its turn: its message
+  carries a line break (`\n`) where the second begins, and each language sets its own. The
+  greeting's room is two lines high whatever the day's line, so nothing under it moves when
+  the line arrives or changes. A project and the Trash say their name. Then the lists.
+- **A tile's screen** begins with the tile. Above it stand at most the kind's own tools, flat
+  on the view's ground and always there: a document's formats (`document/format-bar.svelte`:
+  block type, bold, italic, strikethrough, code, a link, the three lists, a note; no bar
+  floats over the selection), a sheet's tools (no capsule around them), a board's
+  tools (`board/tool-bar.svelte`: the tools, undo and redo, the look of what is selected
+  behind one „Style“ key, the zoom at the row's end; nothing floats over the canvas).
+  Slides, dashboards and pages have no tools above them.
+- **The slim footer** (`src/lib/components/bar.svelte`, 40px) is on every screen but Home, in
+  one type size: where the screen sits (the trail Home › project) and its name, its state (one
+  quiet line), who else is here, and what one does with the thing as a whole (a tile's
+  Download and menu; Present, Add card, Edit HTML; a project's menu; the Trash's „Empty
+  trash“). On a phone the trail folds into a back caret. A missing or broken screen's footer
+  shows only the way back. Every such action goes through this one slot.
+- **A document's paper** is the view's own ground: no card, no edge. It reads down in a column
+  46.5rem wide, the thread column stands to its right, and a note's passage is marked in the
+  butter wash ([documents.md](documents.md)).
+- **The rail hidden** (⌘\ in a browser): the key that shows it sits at the top left, in the
+  line of a tile's tools, which leave room for it; a tile without tools keeps a row free for
+  it.
+
+The board's row is this app's own, on the design system's Toolbar: `@klementine/svelte-draw`
+brings the canvas and no controls. The row is given to the engine's `Canvas` as its child, so
+the keys pressed on it still reach the canvas and the style panel finds the engine's colours;
+`board/view.svelte` lays the canvas's root out in two rows (the one place that styles the
+engine's classes; `e2e/shape.e2e.ts` holds it).
+
+## Klementine's face
+
+Tiles is a Klementine product, and her face is its mark: her orange circle with two ink eyes
+and a small smile (`src/lib/components/klementine-face.svelte`). It stands on Home, before
+the greeting: its place is held from the start and she shows with the line, so neither
+shifts the other, and the line's beats begin at her. At a phone's width she stands above the
+line, which is centred there and a step smaller, so every line fits in two. It is the only
+orange in the app and says nothing to a screen reader. The icon carries her too (below).
+
+## The icon
+
+Three tiles are set and a fourth is being laid; that one is Klementine's, in her orange with
+her face. Two drawings are the source, in `src-tauri/icons/`: `icon.svg` from 48 px up, and
+`icon-small.svg` for 16 to 32 px, drawn on a 16-pixel grid (her tile keeps two eyes there).
+
+```sh
+node scripts/icons.mjs   # Chrome draws every size straight from the vector
+```
+
+It writes the PNGs a Linux package installs into the icon theme (16 to 512 px), `icon.ico`
+for Windows (16, 24, 32, 48, 64 and 256 px), `icon.icns` for macOS (16 to 512 px, each also
+for sharp screens) and `static/favicon.svg`. `tauri.conf.json` lists them; the first PNG
+there is the window's own icon on Linux. Where a system takes the icon from differs: on
+Windows it is a resource inside the program itself, on a Mac the program brings its
+`.icns`, and on Linux a dock shows it through the launcher entry a package installs, so a
+window started from this checkout has none there (GNOME on Wayland). Both made files were
+read back with a second reader and match their PNGs size for size; no Windows or macOS
+build has been made with them yet.
+
+## What a screen offers, in its bar and in ⌘K
+
+What can be done with the thing a screen shows is said in two places, from one source: the
+keys and the menu in the screen's bar, and ⌘K, where it stands first, under the thing's name.
+
+- **The source** is `src/lib/screen-actions.svelte.ts`: a part of a bar offers its actions
+  for as long as it is on the screen (`offerActions`), and ⌘K lists what is offered. So ⌘K
+  shows exactly what the bar shows, with the same rests (a Download that is off until the
+  tile has loaded, no „Edit HTML“ while the editor is open, no „Empty trash“ in an empty
+  Trash). Home offers nothing.
+- **A kind's keys** are `src/lib/live/tile-action.svelte`: one part per action (Download,
+  Present, Add card, Edit HTML), put into the frame's `actions`; it draws the key and offers
+  the action. With `ways` the key opens a menu of them.
+- **A tile's menu and Info, a project's menu, the Trash's „Empty trash“** offer theirs with
+  `offerActions`. A tile's menu on a list's row offers nothing (`offered` is set on the
+  tile's own page only).
+- **In ⌘K** an action with several ways (a sheet's Download, „Add card“, „Move to“) narrows
+  the list to them: the field then says the action's name, and one Backspace goes back to
+  the whole list (the hint row names that key while the list is narrowed).
+  Typed, a way is found by its own words („csv“ finds „Download: CSV, values only“), except
+  where the ways are the person's own names: a project's name finds the project, never „Move
+  to“ it. How the rows are made is plain code in `src/lib/screen-actions.ts`
+  (`tests/screen-actions.test.ts`).
+- `e2e/actions.e2e.ts` reads each kind's bar as a person sees it and compares it with ⌘K's
+  rows, so a key added to a bar some other way fails there.

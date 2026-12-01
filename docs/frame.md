@@ -1,0 +1,207 @@
+# The frame
+
+What surrounds every kind: where artifacts are, and how a person starts and files one.
+
+## Workspaces and people
+
+- **Workspaces own everything.** A first sign-in creates the person and a workspace they own
+  (someone in an organisation gets its workspace instead: Teams, below). Artifacts and agent
+  tokens belong to the workspace; any member sees and manages them.
+- **People make artifacts too**, not only agents: `artifacts.create`. Every artifact says who made
+  it (`createdBy`: an agent's token or a person).
+- **Agents:** `/mcp` (stateless Streamable HTTP), with the tools the [README](../README.md)
+  lists; `/api/push` is the plain-HTTP twin of `document_write`. A push makes a new document or
+  replaces one.
+- **Not built:** Agents cannot name a project or a template yet (the functions take
+  `projectId`; the tools do not pass it).
+- **Teams:** a workspace is a Kinde organisation (see [sign-in.md](sign-in.md)): built
+  and tested on this side, never run against Kinde.
+
+## Home and projects
+
+- **Pages:** Home (`/`), a project (`/p/[id]`), a tile (`/a/[id]`) and the Trash (`/trash`);
+  Settings opens over them (agent tokens, with the lines to copy for Claude Code and Codex).
+  English and German.
+- **Home** (`/`): the band (start a tile of any kind; then the workspace's
+  templates), the projects, and every artifact by when it last changed, 50 at a time („Show
+  more“, `artifacts.listPage`; `artifacts.list` keeps its newest 100 for ⌘K and for choosing
+  the sheet a table reads, and an agent's `tiles_list` reads the newest 50, `agent.list`).
+  **A project** (`/p/[id]`) has the same band, filing what it starts there, and its own list.
+  The band's kinds stand in rows of three (up to four in one row on a desk); on a phone each
+  glyph stands above its name, and what does not fill a row of three stands two to a row.
+  Under 860px the rail is hidden; Home then carries the keys that open Search and Settings,
+  at its top.
+- **Projects** are folders every member of the workspace sees (`convex/projects.ts`). An artifact
+  is filed in one project or in none. Removing a project asks first and keeps what was in it.
+- **Many projects**: Home shows two rows of them and „Show all N projects“; the rail lists
+  every one. A project's name is one line there, with the whole name on hover.
+- **The row lists read stays calm:** a live artifact's moving part (`rev`, `recordCount`,
+  `changedBy`) is its own row in `heads`, and a live write moves `artifacts.updatedAt` at most
+  once a minute. Otherwise every keystroke in a sheet would re-run every open list.
+
+## A tile's menu, status and templates
+
+- **One menu per artifact** (`src/lib/components/artifact-menu.svelte`), the same on its row and
+  on its own page: rename, move to a project, pin to the sidebar, copy its link, duplicate,
+  save as template, version history, move to trash.
+- **„Move to“** in the tile menu: its sub-menu is drawn in the page's own layer
+  (`artifact-menu.svelte`). Drawn inside the menu, whose surface clips (for its fading edges),
+  the list of projects would be cut off entirely. An end-to-end test files a tile by pointer
+  and by keyboard. The shared menu part (klementine.ui) still clips sub-menus for any other
+  caller.
+- **Status:** an artifact is `active` (in the lists), a `template` (in the band, never filed) or
+  in the `trash` (in no list but the Trash's; trashing deletes nothing, Undo restores it). A
+  template is a copy kept as a starting point; "new from template" is another copy
+  (`artifacts.copy`; a live copy takes its records across in steps when there are many).
+
+## The rail
+
+- **The rail** (`src/routes/_lib/components/rail.svelte`): Search (opens ⌘K), Home, Settings, then
+  the person's **pinned** tiles and the workspace's **projects** (each a place; „+“ names a new
+  one), scrolling by themselves, and the **Trash** above the account. Its edge sets its width
+  (drag, or the arrow keys on the focused edge; double-click resets); ⌘\ or its key hides it, and
+  a key at the screen's top left brings it back. Both are kept per device
+  (`src/routes/_lib/rail.svelte.ts`).
+- **Drag a tile** from a list onto a project in the rail to file it, onto the Trash to trash it,
+  each with Undo (`src/lib/tile-drag.ts`, `rail-drop.svelte`); the tile menu stays the way that
+  needs no pointer.
+
+## ⌘K and search
+
+- **⌘K** (`quick-find.svelte`): empty, the tiles changed last, starting a tile of each kind
+  or a project, and the places; typed into, tiles by their title and by the words inside
+  them (with the words around the match), projects by name, the actions whose words match, and
+  starting a tile with what was typed as its title. On a project's page a new tile is filed
+  there. First in the list, under its name, stands what can be done with the thing the screen
+  shows (see [look.md](look.md)). Enter does the first row: it is chosen again whenever the
+  list changes, and while the search has not answered only the open screen's own rows count,
+  so Enter never starts a new tile because the tile looked for was not listed yet. The dialog
+  stays mounted and fades out, so what it renders must hold while it is closed: its queries
+  are off then (no data, and not loading either). An error thrown there stops the dialog's
+  exit and leaves its veil over the page, taking every click; `pnpm e2e` fails on any error
+  the page throws.
+- **Search** (`convex/search.ts`): a search index on titles, and `searchTexts`, one row per tile
+  with its words (each kind's text projection, `src/lib/kinds/text.ts`; formulas left out),
+  gathered again a minute after a tile starts changing (`lib/live.ts` schedules it). Tiles made
+  before search get theirs with `npx convex run search:backfill` (safe to run again).
+
+## Pins
+
+- **Pins** (`convex/pins.ts`): each person their own, at most 30, in the order pinned; a tile in
+  the trash leaves the rail and comes back when restored. Templates are not pinned.
+
+## The Trash
+
+- **The Trash** (`/trash`): what was trashed, newest first, with when it goes; Restore, and
+  Delete for good (asks first; `ConfirmDialog`). Empty trash asks too. A cron deletes what has
+  been there 30 days (`convex/crons.ts`, `convex/purge.ts`): the tile's row at once, then
+  everything hanging off it step by step.
+
+## Version history
+
+- **History** (`convex/history.ts`, the tile menu's „Version history“; kept 30 days). Tiles are
+  changed in place, so versions are kept as they go: one at the end of each editing session
+  (5 minutes without a change, or every hour of changes without a pause;
+  `convex/lib/history.ts`), its records copied in parts (`snapshots`, `snapshotParts`, well
+  under a row's size). Versions older than `LIMITS.historyDays` go (a cron every 6 hours,
+  `crons.ts`), except a tile's newest, so what it held before its next change can always come
+  back. Restore keeps what is there now as a version first, then writes the version back
+  through the normal live writes (removals first), so open screens follow it as they follow
+  anyone's change; the toast's Undo restores that version again. One restore at a time per
+  tile (`restore_running`); a version from an older format of its kind is refused
+  (`version_outdated`). No preview yet: a version shows when and by whom, and Restore is undone
+  as easily as it is done. Tiles made before history get their first version with
+  `npx convex run history:backfill` (safe to run again); `history:keep` keeps one now (support,
+  the end-to-end tests).
+
+## Info beside a tile
+
+- **Info beside a tile** (the bar's ⓘ key): its kind, project, who made it and when, who changed
+  it last, a document's notes (`artifacts.info`). The panel (`src/lib/side-panel.svelte.ts`)
+  shows Info or History, one at a time; which one is kept per device on wide windows.
+
+## Import and Copy link
+
+- **Import** („Import“ beside „New“ on Home and in a project, „Import a file“ in ⌘K;
+  `src/routes/_lib/import-tile.ts`): one file becomes a new tile of the kind that opens it.
+  Markdown (`.md`, `.markdown`, `.txt`) becomes a document, named by its top heading if it
+  opens with one, else by the file's name; CSV and TSV become a sheet, written from A1 as if
+  typed (the separator is the file's own: a comma, a semicolon or a tab; a semicolon file's
+  decimal commas are read as numbers; UTF-8, UTF-16 and Windows-1252 are read); a sheet or
+  board file from Download comes back as the same sheet or board. Each kind names the files
+  it opens in the kinds' files registry (`src/lib/kinds/files.ts`, its reader in
+  `<kind>/open.ts`); the agent door builds its records with the same functions. Everything
+  that can be wrong with a file is found before anything is made
+  (`src/lib/kinds/open-file.ts`), and said in one of four ways: not a kind of file Tiles
+  opens, empty, too big for one tile (5 MB, 5,000 records, a sheet's 100,000 rows and 702
+  columns, one paragraph or cell past its limit), or unreadable (damaged, or from a newer
+  version). `artifacts.create` takes the first write's worth of records, so most files are one
+  change; the rest of a larger one follows, and a half-written tile is deleted again if a step
+  fails. One file at a time; no .docx, .xlsx or Notion export.
+- **Copy link** (the tile menu): the tile's address on the clipboard. It opens for the people
+  of the tile's workspace and nobody else; a link for others (public, read-only) is not built.
+
+## The example tile
+
+- **The example tile**: a workspace that was just made gets one document, „Welcome to Tiles“,
+  in the language the person reads Tiles in (`src/routes/_lib/welcome.ts`; its words name
+  keys and menu items through the same messages the screen uses). `account.ensure` reports
+  the workspaces a call made (`started`) to that call only, so the example is made once; if
+  making it fails, the workspace starts empty. Workspaces from before get none. Not covered
+  by `pnpm e2e` (it needs a person who never signed in); tried in headless Chrome with a fresh
+  `DEV_USER_ID`.
+
+## Settings
+
+- **Settings is a dialog**, not a page: a sidebar of sections (Account: General, Keyboard
+  shortcuts; the workspace, a team's by its name: Members, Agents) and the open section beside
+  it. General holds the appearance (System, Light, Dark; the rail's key flips the same
+  setting), the language, Sign out and the version (`__APP_VERSION__` and `__APP_COMMIT__`,
+  set by vite.config.ts). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
+  empty state open it (`src/routes/_lib/settings.ts`); the open section is
+  `page.state.settings` (shallow routing), so Back closes it. A new language reloads the page
+  and opens General again. On a phone it fills the screen, the sections in a row above.
+
+## Errors
+
+- **Errors** carry a stable `code` everywhere (`src/lib/errors.ts`); the pages map codes to words.
+  A failure nobody expected shows a short reference on the error page and writes it with the
+  details to the log (the server's, which on Cloudflare is the Worker's; the console in the
+  browser), so a person can quote it (`src/lib/error-id.ts`, `handleError` in both hooks).
+- **The connection**: lost for more than a moment, a toast says so until it is back
+  (`connection-note.svelte`).
+
+## For a keyboard
+
+- **For a keyboard**: „Skip to content“ is the first Tab stop on every screen and puts the
+  focus into the screen (`<main>`), past the rail.
+
+## At the extremes and known limits
+
+- **At the extremes** (audit of 2026-11-18): with 10,108 tiles in one workspace Home shows its
+  first rows in about a second, „Show more“ and ⌘K's search answer in about 0.2 s, and
+  emptying a trash of 300 takes 6 s. Titles of 200 characters without a space, long German
+  compounds, markup, right-to-left text and emoji stay inside their rows, the bar, the rail,
+  the menus and the toasts. On a phone the Download key is its glyph, so the tile's name keeps
+  the room.
+- **Known limits**, none of them said on the screen: a workspace shows its first 200
+  projects, 50 templates, 200 members and 200 agent tokens. Search finds a tile by the start
+  of a word of its title („Newslet“), but in the audit not by the start of a 63-character
+  word; where that limit lies was not measured. Not checked: a screen reader (axe is a
+  machine's reading of the page, not a person listening).
+
+## Access
+
+- **Access lives in one module**, `convex/lib/access.ts`: every function that takes the id of an
+  artifact or a project goes through it. Someone else's, a missing one and a malformed id answer
+  the same. `convex/frame.test.ts` proves the walls with two people in two workspaces
+  (convex-test; the browser has one dev identity).
+
+## End-to-end tests
+
+- **End-to-end tests** (`e2e/`, Playwright on the system's Chrome): ⌘K, pins, Info, the rail,
+  dragging onto a project and the Trash, the Trash, Settings, a cut connection, restoring a
+  document's, a sheet's and a deck's version with their editors open, Import, Copy link and
+  „Move to“ (`frame.e2e.ts`); and every screen of the frame through axe in light and dark, plus
+  the way past the rail by keyboard (`a11y.e2e.ts`). `pnpm e2e` with the app and Convex running
+  locally; not in CI yet (it needs a backend there).

@@ -1,0 +1,29 @@
+[package]
+name = "tiles"
+version = "0.0.1"
+description = "Tiles: the desktop window around the local server's page."
+edition = "2021"
+authors = ["Simon Lund"]
+license = "MIT"
+repository = "https://github.com/klementine-net/tiles"
+
+[lib]
+# The `_lib` suffix keeps the library's name apart from the binary's (a Windows link-name clash otherwise).
+name = "tiles_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# The window reopens at the size and place it was left, maximised if it was.
+tauri-plugin-window-state = "2"
+# Opening the app a second time brings the first window forward instead of starting a second
+# server on the same data.
+tauri-plugin-single-instance = "2"
+
+# The server this app starts: SIGTERM to its whole group on quit, and on Linux it dies with the
+# app when the app is killed rather than quit (prctl).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

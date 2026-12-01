@@ -1,0 +1,170 @@
+# Agents: Tiles
+
+Tiles: the documents, sheets, boards, slides, dashboards and pages a team and its agents make
+together. A SvelteKit 3 app on Convex. Read README.md, then the page under `docs/` for the part
+you work on, then this.
+
+- **This repository is public** (`klementine-net/tiles`), MIT licensed. Everything committed
+  here is published: no local paths, nothing private and no person's name in code, docs or
+  commit messages (the copyright holder's stands in the licence and the package fields, and
+  nowhere else). A deploy, a release and a push of a tag are the maintainer's own steps: never
+  without his word.
+- **The docs read as a published project** (README.md and `docs/`): what is, in the present
+  tense, with what is not built and what was checked said plainly; an early-development
+  warning where people arrive; openly built with AI. Never write that something was seen in a
+  browser when a test rendered it, or that a person tried what an agent tried. Another tool
+  is named for a plain fact about it (what Excel writes into a CSV file) or credited once in
+  the README's Credits; it is never the measure of a part. Change the page under `docs/` with
+  the code it describes.
+- **Data lives in `convex/`.** Before touching it, read `convex/_generated/ai/guidelines.md`.
+  Every function checks who is calling in `convex/lib/auth.ts` and what they may reach in
+  `convex/lib/access.ts` (never a membership check of its own), and throws `{ code, detail }`
+  (`convex/lib/errors.ts`). A workspace of a Kinde organisation is open only to a token that
+  names it (`covers`); never admit by a member row alone, and never take an organisation from
+  a request. The `code` is the contract: never rename one once shipped, and the UI never
+  branches on the prose. Server routes answer non-2xx as `{ code, detail }` too. A failure
+  nobody expected gets a reference (`src/lib/error-id.ts`, `handleError` in the hooks); its
+  message never reaches the browser.
+- **The board's engine** is `@klementine/svelte-draw` from npm. Code without Svelte (a kind's
+  model, the server, Convex, a node test) imports `@klementine/svelte-draw/core`, never the
+  root: the root is the Svelte layer. The engine brings no controls and no words: the board's
+  tool row, style panel, zoom and right-click menu are its own files in
+  `src/lib/kinds/board/`, named by this app's messages (`labels.ts`).
+- **The sheet's engine** is `@klementine/svelte-sheet` from npm. Code without Svelte (the
+  kind's file reader, table, sync rules, the agent's tools, a node test) imports
+  `@klementine/svelte-sheet/core`, never the root. The engine brings the grid and its kinds of
+  cells (checkbox, dropdown, small graph) and no other controls: the toolbar, the menu that
+  sets a cell's kind and the entry bar are this app's files in `src/lib/kinds/sheet/`. The
+  engine refuses with its own error class: every way into the kind (a tool, a file being
+  opened, a table read) runs its work through `asArtifactErrors` (`errors.ts`), or an agent is
+  told `internal`; its map names this app's code for each of the engine's, so a new code in
+  the library stops the build until it is decided there. A sheet file is read and written through this app's `file.ts`, which gives
+  it this app's name.
+- **Look:** the klementine.ui design system (flat, dark first, generous rounding): its theme
+  (`src/lib/klementine/theme.css`) and its components in `src/lib/registry/ui/`, installed by
+  the shadcn-svelte CLI from the design system's registry. Never hand-roll a row, button, chip,
+  card or input when a registry part exists, and never edit a registry file here: it is fixed
+  in the design system and installed again. No hex colours: tokens only. Fonts come from the
+  app's own address (`@fontsource` in `src/app.css`), never from a font CDN.
+- **Orange is Klementine's alone.** Tiles is a Klementine product: orange appears only as
+  her, never as a colour of the app's own controls. She is on Home, before the greeting
+  (`src/lib/components/klementine-face.svelte`: her circle, two ink eyes, a small smile;
+  never whites, highlights, blush, texture or a leaf), and in the app's icon, where the tile
+  being laid is hers. She is always called Klementine. The icon's two drawings are
+  `src-tauri/icons/icon.svg` (48 px and up) and `icon-small.svg` (16 to 32 px);
+  `node scripts/icons.mjs` makes every other icon file from them (the PNGs a Linux package
+  installs, `icon.ico` for Windows, `icon.icns` for macOS, the favicon), so change a drawing
+  and run it, never a made file. In `tauri.conf.json` the first PNG listed is the window's own
+  icon on Linux.
+- **One colour per person.** A person's face is their avatar tint (`avatarTint`). Where
+  several work at once (carets, pointers, cells, their face in the bar, their notes) each
+  person has a hue of the theme's person palette, given when they arrive and kept for the
+  visit (`presenceHues`, `convex/lib/hues.ts`), never other colours. Members in Settings show
+  the hue their id asks for (`ownHue`).
+- **The rail** is 216px wide by default (its edge sets 184 to 360px, ⌘\ hides it; both kept
+  per device): the wordmark, the workspace, Search (⌘K), Home and Settings, then the person's
+  pinned tiles and the workspace's projects scrolling by themselves, the Trash, and the
+  account initial with the appearance key at the foot. Columns scroll themselves. A tile's
+  page can show the side panel (Info or History) beside it (`src/lib/side-panel.svelte.ts`).
+  Generic shell pieces live in `src/lib/shell/` (appearance, page change, shortcuts and the
+  `?` sheet).
+- **A screen's shape:** nothing stands at a screen's top but the screen itself. A list screen
+  (Home, a project, the Trash) begins with its one centred heading (`page-title.svelte`): Home
+  greets (`#lib/greeting.ts`, a line by the time of day; a line whose words carry a line
+  break, `\n` in the message, is said in two beats, and the greeting's room is two lines high
+  whatever the line, so the page under it never moves: `e2e/shape.e2e.ts` measures it for
+  every line), a project and the Trash say their name. A tile's screen begins with the tile:
+  at most the kind's own tools stand above it, **flat** on the view's ground and always there
+  (a document's formats, a sheet's tools, a board's tools with its look behind one key; never
+  a bar that floats over the content, never a capsule). With the rail hidden, the key that
+  shows it sits at the top left: a row of tools leaves room for it (`--screen-lead`), a tile
+  without one gets a row's room there (`--screen-lead-row`).
+- **The slim footer** (`src/lib/components/bar.svelte`, 40px) holds everything about the thing
+  as a whole, on every screen but Home, in one type size, the small Button's (`text-tab`):
+  the trail (Home › project, quiet links) and the name (semibold ink; not a second `h1` where
+  the content has one), then one quiet state line (not saved, waiting, saving, else who
+  changed it last) that gives way first when room runs out, the faces of who else is here
+  (each in its person hue), the actions (Download, the menu; a project's menu, the Trash's
+  „Empty trash“). On a phone the trail folds into a back caret. A missing or broken screen's
+  bar shows only the trail; its body says what happened. Every action of a screen as a whole
+  goes through this one slot, so a later move is one change.
+- **What a screen offers is said once:** a kind's key in the bar is a `TileAction`
+  (`src/lib/live/tile-action.svelte`), which draws the key and offers the same action to ⌘K;
+  a menu or a lone key offers with `offerActions` (`src/lib/screen-actions.svelte.ts`). Never
+  put a bare Button into a bar's actions: ⌘K would not know it, and `e2e/actions.e2e.ts`
+  compares every kind's bar with ⌘K's rows. An action that opens a layer or an editor says
+  `takesFocus`; ways that are the person's own names (projects) say `named`.
+- **A document** is the paper and, beside it, the margin of threads at the height of their
+  passages, in one scroll area. The paper is the view's own ground, not a card, and it is the
+  editor (no Edit mode); a note on the selected words starts from the document's format row.
+  A selected thread is the card (never a float shadow), passages are the butter wash, resolved
+  ones a dotted underline.
+- **The board's tools** are this app's own row (`kinds/board/tool-bar.svelte`), given to the
+  engine's Canvas as its child so its keys still reach the canvas; `kinds/board/view.svelte`
+  lays the canvas's root out in two rows, which is the one place that styles the engine's
+  classes.
+- **Kinds:** a kind of artifact lives in `src/lib/kinds/<kind>/` and is named only in the
+  registries there (five, and `tables.ts` for a kind others read a table out of; `contract.ts`
+  says what a kind brings). A new kind touches its own folder and one line in each registry;
+  pages and the agent door never switch on a kind, and a kind never imports another kind's
+  folder. Charts are the shared parts in `src/lib/charts/` (the theme's four chart colours,
+  never cycled). Every kind is live (records in the shared store). After a change to a file
+  under `src/` that Convex imports, touch a file in `convex/` if `convex dev` does not push by
+  itself. On the screen the things are tiles; code, error codes and the tools' arguments say
+  artifact.
+- **Headless first:** `src/lib/headless/` holds rules in plain TypeScript that others can
+  build their own screen on, with no DOM, no Svelte and no import from outside the folder
+  (`tests/headless.test.ts` fails otherwise). Tabs are the first (`headless/tabs`: the row as
+  data, a drag as numbers). Logic that is not about this app goes there with a node test; the
+  Svelte file measures, feeds it and draws. Never import app code into it.
+- **Pages are thin:** a page renders a Bar and one content component (or, for a document, the
+  paper and the thread column); the content component resolves its states (loading, error,
+  empty, no-results, data) with one comment each. Errors are the Empty part with
+  `role="alert"` and a Reload (`src/lib/components/load-error.svelte`), never a banner; a
+  row's own write fails on the row, with its retry.
+- **Words** go through Paraglide (`messages/en.json`, `messages/de.json`, same keys; German
+  with „du“ and „…“). Sentence case; no „please“, no „!“; errors say what happened, then what
+  to do. Error codes map to `err_<code>`; unknown codes fall back to `err_unknown` (warned
+  once). `pnpm install` compiles the messages once (`prepare`), so the type check and the
+  first `pnpm dev` find them; a build and `pnpm dev` compile them again as they change.
+- Code and comments in English; German only in `messages/de.json`.
+- Node 24 and pnpm 11. Where they are installed through asdf, call them by the absolute path
+  of the install: the shims fail outside an interactive shell.
+- **One server:** `pnpm build && pnpm start` runs the app with its database beside it on one
+  port (`server/`, `docs/server.md`). Who may ask it anything is decided in `server/gate.ts`
+  and nowhere else. Its database program is found or fetched in `server/program.ts`: one
+  pinned release with each system's SHA-256; to move to another, change the version and the
+  checksums together. The lines it logs while fetching are read by the desktop shell
+  (`src-tauri/src/lib.rs`), and `tests/program.test.ts` holds the two sides together.
+  `pnpm build` is the Node build; `pnpm build:worker` the Cloudflare one, so server code under
+  `src/` uses no Node-only API, and where the database is comes from `convexUrl()` /
+  `serverConvexUrl()`, never from `PUBLIC_CONVEX_URL` directly.
+- **Desktop app:** `pnpm desktop` (`src-tauri/`, Tauri 2; it needs cargo on the PATH). The
+  shell gives the pages no Tauri permission and opens no address but the app's own: keep it
+  so, because a page tile runs HTML an agent wrote. The window's tabs are web code
+  (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep
+  working inside a frame of this app (`frame-ancestors 'self'`). To look at the window without
+  a person, run it on a virtual display with the Wayland session taken out of its environment
+  (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11`), or it opens on the real screen.
+- Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with
+  `pnpm exec wrangler deploy --dry-run` (CI runs all of them). `pnpm e2e` (Playwright, `e2e/`)
+  runs the frame's paths against the local app (`pnpm convex` and `pnpm dev` running) and
+  puts every screen of the frame through axe (`a11y.e2e.ts`); a change to the frame (rail, ⌘K,
+  Trash, Settings, a tile's bar or panel) runs it too, and a new screen of the frame gets its
+  line there. Its tests make their own tiles and delete them. While it runs, write nothing
+  inside the repository: the dev server reloads the page and a test waits until its limit.
+- Commits: `<gitmoji> <type>(<scope>): <subject>`. Never deploy without asking.
+
+<!-- convex-ai-start -->
+
+This project uses [Convex](https://convex.dev) as its backend.
+
+When working on Convex code, **always read
+`convex/_generated/ai/guidelines.md` first** for important guidelines on
+how to correctly use Convex APIs and patterns. The file contains rules that
+override what you may have learned about Convex from training data.
+
+Convex agent skills for common tasks can be installed by running
+`npx convex ai-files install`.
+
+<!-- convex-ai-end -->

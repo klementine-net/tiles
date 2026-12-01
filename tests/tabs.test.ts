@@ -1,0 +1,287 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BRIDGE, fromTab, toTab } from '../src/lib/desktop/bridge.ts';
+import {
+	activated,
+	closed,
+	fresh,
+	kept,
+	moved,
+	opened,
+	ownPath,
+	reported,
+	restored,
+	stepped,
+	tabTitle,
+	type Tabs
+} from '../src/lib/desktop/tabs.ts';
+
+/*
+ * The desktop window's tabs as data: opening, closing, stepping, what a page says about
+ * itself, and what comes back after a restart. And what the window accepts from a tab's page.
+ */
+
+const row = (...urls: string[]): Tabs => {
+	const tabs = urls.map((url, i) => ({ id: `t${i + 1}`, url, title: '' }));
+	return { tabs, active: tabs[0].id };
+};
+const ids = (state: Tabs) => state.tabs.map((t) => t.id).join(' ');
+
+test('the window opens with one tab on Home, and that tab is in front', () => {
+	const state = fresh();
+	assert.equal(state.tabs.length, 1);
+	assert.equal(state.tabs[0].url, '/');
+	assert.equal(state.active, state.tabs[0].id);
+});
+
+test('a new tab goes behind the tab it was opened from, in front or behind', () => {
+	const state = row('/', '/a/one', '/a/two');
+	const front = opened(state, '/a/new', { after: 't1' });
+	assert.deepEqual(
+		front.tabs.map((t) => t.url),
+		['/', '/a/new', '/a/one', '/a/two']
+	);
+	assert.equal(front.active, front.tabs[1].id);
+
+	const behind = opened(state, '/a/new', { after: 't2', background: true });
+	assert.deepEqual(
+		behind.tabs.map((t) => t.url),
+		['/', '/a/one', '/a/new', '/a/two']
+	);
+	assert.equal(behind.active, 't1');
+
+	// From nowhere in particular: at the end.
+	assert.equal(opened(state, '/a/new').tabs.at(-1)?.url, '/a/new');
+	assert.equal(opened(state, '/a/new', { after: 'gone' }).tabs.at(-1)?.url, '/a/new');
+});
+
+test('a new tab never opens another site or the window itself: it opens Home', () => {
+	const state = row('/');
+	for (const url of [
+		'https://evil.example/',
+		'//evil.example',
+		'javascript:alert(1)',
+		'/desktop',
+		''
+	]) {
+		assert.equal(opened(state, url).tabs.at(-1)?.url, '/', url);
+	}
+});
+
+test('closing the tab in front brings its right neighbour forward, else its left one', () => {
+	const state = { ...row('/', '/a/one', '/a/two'), active: 't2' };
+	const right = closed(state, 't2');
+	assert.equal(ids(right), 't1 t3');
+	assert.equal(right.active, 't3');
+
+	const last = closed({ ...state, active: 't3' }, 't3');
+	assert.equal(last.active, 't2');
+
+	// A tab behind is closed: the one in front stays in front.
+	assert.equal(closed(state, 't1').active, 't2');
+	// An id that is not open changes nothing.
+	assert.equal(closed(state, 'gone'), state);
+});
+
+test('the window never has no tab: closing the last one leaves a new tab on Home', () => {
+	const state = closed(row('/a/one'), 't1');
+	assert.equal(state.tabs.length, 1);
+	assert.equal(state.tabs[0].url, '/');
+	assert.notEqual(state.tabs[0].id, 't1');
+	assert.equal(state.active, state.tabs[0].id);
+});
+
+test('stepping goes to the next or previous tab and round at the ends', () => {
+	const state = row('/', '/a/one', '/a/two');
+	assert.equal(stepped(state, 1).active, 't2');
+	assert.equal(stepped(state, -1).active, 't3');
+	assert.equal(stepped({ ...state, active: 't3' }, 1).active, 't1');
+	// One tab: it stays, and nothing changes.
+	const one = row('/');
+	assert.equal(stepped(one, 1), one);
+});
+
+test('bringing a tab forward: only one that is open, and the same one changes nothing', () => {
+	const state = row('/', '/a/one');
+	assert.equal(activated(state, 't2').active, 't2');
+	assert.equal(activated(state, 't1'), state);
+	assert.equal(activated(state, 'gone'), state);
+});
+
+test('what a page says about itself is kept on its tab; another site is not taken', () => {
+	const state = row('/', '/a/one');
+	const told = reported(state, 't2', { url: '/a/one?x=1#top', title: 'Launch plan · Tiles' });
+	assert.deepEqual(told.tabs[1], { id: 't2', url: '/a/one?x=1#top', title: 'Launch plan · Tiles' });
+	// The same again changes nothing, so nothing is written again.
+	assert.equal(reported(told, 't2', { url: '/a/one?x=1#top', title: 'Launch plan · Tiles' }), told);
+	assert.equal(reported(state, 't2', { url: 'https://evil.example/', title: 'x' }), state);
+	assert.equal(reported(state, 'gone', { url: '/a/x', title: 'x' }), state);
+	assert.equal(
+		reported(state, 't2', { url: '/a/one', title: 'x'.repeat(500) }).tabs[1].title.length,
+		200
+	);
+});
+
+test('a tab moves to another place in the row', () => {
+	const state = row('/', '/a/one', '/a/two');
+	assert.equal(ids(moved(state, 't1', 2)), 't2 t3 t1');
+	assert.equal(ids(moved(state, 't3', 0)), 't3 t1 t2');
+	assert.equal(moved(state, 't2', 1), state);
+	assert.equal(ids(moved(state, 't1', 99)), 't2 t3 t1');
+	assert.equal(moved(state, 'gone', 0), state);
+});
+
+test('the tabs come back after a restart as they were', () => {
+	const state = {
+		tabs: [
+			{ id: 'a', url: '/', title: 'Home · Tiles' },
+			{ id: 'b', url: '/a/one', title: 'Launch plan · Tiles' }
+		],
+		active: 'b'
+	};
+	assert.deepEqual(restored(kept(state)), state);
+});
+
+test('what was kept is read with suspicion: bad entries go, and nothing usable opens fresh', () => {
+	const opensFresh = (raw: string | null) => {
+		const state = restored(raw);
+		assert.equal(state.tabs.length, 1, String(raw));
+		assert.equal(state.tabs[0].url, '/');
+	};
+	for (const raw of [
+		null,
+		'',
+		'not json',
+		'[]',
+		'{}',
+		'{"tabs":"x"}',
+		'{"tabs":[]}',
+		'{"tabs":[null,7,{}]}'
+	]) {
+		opensFresh(raw);
+	}
+	const mixed = restored(
+		JSON.stringify({
+			tabs: [
+				{ id: 'a', url: 'https://evil.example/', title: 'x' },
+				{ id: 'b', url: '/a/one', title: 7 },
+				{ id: 'b', url: '/a/twice', title: 'same id' },
+				{ id: 'c', url: '/desktop', title: 'the window itself' },
+				{ id: 'd', url: '/p/two', title: 'A project' }
+			],
+			active: 'a'
+		})
+	);
+	assert.deepEqual(mixed.tabs, [
+		{ id: 'b', url: '/a/one', title: '' },
+		{ id: 'd', url: '/p/two', title: 'A project' }
+	]);
+	// The tab that was in front is gone: the first one is.
+	assert.equal(mixed.active, 'b');
+
+	const many = restored(
+		JSON.stringify({
+			tabs: Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, url: '/', title: '' }))
+		})
+	);
+	assert.equal(many.tabs.length, 40);
+});
+
+test('a path of this app: one slash at the start, and never the window itself', () => {
+	for (const url of ['/', '/a/abc', '/p/x?y=1#z', '/trash', '/desktopish'])
+		assert.equal(ownPath(url), true, url);
+	for (const url of [
+		'',
+		'a/b',
+		'//host/x',
+		'/\\host',
+		'https://x/',
+		'/desktop',
+		'/desktop?x',
+		'/desktop/x',
+		null,
+		7
+	]) {
+		assert.equal(ownPath(url), false, String(url));
+	}
+	assert.equal(ownPath('/' + 'x'.repeat(3000)), false);
+});
+
+test('a tab shows the page’s title without the app’s name behind it', () => {
+	assert.equal(tabTitle('Launch plan · Tiles', 'Tiles'), 'Launch plan');
+	assert.equal(tabTitle('Home · Tiles', 'Tiles'), 'Home');
+	assert.equal(tabTitle('Tiles', 'Tiles'), '');
+	assert.equal(tabTitle('', 'Tiles'), '');
+	assert.equal(tabTitle('Tiles · a guide', 'Tiles'), 'Tiles · a guide');
+});
+
+test('the window takes three kinds of word from a tab’s page, and nothing else', () => {
+	const here = {
+		bridge: BRIDGE,
+		type: 'here',
+		url: '/a/one',
+		title: 'One · Tiles',
+		traversal: true
+	};
+	assert.deepEqual(fromTab(here), here);
+	// Only a plain `true` says that Back or Forward led there.
+	assert.deepEqual(fromTab({ ...here, traversal: 'yes' }), { ...here, traversal: false });
+	assert.deepEqual(fromTab({ bridge: BRIDGE, type: 'open', url: '/a/two', background: true }), {
+		bridge: BRIDGE,
+		type: 'open',
+		url: '/a/two',
+		background: true
+	});
+	assert.deepEqual(fromTab({ bridge: BRIDGE, type: 'key', key: 'close' }), {
+		bridge: BRIDGE,
+		type: 'key',
+		key: 'close'
+	});
+
+	for (const bad of [
+		null,
+		'here',
+		{ type: 'here', url: '/', title: '' },
+		{ bridge: 'other', type: 'here', url: '/', title: '' },
+		{ bridge: BRIDGE, type: 'here', url: 'https://evil.example/', title: '' },
+		{ bridge: BRIDGE, type: 'here', url: '/', title: 7 },
+		{ bridge: BRIDGE, type: 'open', url: '//evil.example' },
+		{ bridge: BRIDGE, type: 'open', url: '/desktop' },
+		{ bridge: BRIDGE, type: 'key', key: 'quit' },
+		{ bridge: BRIDGE, type: 'eval', code: 'x' }
+	]) {
+		assert.equal(fromTab(bad), null, JSON.stringify(bad));
+	}
+});
+
+test('a tab’s page takes two kinds of word from the window: a place of this app, or Search or Settings', () => {
+	assert.deepEqual(toTab({ bridge: BRIDGE, type: 'go', url: '/trash' }), {
+		bridge: BRIDGE,
+		type: 'go',
+		url: '/trash'
+	});
+	assert.deepEqual(toTab({ bridge: BRIDGE, type: 'do', what: 'find' }), {
+		bridge: BRIDGE,
+		type: 'do',
+		what: 'find'
+	});
+	assert.equal(toTab({ bridge: BRIDGE, type: 'do', what: 'settings' })?.type, 'do');
+	for (const bad of [
+		null,
+		{ type: 'go', url: '/trash' },
+		{ bridge: BRIDGE, type: 'go', url: 'https://evil.example/' },
+		{ bridge: BRIDGE, type: 'go', url: '//evil.example' },
+		{ bridge: BRIDGE, type: 'go', url: 'javascript:alert(1)' },
+		{ bridge: BRIDGE, type: 'go', url: '/desktop' },
+		{ bridge: BRIDGE, type: 'do', what: 'quit' },
+		{ bridge: BRIDGE, type: 'key', key: 'new' }
+	]) {
+		assert.equal(toTab(bad), null, JSON.stringify(bad));
+	}
+	// The window hears a page ask for the rail to be hidden or shown.
+	assert.deepEqual(fromTab({ bridge: BRIDGE, type: 'key', key: 'rail' }), {
+		bridge: BRIDGE,
+		type: 'key',
+		key: 'rail'
+	});
+});

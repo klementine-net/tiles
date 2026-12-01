@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="%paraglide.lang%">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="text-scale" content="scale" />
+		<meta name="color-scheme" content="light dark" />
+		<!-- Which app answers here: the desktop shell asks before it shows a page (src-tauri/src/lib.rs). -->
+		<meta name="app" content="tiles" />
+		<meta name="theme-color" content="#f2efe7" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<script>
+			// The saved appearance before first paint (src/lib/shell/appearance.ts), so a forced theme never flashes.
+			try {
+				const t = localStorage.getItem('tiles.theme');
+				if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+			} catch {}
+		</script>
+		%sveltekit.head%
+	</head>
+	<body>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

@@ -1,0 +1,16 @@
+// The Cloudflare Worker that serves the app (SvelteKit's adapter-cloudflare builds into
+// .svelte-kit/cloudflare). The one secret, KINDE_CLIENT_SECRET, is not here: it comes from
+// .env.prod.local via `pnpm run deploy:worker`. Nothing is deployed yet.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "tiles",
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"compatibility_date": "2026-10-01",
+	// Paraglide keeps each request's language in AsyncLocalStorage (node:async_hooks).
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
+	"observability": { "enabled": true }
+	// Before the first deploy: the prod Convex URL and the Kinde app as vars, then the domain.
+	// "vars": { "PUBLIC_CONVEX_URL": "https://<deployment>.convex.cloud", "KINDE_ISSUER_URL": "…", "KINDE_CLIENT_ID": "…" },
+	// "routes": [{ "pattern": "tiles.example.com", "custom_domain": true }]
+}

@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+/* The fonts from this app's own origin (the @fontsource files are bundled), never from Google's:
+   loading them there hands every visitor's address to Google, which EU courts have fined. */
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/500.css';
+@import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import './lib/klementine/theme.css';
+@import '@klementine/svelte-draw/draw.css';
+
+/* The window never scrolls itself: each screen's columns do. */
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+}

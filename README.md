@@ -1,0 +1,206 @@
+# Tiles
+
+The documents, sheets, boards, slides, dashboards and pages a team and its agents make
+together. People write in the browser, agents read and change the same tiles over MCP, and
+everyone sees the others live: who is here, and where their caret, their cell or their pointer
+is, each person in a colour of their own.
+
+> [!WARNING]
+> **Early development.** Tiles works, and it is young. It has never been deployed for a team.
+> What it keeps and the tools agents call will change without notice. Sign-in and teams are
+> written from the sign-in provider's documentation and have never run against it. A page
+> tile runs HTML that an agent wrote in every viewer's browser, and what its sandbox does not
+> hold is [written down](docs/pages.md): do not open pages to agents for a real team yet.
+> Each page under [docs/](docs/) says what is built, what is not, and what was checked.
+
+## What is in it
+
+A **tile** is one thing a team works on. Every tile has a kind:
+
+| Kind                            | What it is                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with notes in the margin beside their passages  |
+| [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                    |
+| [Board](docs/boards.md)         | A whiteboard: shapes, pen, lines and arrows, text, sticky notes, frames           |
+| [Slides](docs/slides.md)        | A deck written as Markdown; what is written picks each slide's layout             |
+| [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that keep a table or follow a sheet |
+| [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML  |
+
+- **Live.** Every kind is kept as records in one shared store, so two people, or a person and
+  an agent, change different parts of one tile at the same time, and every open screen follows
+  only what changes. [docs/live.md](docs/live.md)
+- **The frame.** Home, projects, a sidebar with each person's pins, search over titles and the
+  words inside tiles (⌘K), the Trash, version history, and files in and out (Markdown, CSV,
+  JSON). [docs/frame.md](docs/frame.md)
+- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty tools: one that
+  lists the tiles, four for documents, and three for each other kind (`<kind>_create`,
+  `<kind>_read`, `<kind>_edit`). [Connect an agent](#connect-an-agent)
+- **Three ways to run it:** as one server with its database beside it, as a desktop window
+  around that server, and for development.
+- English and German, light and dark. How the screens are laid out, and why:
+  [docs/look.md](docs/look.md)
+
+Tiles is a SvelteKit app on [Convex](https://www.convex.dev).
+
+## Run it
+
+Node 24.13 or newer and pnpm 11.
+
+```sh
+pnpm install
+pnpm build
+pnpm start         # http://localhost:3000
+```
+
+One process and one port: it starts the database beside the app, with its data in one folder
+(`data/`), and serves the app. The first start fetches the database program, 50 to 65 MB by
+system, from the backend's releases on GitHub, and keeps it for every later start. It listens
+on this machine only and nobody signs in; listening beyond the machine is refused, because the
+password that needs is not built. [docs/server.md](docs/server.md)
+
+## For development
+
+The app with hot reload, on Convex's development tool:
+
+```sh
+pnpm install
+pnpm convex        # the local database on :3240 (no account; its data in .convex/)
+pnpm dev           # http://localhost:5180
+```
+
+The first `pnpm convex` on a fresh clone asks two things: whether to log in to Convex (choose
+„Start without an account“) and whether to continue. It then stops at a variable that is not
+set. Leave it running and set the deployment's variables in a second terminal; it carries on
+by itself:
+
+```sh
+pnpm exec convex env set KINDE_ISSUER_URL unconfigured
+pnpm exec convex env set KINDE_CLIENT_ID unconfigured
+pnpm exec convex env set DEV_USER_ID dev
+```
+
+Without a sign-in provider set up, everyone who opens the app is one local person;
+`DEV_USER_ID` is that person's id, and any name will do.
+
+## The desktop app
+
+```sh
+pnpm build
+pnpm desktop       # builds the shell with cargo and opens the window
+```
+
+A Tauri window around the one server, with tabs: one page of the app per tab. It needs Rust.
+Tried on Linux only; it runs this checkout and is not packaged yet.
+[docs/desktop.md](docs/desktop.md)
+
+## Connect an agent
+
+Any MCP client that speaks Streamable HTTP with a bearer token can work on a workspace's
+tiles. In Settings, Agents: name the token (after the agent or the machine), create it, and
+run the command for your client. The token is shown once; only its hash is kept, and Revoke
+ends it at once.
+
+**Claude Code** keeps the token in its own MCP settings:
+
+```sh
+claude mcp add --transport http tiles https://<host>/mcp --header "Authorization: Bearer <token>"
+```
+
+**Codex** reads the token from an environment variable, so the `export` line belongs in the
+shell's profile as well:
+
+```sh
+export TILES_TOKEN="<token>"
+codex mcp add tiles --url https://<host>/mcp --bearer-token-env-var TILES_TOKEN
+```
+
+Settings shows both with the real host and token filled in. The tools: `tiles_list` (the
+workspace's tiles); for documents `document_write` (a new one, or a whole new text for one),
+`document_read` (its blocks with their ids), `document_edit` (change blocks by id) and
+`document_notes` (the notes people left); for a sheet, a board, slides, a dashboard and a page
+`<kind>_create`, `<kind>_read` and `<kind>_edit`. Each kind's page under [docs/](docs/) says
+what its tools take. An edit can carry the revision of the agent's last read, and is then
+refused when it would write over something that changed since.
+
+## Sign-in, teams and deploying
+
+Without configuration the app has one local person. Sign-in and teams are built on
+[Kinde](https://kinde.com) (a workspace is a Kinde organisation) and tested on this side only:
+[docs/sign-in.md](docs/sign-in.md). Running it as a Cloudflare Worker with Convex's cloud is
+described in [docs/deploy.md](docs/deploy.md); nothing has been deployed that way.
+
+## Checks
+
+```sh
+pnpm lint          # prettier, eslint
+pnpm test          # node --test over tests/, then vitest over convex/*.test.ts
+pnpm check         # svelte-check
+pnpm build         # for Node
+pnpm build:worker && pnpm exec wrangler deploy --dry-run   # for a Worker; uploads nothing
+```
+
+CI runs all of them. `pnpm e2e` runs the end-to-end tests in the Chrome installed on the
+machine, against the local app (`pnpm convex` and `pnpm dev` running first): the frame's
+paths, each kind from an empty tile to something kept, the desktop window's tabs, and every
+screen through axe in light and dark. CI does not run them yet. They make their own tiles and
+delete them; a run that fails can leave tiles named „E2E …“ in the local workspace.
+
+## This repository
+
+```
+convex/                 the database's functions: the schema, people and workspaces, projects, tiles
+                        (the frame), live + agent (what is inside a tile), notes, tokens, pins, search,
+                        history, purge + crons; lib/access (who reaches what), lib/live (the live layer)
+src/lib/kinds/          one folder per kind (document, sheet, board, slides, dashboard, page), the
+                        contract a kind fulfils, the registries that name the kinds, and what kinds share
+src/lib/charts/         line, bar, sparkline, legend, tooltip, and the arithmetic under them
+src/lib/live/           what live kinds share: sync, the conflict check, presence, the frame around a
+                        live screen, another tile's table on a screen
+src/lib/server/         sign-in (OpenID Connect), the session, the agent's door, an agent's edit
+src/lib/headless/       rules in plain TypeScript with no DOM and no framework (the row of tabs)
+src/lib/registry/ui/    the design system's components (installed by its CLI, not edited here)
+src/lib/klementine/     the design system's theme (not edited here)
+src/lib/shell/          appearance, page change, keyboard shortcuts and the ? sheet
+src/lib/components/     parts every screen uses: the bar, a tile's menu, dialogs, the load error
+src/routes/             Home, a project, a tile, the Trash, sign-in, /mcp, /api/*, the desktop window
+server/                 the app as one process (Node only): the launcher, the database program (found
+                        or fetched), the database beside the app, the one port, the gate (who may
+                        ask), the proxy to the database
+src-tauri/              the desktop app's shell (Rust, Tauri 2)
+messages/               every word on the screen, in English and German
+tests/, e2e/            node tests; end-to-end tests (Playwright)
+docs/                   how each part works, what is not built, what was checked
+```
+
+`AGENTS.md` holds the rules the code follows, for people and for coding agents.
+
+## Built with AI
+
+Tiles' code, tests and documentation are written by AI coding agents (Claude Code), directed
+by the project's maintainer. What was checked, and how (by which tests, or by an agent trying
+it in a headless browser), stands in the pages under [docs/](docs/), next to what is not
+built and what nobody has verified.
+
+## Credits
+
+The board is [svelte-draw](https://www.npmjs.com/package/@klementine/svelte-draw) and the
+sheet is [svelte-sheet](https://www.npmjs.com/package/@klementine/svelte-sheet), two libraries
+by the same author. The data lives in [Convex](https://www.convex.dev), people's presence runs
+on its presence component, a document's editor is [TipTap](https://tiptap.dev), the desktop
+window is [Tauri](https://tauri.app), the controls are built on [bits-ui](https://bits-ui.com)
+and the icons are [Phosphor](https://phosphoricons.com).
+
+The notes in a document's margin follow the review room of
+[roughdraft](https://github.com/Lex-Inc/roughdraft), and the function that places them is
+ported from it (MIT). The sidebar and the Settings dialog follow the shape Notion and AFFiNE
+made familiar. Tiles is an independent project and is not affiliated with any of them.
+
+The orange face on Home and in the icon is Klementine: Tiles is a Klementine product.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it, ship it; keep the copyright notice.
+
+The database program the one server fetches is Convex's backend, which has its own licence,
+the [Functional Source License](https://github.com/convex/convex-backend/blob/main/LICENSE.md)
+(FSL-1.1-Apache-2.0).

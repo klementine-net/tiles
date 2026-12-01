@@ -1,0 +1,22 @@
+{
+	/* Convex functions; they import shared code from src/lib (errors.ts, the kinds' records), which
+	   names its imports with .ts so node --test can load it too. */
+	"compilerOptions": {
+		"allowJs": true,
+		"strict": true,
+		"moduleResolution": "Bundler",
+		"jsx": "react-jsx",
+		"skipLibCheck": true,
+		"allowSyntheticDefaultImports": true,
+		"allowImportingTsExtensions": true,
+		"target": "ESNext",
+		"lib": ["ES2021", "dom", "ESNext.Array"],
+		"forceConsistentCasingInFileNames": true,
+		"module": "ESNext",
+		"isolatedModules": true,
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": ["./**/*"],
+	"exclude": ["./_generated"]
+}

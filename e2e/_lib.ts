@@ -1,0 +1,151 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/*
+ * What the e2e files share: names of their own for what a test makes, the frame's landmarks,
+ * starting a tile from ⌘K, and putting it in the trash and deleting it for good at the end.
+ */
+
+export const run = Math.random().toString(36).slice(2, 7);
+export const name = (what: string) => `E2E ${what} ${run}`;
+
+/**
+ * An error thrown in the page fails the test, whatever the test checks: one thrown while ⌘K
+ * closed stopped its exit and left the veil over the page. Call it once per test file.
+ */
+export function failOnPageErrors() {
+	const pageErrors = new WeakMap<Page, Error[]>();
+	test.beforeEach(({ page }) => {
+		const errors: Error[] = [];
+		pageErrors.set(page, errors);
+		page.on('pageerror', (error) => errors.push(error));
+	});
+	test.afterEach(({ page }) => {
+		expect(pageErrors.get(page)?.map((error) => error.message) ?? []).toEqual([]);
+	});
+}
+
+export const rail = (page: Page) => page.getByRole('navigation', { name: 'Tiles' });
+export const find = (page: Page) => page.getByRole('dialog', { name: 'Find' });
+
+/** Home, with the workspace ready (the rail's projects heading is there once it is). */
+export async function home(page: Page) {
+	await page.goto('/');
+	await expect(rail(page).getByText('Projects', { exact: true })).toBeVisible();
+}
+
+export async function openFind(page: Page) {
+	await page.keyboard.press('Control+k');
+	await expect(find(page)).toBeVisible();
+	return find(page);
+}
+
+/**
+ * Starts a tile from ⌘K with this title and waits for its page, and for ⌘K's veil to have
+ * faded: until then it takes a click, as a person never clicks that fast.
+ */
+export async function startTile(
+	page: Page,
+	kind: 'document' | 'sheet' | 'board' | 'dashboard' | 'slides' | 'page',
+	title: string
+) {
+	await home(page);
+	const dialog = await openFind(page);
+	await dialog.getByPlaceholder('Find a tile, a project or an action').fill(title);
+	await dialog.getByRole('option', { name: `New ${kind} „${title}“` }).click();
+	await page.waitForURL(/\/a\/[a-z0-9]+$/);
+	await expect(page.locator('[data-slot="command-dialog-overlay"]')).toHaveCount(0);
+	return page.url().split('/a/')[1];
+}
+
+/** Starts a document from ⌘K with this title and waits for its page. */
+export async function startDocument(page: Page, title: string) {
+	await startTile(page, 'document', title);
+	await expect(page.getByRole('heading', { name: title }).first()).toBeVisible();
+	return page.url().split('/a/')[1];
+}
+
+/** From the tile's own page: its menu → Move to trash. */
+export async function trashFromPage(page: Page, title: string) {
+	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page.getByRole('menuitem', { name: 'Move to trash' }).click();
+	await page.waitForURL((url) => !url.pathname.startsWith('/a/'));
+}
+
+/** A tile's row in the Trash (not the toast that may name it too). */
+export const trashRow = (page: Page, title: string) =>
+	page.locator('[data-slot="item"]').filter({ hasText: title });
+
+export async function deleteForGood(page: Page, title: string) {
+	await page.goto('/trash');
+	const row = trashRow(page, title);
+	await row.getByRole('button', { name: 'Delete for good' }).click();
+	const confirm = page.getByRole('dialog', { name: `Delete „${title}“ for good?` });
+	await confirm.getByRole('button', { name: 'Delete for good' }).click();
+	await expect(confirm).toBeHidden();
+	await expect(row).toHaveCount(0);
+}
+
+/** Waits until what was typed is saved (the bar no longer says Saving). */
+export async function saved(page: Page) {
+	await page.waitForTimeout(1000);
+	await expect(page.getByText('Saving', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('Not saved', { exact: true })).toHaveCount(0);
+}
+
+/** Chooses a file in the system's chooser that `open` brings up. */
+export async function chooseFile(
+	page: Page,
+	open: () => Promise<void>,
+	file: { name: string; text: string }
+) {
+	const chooser = page.waitForEvent('filechooser');
+	await open();
+	await (
+		await chooser
+	).setFiles({
+		name: file.name,
+		mimeType: 'application/octet-stream',
+		buffer: Buffer.from(file.text)
+	});
+}
+
+/** What a document says, what a sheet's A1 holds or what a deck's first slide says, and how to replace it. */
+export const content = {
+	document: {
+		read: (page: Page) => page.locator('[data-slot="editor-textbox"]').innerText(),
+		async write(page: Page, text: string) {
+			await page.locator('[data-slot="editor-textbox"]').click();
+			await page.keyboard.press('Control+a');
+			await page.keyboard.type(text);
+		}
+	},
+	sheet: {
+		a1: (page: Page) =>
+			page.locator('[role="row"][aria-rowindex="1"] [role="gridcell"][aria-colindex="1"]').first(),
+		read: (page: Page) => content.sheet.a1(page).innerText(),
+		async write(page: Page, text: string) {
+			// The cell sits under the grid's own layers: pressed where it is, as a person does.
+			const box = (await content.sheet.a1(page).boundingBox())!;
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+			// typed once the cell's field has the focus (a new sheet takes a moment to be ready)
+			await expect(page.getByRole('textbox', { name: /^A1:/ })).toBeFocused();
+			await page.keyboard.type(text);
+			await page.keyboard.press('Enter');
+			await expect(content.sheet.a1(page)).toHaveText(text);
+		}
+	},
+	slides: {
+		read: (page: Page) => page.getByLabel('Text', { exact: true }).inputValue(),
+		async write(page: Page, text: string) {
+			// A new deck has no slide yet: the first one is added, then written.
+			const first = page.getByRole('main').getByRole('button', { name: 'Add slide' });
+			const empty = page.getByText('No slides yet');
+			const field = page.getByLabel('Text', { exact: true });
+			// Once the deck has loaded it shows one of the two; asked earlier, an empty deck
+			// looks like one with slides, and the text field never comes.
+			await expect(empty.or(field)).toBeVisible();
+			if (await empty.isVisible()) await first.click();
+			await field.fill(text);
+		}
+	}
+};

@@ -1,0 +1,26 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# Generated
+/.convex/
+/src/lib/paraglide/
+/convex/_generated/
+/project.inlang/
+
+# From the klementine.ui registry: kept byte-identical so a reinstall shows only real changes
+/src/lib/registry/
+/src/lib/klementine/
+/src/lib/utils.ts
+/src/lib/focus-modality.ts
+
+# The desktop shell: Rust's own formatter keeps it, and its build output is not ours
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/Cargo.lock

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch/PR supersedes the running job
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_SEND_METRICS: false
+  # SvelteKit reads the app's variables (src/env.ts) only at runtime, from the server's own
+  # environment; nothing is baked into the bundle. A placeholder here.
+  PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
+
+jobs:
+  check:
+    name: Lint, type check, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm's version comes from `packageManager` in package.json
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+
+      - name: Install dependencies
+        # --frozen-lockfile: fail if pnpm-lock.yaml is out of date with package.json
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (prettier, eslint)
+        run: pnpm lint
+
+      - name: Tests (node, then the database's functions)
+        run: pnpm test
+
+      # Build before the type check: the build generates the Paraglide messages
+      # (src/lib/paraglide, git-ignored) with vite.config.ts's settings.
+      - name: Build (Node, the default)
+        run: pnpm build
+
+      - name: Type check
+        run: pnpm check
+
+      - name: Build the Worker and check its bundle (uploads nothing)
+        run: pnpm build:worker && pnpm exec wrangler deploy --dry-run

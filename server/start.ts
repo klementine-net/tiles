@@ -1,0 +1,144 @@
+/*
+ * The whole app as one process to start: `node server/start.ts` (after `pnpm build`).
+ *
+ *   1. the database beside the app, its data in DATA_DIR (backend.ts); its program is
+ *      fetched first, once, where this machine has none (program.ts)
+ *   2. its functions, pushed when they changed since this folder's last start
+ *   3. the app on one port, which also passes the database's requests on (serve.ts)
+ *
+ * What it reads from the environment, all optional:
+ *   PORT              the one port (3000)
+ *   HOST              the address to listen on (127.0.0.1: this machine only)
+ *   DATA_DIR          where the data lives (./data beside the app)
+ *   CONVEX_BIN        the database program; else the one kept on this machine, fetched once
+ *   CONVEX_PORT       the database's own port on this machine (3210), and CONVEX_SITE_PORT (3211)
+ *   ORIGIN            the app's public address, when the host's proxy does not say it
+ *
+ * Listening on this machine only, nobody signs in: whoever opens it is its one person.
+ */
+import { existsSync } from 'node:fs';
+import net from 'node:net';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startBackend, type RunningBackend } from './backend.ts';
+import { isLoopbackAddress, type Mode } from './gate.ts';
+import { databaseProgram } from './program.ts';
+import { serve } from './serve.ts';
+
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const env = process.env;
+
+const number = (name: string, fallback: number): number => {
+	const value = Number(env[name] ?? fallback);
+	if (!Number.isInteger(value) || value < 1 || value > 65535) {
+		throw new Error(`${name} must be a port number, not "${env[name]}".`);
+	}
+	return value;
+};
+
+/** Rejects when the port is taken, before the database is started for nothing. */
+function free(port: number, host: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const probe = net.createServer();
+		probe.once('error', (e: NodeJS.ErrnoException) =>
+			reject(
+				e.code === 'EADDRINUSE'
+					? new Error(`Port ${port} is taken. Set PORT to a free one.`, { cause: e })
+					: e
+			)
+		);
+		probe.listen(port, host, () => probe.close(() => resolve()));
+	});
+}
+
+/** The database, once it runs: whatever fails after that has to stop it again. */
+let backend: RunningBackend | null = null;
+
+async function main(): Promise<void> {
+	const host = env.HOST ?? '127.0.0.1';
+	const port = number('PORT', 3000);
+	if (!existsSync(join(root, 'build', 'handler.js'))) {
+		throw new Error('The app is not built yet. Run `pnpm build` first.');
+	}
+	if (!isLoopbackAddress(host)) {
+		throw new Error(
+			`HOST=${host} would open this to other machines, and nobody signs in here. Leave HOST unset to use it on this machine.`
+		);
+	}
+	const mode: Mode = { kind: 'local' };
+	await free(port, host);
+
+	const convexPort = number('CONVEX_PORT', 3210);
+	// Everything that can refuse the start without the network has been asked by now.
+	const bin = await databaseProgram({ env, log: (line) => console.log(`[start] ${line}`) });
+	backend = await startBackend({
+		bin,
+		dataDir: resolve(env.DATA_DIR ?? join(root, 'data')),
+		port: convexPort,
+		sitePort: number('CONVEX_SITE_PORT', 3211),
+		root,
+		// Nobody signs in: every caller is the one person of this instance (convex/lib/auth.ts).
+		// The functions insist that the sign-in provider's two names exist, so they say "none".
+		variables: {
+			KINDE_ISSUER_URL: 'unconfigured',
+			KINDE_CLIENT_ID: 'unconfigured',
+			DEV_USER_ID: 'owner'
+		}
+	});
+
+	// The app's own server-side calls go straight to the database beside it, and the browser
+	// asks this server (src/lib/convex-url.ts). A database address left in the environment (a
+	// development shell's) would send the browser to another database than the agents'.
+	env.CONVEX_INTERNAL_URL = backend.url;
+	delete env.PUBLIC_CONVEX_URL;
+	let server;
+	try {
+		server = await serve({
+			host,
+			port,
+			root,
+			backend: { host: '127.0.0.1', port: convexPort },
+			mode
+		});
+	} catch (e) {
+		if ((e as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+			throw new Error(`Port ${port} is taken. Set PORT to a free one.`, { cause: e });
+		}
+		throw e;
+	}
+	const shown = host === '127.0.0.1' || host === '::1' ? 'localhost' : host;
+	console.log(`[start] open http://${shown}:${port}`);
+	console.log(`[start] agents connect to http://${shown}:${port}/mcp (a token: Settings, Agents)`);
+
+	let stopping = false;
+	const stop = (code: number) => {
+		if (stopping) return;
+		stopping = true;
+		server.close();
+		server.closeAllConnections();
+		void stopDatabase().then(() => process.exit(code));
+	};
+	process.on('SIGINT', () => stop(0));
+	process.on('SIGTERM', () => stop(0));
+	void backend.exited.then((code) => {
+		if (stopping) return;
+		console.error(`[start] the database stopped (exit ${code}). Stopping.`);
+		stop(1);
+	});
+}
+
+/** Stops the database and waits until it is gone, ten seconds at most. */
+async function stopDatabase(): Promise<void> {
+	if (!backend) return;
+	backend.stop();
+	await Promise.race([
+		backend.exited,
+		new Promise((resolve) => setTimeout(resolve, 10_000).unref())
+	]);
+}
+
+main().catch(async (e) => {
+	console.error(`[start] ${e instanceof Error ? e.message : String(e)}`);
+	await stopDatabase();
+	process.exit(1);
+});

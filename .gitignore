@@ -1,0 +1,20 @@
+node_modules
+/build
+/.svelte-kit
+.env
+/src/lib/paraglide
+/project.inlang/cache
+.env.local
+.env.*.local
+/.wrangler
+.dev.vars*
+/.convex
+# The self-contained server's data (server/start.ts, DATA_DIR)
+/data
+# The desktop shell's build (src-tauri/)
+/src-tauri/target
+/src-tauri/gen/schemas
+
+# Playwright (e2e/): what a failed run leaves behind
+/test-results
+/playwright-report

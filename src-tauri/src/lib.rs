@@ -1,0 +1,457 @@
+//! The app is a window around the page the local server serves (http://127.0.0.1:47610), so the
+//! page is the same in a browser and here. The window opens at once: on the server's page when
+//! the server already answers, else on a small bundled page while this app starts the server
+//! and waits for it. It never stops waiting, so an answer that comes late (a first start that
+//! sets up the database, a firewall that asked about the app) still brings the page up. The
+//! server it started stops when the app quits, and its database with it.
+//!
+//! The window has no system title bar: the app's row of tabs is the title bar (on a Mac the
+//! system's three buttons stay, over the row). So the pages may do what a title bar does and
+//! nothing else (capabilities/default.json): move the window, minimise it, maximise it, close
+//! it. What an agent writes into a page tile runs in a sandboxed frame inside the app's page;
+//! this program's bridge is only in the window's own page, and there is nothing in it to call
+//! but those four.
+
+use std::{
+    fs::File,
+    io::{ErrorKind, Read, Write},
+    net::{SocketAddr, TcpStream},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+use tauri::{
+    webview::DownloadEvent, AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder,
+};
+use tauri_plugin_window_state::StateFlags;
+
+/// The app's own ports on this machine: the page, and the database beside the server (its two).
+/// Fixed, because what the browser keeps (open tabs, the appearance) belongs to this address,
+/// and so does the address an agent was given.
+const SERVER: &str = "127.0.0.1:47610";
+const PORT: &str = "47610";
+const DATABASE_PORT: &str = "47611";
+const DATABASE_SITE_PORT: &str = "47612";
+
+/// What the server's page carries in its head (src/app.html), so another server on the port is
+/// never mistaken for it.
+const MARK: &str = "name=\"app\" content=\"tiles\"";
+
+/// The page the window shows: the row of tabs, with a page of the app in each
+/// (src/routes/desktop).
+const START: &str = "/desktop";
+
+/// How long a held connection is given before the server is started anyway. A second server
+/// only fails on the port and exits, so starting one too many costs nothing.
+const HELD_BEFORE_START: Duration = Duration::from_secs(2);
+/// After this long without an answer the bundled page stops saying "starting". A first start
+/// pushes the database's functions, which takes longer than any later one.
+const PATIENCE: Duration = Duration::from_secs(40);
+/// How long the server gets to stop its database before it is killed.
+const STOP_PATIENCE: Duration = Duration::from_secs(12);
+
+/// The server this app started, if it started one.
+struct Server(Mutex<Option<Child>>);
+
+/// What is on the port. Every outcome of one request is exactly one of these.
+enum Probe {
+    /// This app's page answers.
+    Ours,
+    /// Something answers, and it is not this app's page.
+    Other,
+    /// Nothing listens there.
+    Nothing,
+    /// No verdict yet: the connection or the answer is held up (a firewall asking about a new
+    /// binary holds the first connection; a server that is still starting answers late).
+    Held,
+}
+
+fn probe() -> Probe {
+    let addr: SocketAddr = SERVER.parse().expect("a socket address");
+    let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == ErrorKind::ConnectionRefused => return Probe::Nothing,
+        Err(_) => return Probe::Held,
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    // The server only answers a request that names this machine (server/gate.ts).
+    if stream.write_all(b"GET / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n").is_err() {
+        return Probe::Held;
+    }
+    // Bytes, not a string: a read cut in the middle of a character must not empty the answer.
+    let mut page = Vec::new();
+    let _ = stream.take(64 * 1024).read_to_end(&mut page);
+    if page.is_empty() {
+        Probe::Held
+    } else if String::from_utf8_lossy(&page).contains(MARK) {
+        Probe::Ours
+    } else {
+        Probe::Other
+    }
+}
+
+fn server_url() -> Url {
+    format!("http://{SERVER}{START}").parse().expect("a URL")
+}
+
+/// Where this app keeps its data and the server's log: `data` in the system's folder for the
+/// app, or the folder `TILES_DATA_DIR` names. A folder of its own inside the app's, because
+/// the web view keeps its files beside it and both have one called `storage`.
+fn data_dir(handle: &AppHandle) -> PathBuf {
+    if let Some(dir) = std::env::var_os("TILES_DATA_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    handle
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| home().join(".tiles"))
+        .join("data")
+}
+
+fn log_file(handle: &AppHandle) -> PathBuf {
+    data_dir(handle).join("server.log")
+}
+
+/// `node server/start.ts` in the repo (the launcher: the database, its functions, then the
+/// built app; `pnpm build` makes the app). Node comes from `TILES_NODE`, else the asdf install
+/// (its shims fail outside an interactive shell), else `node` on the PATH. What the server says
+/// goes to `server.log` beside the data.
+fn start_server(data: &Path, log: &Path) -> std::io::Result<Child> {
+    let app_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let node = std::env::var("TILES_NODE").unwrap_or_else(|_| {
+        let asdf = home().join(".local/share/asdf/installs/nodejs/24.13.0/bin/node");
+        if asdf.exists() { asdf.display().to_string() } else { "node".into() }
+    });
+    std::fs::create_dir_all(data)?;
+    let out = File::create(log)?;
+    let err = out.try_clone()?;
+    let mut cmd = Command::new(node);
+    cmd.arg("server/start.ts")
+        .current_dir(app_dir)
+        .env("HOST", "127.0.0.1")
+        .env("PORT", PORT)
+        .env("CONVEX_PORT", DATABASE_PORT)
+        .env("CONVEX_SITE_PORT", DATABASE_SITE_PORT)
+        .env("DATA_DIR", data)
+        .stdin(Stdio::null())
+        .stdout(out)
+        .stderr(err);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // A group of its own, so quitting reaches the server and the database it started.
+        cmd.process_group(0);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        // If the app dies without quitting (killed), the server gets SIGTERM instead of
+        // lingering, and stops its database as it would on quit.
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                Ok(())
+            });
+        }
+    }
+    cmd.spawn()
+}
+
+/// SIGTERM to the server's group first, so the server stops its database and both finish what
+/// they are writing; SIGKILL to the group only if the server has not gone in time.
+fn stop_server(mut child: Child) {
+    #[cfg(unix)]
+    unsafe {
+        libc::kill(-(child.id() as i32), libc::SIGTERM);
+    }
+    let until = Instant::now() + STOP_PATIENCE;
+    while Instant::now() < until {
+        if let Ok(Some(_)) = child.try_wait() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    #[cfg(unix)]
+    unsafe {
+        libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    let _ = child.kill();
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+}
+
+/// How far starting the server got.
+enum Started {
+    NotYet,
+    /// Node could not be run at all.
+    NoNode,
+    Running,
+}
+
+/// Starts the server from the main thread and keeps it for the app's exit. The main thread, not
+/// the helper that asks for it: Linux ties PR_SET_PDEATHSIG to the thread that started the child,
+/// not to the process, so a server started from a helper gets SIGTERM the moment that helper ends.
+fn start_on_main(handle: &AppHandle) -> Started {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (data, log) = (data_dir(handle), log_file(handle));
+    let _ = handle.run_on_main_thread(move || {
+        let _ = tx.send(start_server(&data, &log));
+    });
+    match rx.recv() {
+        Ok(Ok(child)) => {
+            *handle.state::<Server>().0.lock().unwrap() = Some(child);
+            Started::Running
+        }
+        Ok(Err(e)) => {
+            eprintln!("Tiles: couldn't run Node: {e}");
+            Started::NoNode
+        }
+        // The app is quitting: the main thread never got to it.
+        Err(_) => Started::NotYet,
+    }
+}
+
+/// What the server writes once the app can be opened (server/start.ts).
+const OPEN_LINE: &str = "[start] open http";
+
+/// Whether the server this app started has said that it is open. Its log is this run's alone:
+/// starting the server begins the file anew.
+fn said_open(log: &Path) -> bool {
+    std::fs::read_to_string(log).is_ok_and(|text| text.contains(OPEN_LINE))
+}
+
+/// What the server writes while it downloads its database program, and once the program is
+/// there (server/program.ts). Only a first start on a machine that never had one does.
+const FETCHING_LINE: &str = "[start] fetching the database program";
+const FETCHED_LINE: &str = "[start] the database program is kept";
+
+/// Whether the server this app started is downloading its database program right now.
+fn fetching(log: &Path) -> bool {
+    std::fs::read_to_string(log)
+        .is_ok_and(|text| text.contains(FETCHING_LINE) && !text.contains(FETCHED_LINE))
+}
+
+/// A path as a JavaScript string's inside (single quotes around it).
+fn quoted(path: &Path) -> String {
+    path.display().to_string().replace('\\', "\\\\").replace('\'', "\\'")
+}
+
+/// Runs beside the window while it shows the bundled page: starts the server when nothing is on
+/// the port, tells the bundled page what is going on (fallback/index.html, `say`), and moves the
+/// window to the server's page as soon as that answers.
+fn bring_up(handle: AppHandle) {
+    let began = Instant::now();
+    let mut started = Started::NotYet;
+    let log_path = log_file(&handle);
+    let log = quoted(&log_path);
+    loop {
+        let found = probe();
+        // The page answers; or the server this app started says it is open. The second needs no
+        // connection from this program, which matters where a firewall holds or refuses a new
+        // program's connections: the window's own requests are the system web view's, not ours.
+        let open = matches!(found, Probe::Ours)
+            || (matches!(started, Started::Running) && said_open(&log_path));
+        if open {
+            if let Some(window) = handle.get_webview_window("main") {
+                if let Err(e) = window.navigate(server_url()) {
+                    eprintln!("Tiles: couldn't open the app's page: {e}");
+                }
+            }
+            return;
+        }
+
+        let start_now = match found {
+            Probe::Nothing => true,
+            Probe::Held => began.elapsed() > HELD_BEFORE_START,
+            Probe::Ours | Probe::Other => false,
+        };
+        if start_now && matches!(started, Started::NotYet) {
+            started = start_on_main(&handle);
+        }
+
+        // The server this app started has ended (no build yet, or the port went to another).
+        let exited = matches!(started, Started::Running)
+            && handle
+                .state::<Server>()
+                .0
+                .lock()
+                .unwrap()
+                .as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))));
+
+        // One word for the bundled page, the first that applies.
+        let word = if let Probe::Other = found {
+            "taken"
+        } else if let Started::NoNode = started {
+            "no_node"
+        } else if exited {
+            "exited"
+        } else if matches!(started, Started::Running) && fetching(&log_path) {
+            "fetching"
+        } else if began.elapsed() > PATIENCE {
+            "waiting"
+        } else {
+            "starting"
+        };
+        // Said on every round, not only when it changes: the page may not have loaded the first time.
+        if let Some(window) = handle.get_webview_window("main") {
+            let _ = window.eval(format!("window.say && window.say('{word}', '{log}')"));
+        }
+
+        let pause = if began.elapsed() > Duration::from_secs(60) { 1000 } else { 200 };
+        std::thread::sleep(Duration::from_millis(pause));
+    }
+}
+
+/// Whether the window may go to an address: this app's own pages and nothing else. Another
+/// site's address is refused and nothing is opened for it, here or in the system's browser: a
+/// page tile runs HTML an agent wrote, and this callback cannot tell its frame from the window.
+fn own_page(url: &Url) -> bool {
+    let server = server_url();
+    let bundled = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
+    let served = url.scheme() == server.scheme()
+        && url.host_str() == server.host_str()
+        && url.port_or_known_default() == server.port_or_known_default();
+    let own = bundled
+        || served
+        || url.scheme() == "about"
+        || url.scheme() == "blob"
+        || url.scheme() == "data";
+    if !own {
+        eprintln!("Tiles: not opening {url}");
+    }
+    own
+}
+
+/// Where a file the app hands out is saved: the person's Downloads folder, under the name the
+/// app gave it, with a number behind it when that name is taken. A tile's Download makes the
+/// file in the page and asks the window to keep it; a browser would do the same by itself.
+fn download_place(handle: &AppHandle, suggested: &Path) -> PathBuf {
+    let dir = handle.path().download_dir().unwrap_or_else(|_| home());
+    let name = suggested
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "tile".into());
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
+        _ => (name.clone(), String::new()),
+    };
+    let mut place = dir.join(&name);
+    let mut n = 2;
+    while place.exists() {
+        place = dir.join(format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    place
+}
+
+/// For checking the window from outside while it is being built (debug builds only): the file
+/// `TILES_SHELL_EVAL` names is run in the window's page whenever it changes. A file that says
+/// `//quit` quits the app the way closing its window does.
+#[cfg(debug_assertions)]
+fn eval_on_change(handle: AppHandle) {
+    let Some(file) = std::env::var_os("TILES_SHELL_EVAL").map(PathBuf::from) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let mut seen = None;
+        loop {
+            let changed = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
+            if changed.is_some() && changed != seen {
+                seen = changed;
+                let script = std::fs::read_to_string(&file).unwrap_or_default();
+                if script.trim() == "//quit" {
+                    handle.exit(0);
+                } else if let Some(window) = handle.get_webview_window("main") {
+                    let _ = window.eval(script);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        // Opening the app again brings this window forward: a second app would start a second
+        // server on the same data.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        // The window reopens at the size and place it was left, and maximised if it was. The
+        // plugin restores when the window is created, not when a page loads, so the move from
+        // the bundled page to the server's page never moves or resizes it again. It keeps size,
+        // place and maximised only. A first start has no state, so the builder's size holds.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
+        .manage(Server(Mutex::new(None)))
+        .setup(|app| {
+            // The server's page when it already answers; else the bundled page at once, and
+            // the server is brought up beside it.
+            let ours = matches!(probe(), Probe::Ours);
+            let url = if ours {
+                WebviewUrl::External(server_url())
+            } else {
+                WebviewUrl::App("index.html".into())
+            };
+            let window = WebviewWindowBuilder::new(app, "main", url)
+                .title("Tiles")
+                .inner_size(1440.0, 900.0)
+                .min_inner_size(900.0, 600.0);
+            // The row of tabs is the title bar. A Mac keeps its three buttons and lays the
+            // page under them; elsewhere the system's bar goes and the row brings its own keys.
+            #[cfg(target_os = "macos")]
+            let window = window
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+            #[cfg(not(target_os = "macos"))]
+            let window = window.decorations(false);
+            window
+                .on_navigation(own_page)
+                .on_download(|webview, event| {
+                    match event {
+                        DownloadEvent::Requested { destination, .. } => {
+                            *destination = download_place(webview.app_handle(), destination);
+                            eprintln!("Tiles: saving a download to {}", destination.display());
+                        }
+                        DownloadEvent::Finished { path, success, .. } => {
+                            if !success {
+                                eprintln!("Tiles: a download did not finish: {path:?}");
+                            }
+                        }
+                        _ => (),
+                    }
+                    true
+                })
+                .build()?;
+            if !ours {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || bring_up(handle));
+            }
+            #[cfg(debug_assertions)]
+            eval_on_change(app.handle().clone());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Tiles failed to start");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(child) = handle.state::<Server>().0.lock().unwrap().take() {
+                stop_server(child);
+            }
+        }
+    });
+}
