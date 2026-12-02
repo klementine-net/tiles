@@ -112,12 +112,13 @@ you work on, then this.
   under `src/` that Convex imports, touch a file in `convex/` if `convex dev` does not push by
   itself. On the screen the things are tiles; code, error codes and the tools' arguments say
   artifact.
-- **Headless first:** rules that are not about this app, in plain TypeScript that others can
-  build their own screen on (no DOM, no Svelte), live in Hyades (`@klementine/hyades` from npm,
-  its own repository). Tabs are the first (`@klementine/hyades/tabs`: the row as data, a drag as
-  numbers); `src/lib/desktop/tabs.ts` adds what is this app's (opening, closing, a restart).
-  A new rule of that kind goes to Hyades with its tests; the Svelte file measures, feeds it and
-  draws.
+- **Headless first:** Hyades (`@klementine/hyades` from npm, its own repository) holds modules
+  in plain TypeScript (no DOM, no Svelte) that many apps can use to build a SvelteKit and Tauri
+  app. Tabs are the first (`@klementine/hyades/tabs`: the row as data, a drag as numbers);
+  `src/lib/desktop/tabs.ts` adds what is this app's (opening, closing, a restart). A new module
+  of that kind goes to Hyades with its tests; the Svelte file measures, feeds it and draws.
+  Logic about what this app holds (a sheet's rows summed up, `src/lib/kinds/aggregate.ts`)
+  stays here, plain and with a node test.
 - **Pages are thin:** a page renders a Bar and one content component (or, for a document, the
   paper and the thread column); the content component resolves its states (loading, error,
   empty, no-results, data) with one comment each. Errors are the Empty part with
