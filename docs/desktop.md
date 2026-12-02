@@ -54,14 +54,15 @@ an agent was given stay valid.
   page in a Tauri window while the shell's own handler for dropped files is on, which is
   Tauri's default and what this shell leaves (Tauri's note on `dragDropEnabled`). Not built:
   dragging with a finger (a touch scrolls the row), a tab dragged out into a window of its own.
-- **Tabs without a screen** (`src/lib/headless/tabs`): the rules of the row
+- **Tabs without a screen** (`@klementine/hyades/tabs`, from npm): the rules of the row
   in plain TypeScript, with no DOM and no framework, so that others can build their own row
-  on them. `list.ts` is the row as data (`activated`, `stepped`, `moved`, `shifted`);
-  `reorder.ts` is a drag as numbers: the caller measures its tabs and feeds the pointer in,
-  and gets back how far the dragged tab is from its place, which tabs stand aside, and the
-  place it lands on. Nothing in the folder imports from outside it
-  (`tests/headless.test.ts`), so it can become a package of its own; its README lists what is
-  still in this app's code. This app's row (`tab-strip.svelte`) is one screen built on it.
+  on them, in Hyades' own repository with its own tests. The row as data (`activated`,
+  `stepped`, `moved`, `shifted`), and a drag as numbers (`pressed`, `dragged`, `aside`,
+  `nudge`): the caller measures its tabs and feeds the pointer in, and gets back how far the
+  dragged tab is from its place, which tabs stand aside, and the place it lands on. What is
+  this app's stays in `src/lib/desktop/tabs.ts`: opening and closing a tab, what a new tab
+  shows, what comes back after a restart. This app's row (`tab-strip.svelte`) is one screen
+  built on it.
 - **The row of tabs is the window's title bar.** The system's title bar is gone (on a Mac
   its three buttons stay, over the row's start): the row's free room moves the window, and at
   its end are the keys to minimise, maximise and close; the rail's head, in the same strip,

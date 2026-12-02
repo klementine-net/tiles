@@ -8,7 +8,7 @@
 	import X from 'phosphor-svelte/lib/X';
 	import ToolHint from '#lib/components/tool-hint.svelte';
 	import { HOME, tabTitle, type Tab } from '#lib/desktop/tabs.js';
-	import { aside, dragged, nudge, pressed, type Drag } from '#lib/headless/tabs/index.js';
+	import { aside, dragged, nudge, pressed, type Drag } from '@klementine/hyades/tabs';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keyCaps } from '#lib/shell/key-caps.js';
@@ -23,7 +23,7 @@
 	 * The × is for the pointer; Delete and the close key do the same from the keyboard.
 	 *
 	 * A tab is dragged to another place with the pointer (the rules are plain numbers,
-	 * #lib/headless/tabs): it comes to the front and follows the pointer, the others step
+	 * @klementine/hyades/tabs): it comes to the front and follows the pointer, the others step
 	 * aside, Escape puts it back. The window's keys move the tab in front the same way
 	 * (Ctrl or ⌘ with Shift and Page Up or Page Down), so nothing here needs a pointer.
 	 *

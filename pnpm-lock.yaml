@@ -20,6 +20,9 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      '@klementine/hyades':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@klementine/svelte-draw':
         specifier: ^0.1.1
         version: 0.1.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
@@ -950,6 +953,9 @@ packages:
 
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
+
+  '@klementine/hyades@0.1.0':
+    resolution: {integrity: sha512-1PPXCg08ObbPUL5geS6et7jV3qdrPVxz4ZKGHVuYR28cvJl95ZNupV0BpyLfX78mVViy4XTwbt0ru/ZK1o8c9g==}
 
   '@klementine/svelte-draw@0.1.1':
     resolution: {integrity: sha512-3VCIE21nmcYcKGnEDBr7NipWtEMB1fCt0Ui/TV/yqJli/diuLyhETSt4xz9GWYAq+q3fDD9XsEAyPaNn+k1i4w==}
@@ -3436,6 +3442,8 @@ snapshots:
       keyv: 5.6.0
 
   '@keyv/serialize@1.1.1': {}
+
+  '@klementine/hyades@0.1.0': {}
 
   '@klementine/svelte-draw@0.1.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))':
     dependencies:

@@ -19,8 +19,8 @@ export type Tab = {
 
 export type Tabs = { tabs: Tab[]; active: string };
 
-// The rules that need nothing but a tab's id are the headless core's (src/lib/headless/tabs).
-export { activated, moved, shifted, stepped } from '../headless/tabs/index.ts';
+// The rules that need nothing but a tab's id are Hyades' (@klementine/hyades/tabs).
+export { activated, moved, shifted, stepped } from '@klementine/hyades/tabs';
 
 /** Where a new tab starts. */
 export const HOME = '/';

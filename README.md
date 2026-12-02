@@ -158,7 +158,6 @@ src/lib/charts/         line, bar, sparkline, legend, tooltip, and the arithmeti
 src/lib/live/           what live kinds share: sync, the conflict check, presence, the frame around a
                         live screen, another tile's table on a screen
 src/lib/server/         sign-in (OpenID Connect), the session, the agent's door, an agent's edit
-src/lib/headless/       rules in plain TypeScript with no DOM and no framework (the row of tabs)
 src/lib/registry/ui/    the design system's components (installed by its CLI, not edited here)
 src/lib/klementine/     the design system's theme (not edited here)
 src/lib/shell/          appearance, page change, keyboard shortcuts and the ? sheet
@@ -184,12 +183,14 @@ built and what nobody has verified.
 
 ## Credits
 
-The board is [svelte-draw](https://www.npmjs.com/package/@klementine/svelte-draw) and the
-sheet is [svelte-sheet](https://www.npmjs.com/package/@klementine/svelte-sheet), two libraries
-by the same author. The data lives in [Convex](https://www.convex.dev), people's presence runs
-on its presence component, a document's editor is [TipTap](https://tiptap.dev), the desktop
-window is [Tauri](https://tauri.app), the controls are built on [bits-ui](https://bits-ui.com)
-and the icons are [Phosphor](https://phosphoricons.com).
+The board is [svelte-draw](https://www.npmjs.com/package/@klementine/svelte-draw), the
+sheet is [svelte-sheet](https://www.npmjs.com/package/@klementine/svelte-sheet) and the rules
+of the desktop window's tabs are [Hyades](https://www.npmjs.com/package/@klementine/hyades),
+three libraries by the same author. The data lives in [Convex](https://www.convex.dev),
+people's presence runs on its presence component, a document's editor is
+[TipTap](https://tiptap.dev), the desktop window is [Tauri](https://tauri.app), the controls
+are built on [bits-ui](https://bits-ui.com) and the icons are
+[Phosphor](https://phosphoricons.com).
 
 The notes in a document's margin follow the review room of
 [roughdraft](https://github.com/Lex-Inc/roughdraft), and the function that places them is
