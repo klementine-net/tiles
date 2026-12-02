@@ -9,3 +9,13 @@ allowBuilds:
   workerd: true
   # wrangler's image support; ships prebuilt, so its install script is declined
   sharp: false
+
+# A version must have been on npm for 7 days before pnpm installs it (pnpm 11's default is one
+# day): a package taken over by someone else is usually found and pulled within that time. The
+# maintainer's own packages are taken as soon as they are published. Where a range in
+# package.json allows no version that old, pnpm takes the oldest one it allows instead of
+# failing (`minimumReleaseAgeStrict`; the lockfile keeps what is installed).
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: false
+minimumReleaseAgeExclude:
+  - '@klementine/*'
