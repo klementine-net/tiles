@@ -59,7 +59,8 @@
 	const projects = useQuery(api.projects.list, () => (workspaceId ? { workspaceId } : 'skip'));
 	let naming = $state(false);
 
-	const user = $derived(userOf(viewer, { name: m.dev_user(), email: null, picture: null }));
+	const me = useQuery(api.account.me, () => (account.state.status === 'ready' ? {} : 'skip'));
+	const user = $derived(userOf(viewer, me.data?.name));
 	const name = $derived(user?.name || user?.email || '');
 	const acts = railActs();
 	const current = (href: string) =>

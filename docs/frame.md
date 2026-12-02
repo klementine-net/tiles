@@ -155,8 +155,10 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 - **Settings is a dialog**, not a page: a sidebar of sections (Account: General, Keyboard
   shortcuts; the workspace, a team's by its name: Members, Agents) and the open section beside
-  it. General holds the appearance (System, Light, Dark; the rail's key flips the same
-  setting), the language, Sign out and the version (`__APP_VERSION__` and `__APP_COMMIT__`,
+  it. General holds the person's name (kept on Enter or when the field is left; chosen once,
+  it stays over the name the sign-in or the computer gives: `account.rename`, `nameChosen`),
+  the appearance (System, Light, Dark; the rail's key flips the same setting), the language,
+  Sign out and the version (`__APP_VERSION__` and `__APP_COMMIT__`,
   set by vite.config.ts). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
   empty state open it (`src/routes/_lib/settings.ts`); the open section is
   `page.state.settings` (shallow routing), so Back closes it. A new language reloads the page

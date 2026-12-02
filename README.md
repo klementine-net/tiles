@@ -80,7 +80,8 @@ pnpm exec convex env set DEV_USER_ID dev
 ```
 
 Without a sign-in provider set up, everyone who opens the app is one local person;
-`DEV_USER_ID` is that person's id, and any name will do.
+`DEV_USER_ID` is that person's id, and any name will do. They are called „Dev user“ until
+`DEV_USER_NAME` names them or they choose a name in Settings.
 
 ## The desktop app
 

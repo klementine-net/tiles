@@ -23,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { startBackend, type RunningBackend } from './backend.ts';
 import { isLoopbackAddress, type Mode } from './gate.ts';
 import { databaseProgram } from './program.ts';
+import { LIMITS } from '../src/lib/errors.ts';
+import { computerName } from './person.ts';
 import { serve } from './serve.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -71,18 +73,21 @@ async function main(): Promise<void> {
 	const convexPort = number('CONVEX_PORT', 3210);
 	// Everything that can refuse the start without the network has been asked by now.
 	const bin = await databaseProgram({ env, log: (line) => console.log(`[start] ${line}`) });
+	const person = computerName(LIMITS.personName);
 	backend = await startBackend({
 		bin,
 		dataDir: resolve(env.DATA_DIR ?? join(root, 'data')),
 		port: convexPort,
 		sitePort: number('CONVEX_SITE_PORT', 3211),
 		root,
-		// Nobody signs in: every caller is the one person of this instance (convex/lib/auth.ts).
+		// Nobody signs in: every caller is the one person of this instance (convex/lib/auth.ts),
+		// shown by the computer's name for this account (person.ts) until they choose another.
 		// The functions insist that the sign-in provider's two names exist, so they say "none".
 		variables: {
 			KINDE_ISSUER_URL: 'unconfigured',
 			KINDE_CLIENT_ID: 'unconfigured',
-			DEV_USER_ID: 'owner'
+			DEV_USER_ID: 'owner',
+			...(person ? { DEV_USER_NAME: person } : {})
 		}
 	});
 

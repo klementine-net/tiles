@@ -81,7 +81,10 @@ export default defineSchema({
 	/** A person, keyed by the identity provider's canonical id (Kinde, or the local dev user). */
 	users: defineTable({
 		tokenIdentifier: v.string(),
+		/** The name shown for this person: the sign-in's (or the computer's), until they choose one. */
 		name: v.string(),
+		/** True once the person chose their name in Settings: a new sign-in no longer replaces it. */
+		nameChosen: v.optional(v.boolean()),
 		email: v.optional(v.string()),
 		picture: v.optional(v.string()),
 		createdAt: v.number()

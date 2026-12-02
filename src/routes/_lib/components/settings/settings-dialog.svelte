@@ -46,7 +46,7 @@
 			: undefined
 	);
 	const workspaceName = $derived(workspace?.shared ? workspace.name : undefined);
-	const user = $derived(userOf(viewer, { name: m.dev_user(), email: null, picture: null }));
+	const user = $derived(userOf(viewer, me.data?.name));
 	const name = $derived(user?.name || user?.email || '');
 
 	const section = $derived(page.state.settings);
@@ -129,7 +129,7 @@
 			<div class="pane-column">
 				<!-- this person and this device: no workspace needed -->
 				<div hidden={section !== 'general'}>
-					<Preferences signedIn={viewer.kind === 'signed-in'} />
+					<Preferences signedIn={viewer.kind === 'signed-in'} name={me.data?.name} />
 				</div>
 				<!-- every key the app knows, as the `?` sheet lists them -->
 				<section

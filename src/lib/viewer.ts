@@ -14,9 +14,14 @@ export type User = {
  */
 export type Viewer = { kind: 'dev' } | { kind: 'signed-out' } | (User & { kind: 'signed-in' });
 
-/** The user a viewer shows: the session's person, the stand-in while Kinde is unconfigured, or null signed out. */
-export function userOf(viewer: Viewer, standIn: User): User | null {
+/**
+ * The user a viewer shows, null signed out. `name` is the one the database knows them by
+ * (`account.me`: chosen in Settings, else the sign-in's, or on one's own computer the
+ * computer's); undefined while it loads, when a signed-in person shows the session's name and
+ * the local person none yet.
+ */
+export function userOf(viewer: Viewer, name: string | undefined): User | null {
 	if (viewer.kind === 'signed-out') return null;
-	if (viewer.kind === 'dev') return standIn;
-	return { name: viewer.name, email: viewer.email, picture: viewer.picture };
+	if (viewer.kind === 'dev') return { name: name ?? null, email: null, picture: null };
+	return { name: name ?? viewer.name, email: viewer.email, picture: viewer.picture };
 }

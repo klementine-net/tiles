@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly DEV_USER_ID: string | undefined;
+  readonly DEV_USER_NAME: string | undefined;
   readonly KINDE_UNMAPPED_ORGS: string | undefined;
 };
 

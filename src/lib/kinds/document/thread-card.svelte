@@ -47,14 +47,9 @@
 	const key = $derived(thread ? thread.root.id : DRAFT);
 	const selected = $derived(room.selected === key);
 	const resolved = $derived(thread?.root.state === 'resolved');
-	const me = $derived(
-		userOf((page.data as { viewer: Viewer }).viewer, {
-			name: m.dev_user(),
-			email: null,
-			picture: null
-		})
-	);
-	const myName = $derived(me?.name || me?.email || m.dev_user());
+	const account = useQuery(api.account.me, {});
+	const me = $derived(userOf((page.data as { viewer: Viewer }).viewer, account.data?.name));
+	const myName = $derived(me?.name || me?.email || '');
 	// The writer's face in the hue they have in this tile, as the others see them.
 	const myHue = useQuery(api.presence.hue, () => ({ artifactId }));
 

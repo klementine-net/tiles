@@ -92,6 +92,8 @@ export const LIMITS = {
 	tokenName: 60,
 	/** A project's name. */
 	projectName: 60,
+	/** A person's name, as they set it in Settings. */
+	personName: 60,
 	/** An artifact's title. */
 	title: 200,
 	/** How many records (shapes, cells) one live artifact holds. */

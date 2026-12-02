@@ -1,7 +1,13 @@
 <script lang="ts">
+	import { useConvexClient } from 'convex-svelte';
+	import { api } from '#convex/_generated/api.js';
+	import { LIMITS } from '#lib/errors.js';
+	import { codeOf, errorText } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales, setLocale } from '#lib/paraglide/runtime.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
+	import { Input } from '#lib/registry/ui/input/index.js';
+	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import { THEMES, type Theme } from '#lib/shell/appearance.js';
 	import { appearance } from '../../appearance.svelte.js';
 	import { reloadInto } from '../../settings.js';
@@ -15,11 +21,42 @@
 
 	/**
 	 * Settings › General: what belongs to this person and this device, not to a workspace. Rows
-	 * for the appearance (as the rail's key, with System), the language (Paraglide's cookie; the
+	 * for the person's name (kept on Enter or when the field is left; Escape drops the change),
+	 * the appearance (as the rail's key, with System), the language (Paraglide's cookie; the
 	 * reload comes back to this section), Sign out once there is sign-in, and which version this
-	 * is.
+	 * is. `name` is the name the database knows the person by; undefined while it loads.
 	 */
-	let { signedIn }: { signedIn: boolean } = $props();
+	let { signedIn, name }: { signedIn: boolean; name: string | undefined } = $props();
+	const client = useConvexClient();
+
+	// What the name field holds: the person's name until they type, then what they typed.
+	let draft = $state<string | null>(null);
+	let saving = $state(false);
+	let nameError = $state<string | null>(null);
+
+	async function keepName() {
+		if (draft === null || saving) return;
+		const next = draft.trim();
+		if (next === name) {
+			draft = null;
+			nameError = null;
+			return;
+		}
+		saving = true;
+		nameError = null;
+		try {
+			await client.mutation(api.account.rename, { name: next });
+			draft = null;
+		} catch (e) {
+			const code = codeOf(e);
+			nameError =
+				code === 'name_invalid'
+					? m.settings_name_invalid({ max: LIMITS.personName })
+					: errorText(code);
+		} finally {
+			saving = false;
+		}
+	}
 	const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', de: 'Deutsch' };
 	const THEME_NAMES: Readonly<Record<Theme, () => string>> = {
 		system: m.theme_system,
@@ -33,6 +70,50 @@
 		<h2 id="general-title" class="text-headline">{m.settings_general()}</h2>
 		<p class="text-body text-cream-ink-2">{m.settings_general_body()}</p>
 	</header>
+	<Field orientation="horizontal" aria-labelledby="name-title">
+		<FieldContent>
+			<FieldTitle id="name-title">{m.settings_name()}</FieldTitle>
+			<FieldDescription>{m.settings_name_body()}</FieldDescription>
+		</FieldContent>
+		<div class="flex w-60 flex-col gap-1.5">
+			{#if name === undefined}
+				<!-- loading: the field's geometry -->
+				<Skeleton class="h-10 w-full" aria-hidden="true" />
+			{:else}
+				<Input
+					size="sm"
+					value={draft ?? name}
+					aria-labelledby="name-title"
+					aria-invalid={nameError ? true : undefined}
+					aria-describedby={nameError ? 'name-error' : undefined}
+					aria-busy={saving || undefined}
+					maxlength={LIMITS.personName}
+					autocomplete="name"
+					spellcheck="false"
+					oninput={(event: Event) => (draft = (event.currentTarget as HTMLInputElement).value)}
+					onblur={keepName}
+					onkeydown={(event: KeyboardEvent) => {
+						if (event.isComposing) return;
+						if (event.key === 'Enter') {
+							event.preventDefault();
+							void keepName();
+						} else if (event.key === 'Escape' && draft !== null) {
+							// The change is dropped; the dialog stays open.
+							event.preventDefault();
+							event.stopPropagation();
+							draft = null;
+							nameError = null;
+						}
+					}}
+				/>
+				<!-- error: the name was not kept; the field keeps what was typed, to be put right -->
+				{#if nameError}
+					<p id="name-error" role="alert" class="text-caption text-danger-ink">{nameError}</p>
+				{/if}
+			{/if}
+		</div>
+	</Field>
+	<FieldSeparator />
 	<Field orientation="horizontal" aria-labelledby="appearance-title">
 		<FieldContent>
 			<FieldTitle id="appearance-title">{m.settings_appearance()}</FieldTitle>

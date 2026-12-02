@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
+import { LIMITS } from '../src/lib/errors';
 import { callerIdentity, covers } from './lib/auth';
 import { fail } from './lib/errors';
 
@@ -52,6 +53,31 @@ export const me = query({
 });
 
 /**
+ * The name the caller is shown by, everywhere: their faces, their notes, the members. Trimmed,
+ * 1 to `LIMITS.personName` characters, else `name_invalid`. Once chosen, it stays over the name
+ * the sign-in (or, on one's own computer, the computer) gives.
+ */
+export const rename = mutation({
+	args: { name: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { name }) => {
+		const identity = await callerIdentity(ctx);
+		if (!identity) throw fail('unauthenticated', 'Sign in required.');
+		const kept = name.trim();
+		if (!kept || kept.length > LIMITS.personName) {
+			throw fail('name_invalid', `A name of 1 to ${LIMITS.personName} characters.`);
+		}
+		const user = await ctx.db
+			.query('users')
+			.withIndex('by_token_identifier', (q) => q.eq('tokenIdentifier', identity.tokenIdentifier))
+			.unique();
+		if (!user) throw fail('user_unknown', 'Open the app once before you change your name.');
+		await ctx.db.patch('users', user._id, { name: kept, nameChosen: true });
+		return null;
+	}
+});
+
+/**
  * Sets the caller up and brings their workspaces in step with their token. Run on every app
  * start; running it again changes nothing.
  *
@@ -88,11 +114,13 @@ export const ensure = mutation({
 		let userId: Id<'users'>;
 		if (existing) {
 			userId = existing._id;
+			// A name the person chose in Settings stays; the sign-in's only fills it until then.
+			const name = existing.nameChosen ? existing.name : profile.name;
 			const changed =
-				existing.name !== profile.name ||
+				existing.name !== name ||
 				existing.email !== profile.email ||
 				existing.picture !== profile.picture;
-			if (changed) await ctx.db.patch('users', userId, profile);
+			if (changed) await ctx.db.patch('users', userId, { ...profile, name });
 		} else {
 			userId = await ctx.db.insert('users', {
 				tokenIdentifier: identity.tokenIdentifier,

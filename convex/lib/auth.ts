@@ -78,7 +78,8 @@ export async function callerIdentity(ctx: QueryCtx | MutationCtx): Promise<Ident
 		};
 	}
 	if (env.DEV_USER_ID) {
-		return { tokenIdentifier: `dev|${env.DEV_USER_ID}`, name: 'Dev user', orgs: null };
+		const name = env.DEV_USER_NAME?.trim() || 'Dev user';
+		return { tokenIdentifier: `dev|${env.DEV_USER_ID}`, name, orgs: null };
 	}
 	return null;
 }

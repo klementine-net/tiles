@@ -33,10 +33,12 @@ address is fixed when the app is built.
   the secret its keys are made from. A copy of it, taken while the server is stopped, is a
   backup.
 - **Nobody signs in.** It listens on this machine only, and whoever opens it is its one
-  person; an address other machines reach (`HOST`) is refused at the start. The gate
-  (`server/gate.ts`) turns away a request whose Host header does not name this machine (a page
-  whose name was pointed here, a proxy that passes the world on) and keeps another site's page
-  out of the database, which would answer any origin by itself.
+  person, named by the computer's account (its full name, else the login name:
+  `server/person.ts`, given to the database as `DEV_USER_NAME`) until they choose another
+  name in Settings, General; an address other machines reach (`HOST`) is refused at the
+  start. The gate (`server/gate.ts`) turns away a request whose Host header does not name
+  this machine (a page whose name was pointed here, a proxy that passes the world on) and
+  keeps another site's page out of the database, which would answer any origin by itself.
 - **Agents** connect to `http://localhost:3000/mcp` with a token from Settings, Agents.
 - **Variables**, all optional: `PORT` (3000), `HOST` (127.0.0.1), `DATA_DIR`, `CONVEX_BIN`,
   `CONVEX_PORT` and `CONVEX_SITE_PORT` (3210 and 3211, the database's own ports on this
@@ -56,7 +58,7 @@ address is fixed when the app is built.
   page, what that page loads and the two doors that carry a token of their own). Nothing runs
   them: `server/start.ts` always starts the gate as `local`, no route answers `/sign-in`, and
   nothing makes the session cookie the gate would ask for, or checks one.
-  The person is still called „Local dev user“ and Settings still shows Members. Not tried:
+  Settings still shows Members. Not tried:
   macOS and Windows, and a newer version on an older data folder. The checksums for macOS,
   Windows and Linux on ARM are taken from the release's list of files; those downloads have
   never run.
