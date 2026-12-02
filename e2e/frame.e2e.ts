@@ -282,6 +282,46 @@ test('a lost connection is said until it is back', async ({ page }) => {
 	await expect(page.getByText(/^No connection/)).toBeHidden();
 });
 
+test('the line at the foot says „Saving“ once while someone writes, and no alarm with a slow server', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	// Every answer of the database comes a quarter of a second late, so while someone writes
+	// there is always a letter on its way.
+	await page.routeWebSocket(/\/api\/[\d.]+\/sync$/, (ws) => {
+		const server = ws.connectToServer();
+		server.onMessage((message) => setTimeout(() => ws.send(message), 250));
+	});
+	const title = name('Writing');
+	await startDocument(page, title);
+	await page.locator('[data-slot="editor-textbox"]').click();
+	await page.evaluate(() => {
+		const said: string[] = [];
+		Object.assign(window, { said });
+		const look = () => {
+			const line = document.querySelector('.state')?.textContent?.trim() ?? '';
+			if (line !== said.at(-1)) said.push(line);
+			requestAnimationFrame(look);
+		};
+		look();
+	});
+	// Longer than the five seconds after which a save that does not go through is said.
+	await page.keyboard.type(
+		'The quick brown fox jumps over the lazy dog, and then again. '.repeat(2),
+		{
+			delay: 60
+		}
+	);
+	await saved(page);
+	const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+	expect(said).toHaveLength(3);
+	expect(said[1]).toBe('Saving');
+	expect(said[2]).toMatch(/^Changed by /);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
 /**
  * Keeps the tile as it is now as a version (history:keep): a session ends only after quiet
  * minutes. It asks the development database (.env.local) unless the run names another one:

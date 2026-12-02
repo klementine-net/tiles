@@ -38,21 +38,27 @@ export function useLive<R extends { id: string }>(
 	let status = $state<SyncStatus>('saved');
 	let failure = $state<string | undefined>();
 	let loaded = $state(false);
-	// With no connection a write is not refused, it waits. After a few seconds of waiting the
-	// bar says so; the write goes through by itself once the connection is back.
+	// With no connection a write is not refused, it waits. When no save has gone through for a few
+	// seconds the bar says so; the write goes through by itself once the connection is back.
+	// Counted from the last save that did: someone who writes without a pause always has a letter
+	// on its way, and their connection is fine.
 	let stalled = $state(false);
+	let went = $state(0);
 	$effect(() => {
-		if (status !== 'saving') {
-			stalled = false;
-			return;
-		}
+		void went;
+		stalled = false;
+		if (status !== 'saving') return;
 		const timer = setTimeout(() => (stalled = true), 5000);
 		return () => clearTimeout(timer);
 	});
 
 	const sync = new LiveSync<R>({
 		...rules,
-		send: (put, remove) => client.mutation(api.live.apply, { artifactId, put, remove }),
+		send: async (put, remove) => {
+			const rev = await client.mutation(api.live.apply, { artifactId, put, remove });
+			went++;
+			return rev;
+		},
 		onStatus: (next, error) => {
 			status = next;
 			failure = next === 'failed' ? (codeOf(error) ?? 'unknown') : undefined;

@@ -70,6 +70,19 @@
 			? m.live_changed_by({ name: head.changedBy.name, when })
 			: m.live_changed({ when });
 	});
+	// Someone who writes is saved every few words, and between two saves everything is saved for a
+	// moment. The line waits until it stays so, or it would switch with every save, and a screen
+	// reader would say each one.
+	const REST_MS = 800;
+	let saving = $state(false);
+	$effect(() => {
+		if (live.status === 'saving') {
+			saving = true;
+			return;
+		}
+		const rest = setTimeout(() => (saving = false), REST_MS);
+		return () => clearTimeout(rest);
+	});
 	/** Why a save was refused, in words: what happened, then what to do. */
 	const failureText = $derived(
 		live.failure && live.failure !== 'unknown' ? errorText(live.failure) : m.live_failed_hint()
@@ -121,9 +134,7 @@
 					<!-- waiting: no connection; the write goes through when it is back -->
 					<span class="status strong" data-attention role="status">{m.live_stalled()}</span>
 				{:else}
-					<span class="status" role="status"
-						>{live.status === 'saving' ? m.live_saving() : changed}</span
-					>
+					<span class="status" role="status">{saving ? m.live_saving() : changed}</span>
 				{/if}
 			{/snippet}
 			<!-- who else is here, next to what one does with the tile -->
