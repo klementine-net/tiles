@@ -93,7 +93,7 @@ describe('pins', () => {
 
 describe('every tile, page by page', () => {
 	test('Home and a project reach past the newest 100, newest first, own workspace only', async () => {
-		const { t, alice, bob, a } = await world();
+		const { t, alice, bob, a, b } = await world();
 		const project = await alice.mutation(api.projects.create, { workspaceId: a, name: 'Shop' });
 		await t.run(async (ctx) => {
 			const user = (await ctx.db.query('users').first())!;
@@ -134,14 +134,24 @@ describe('every tile, page by page', () => {
 		expect([filed.length, filed[0], filed[filed.length - 1]]).toEqual([65, 'T128', 'T0']);
 		// the unpaged list keeps its newest 100
 		expect((await alice.query(api.artifacts.list, { workspaceId: a })).length).toBe(100);
+		// Another workspace's tiles, its project and one that was removed: an empty, finished page,
+		// never a refusal (ifReachable).
+		const paginationOpts = { numItems: 50, cursor: null };
+		const nothing = { page: [], isDone: true };
 		expect(
-			await code(
-				bob.query(api.artifacts.listPage, {
-					workspaceId: a,
-					paginationOpts: { numItems: 50, cursor: null }
-				})
-			)
-		).not.toBe('ok');
+			await bob.query(api.artifacts.listPage, { workspaceId: a, paginationOpts })
+		).toMatchObject(nothing);
+		expect(
+			await bob.query(api.artifacts.listPage, {
+				workspaceId: b,
+				projectId: project,
+				paginationOpts
+			})
+		).toMatchObject(nothing);
+		await alice.mutation(api.projects.remove, { projectId: project });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await all(project)).toEqual([]);
+		expect((await all()).length).toBe(130);
 	});
 });
 

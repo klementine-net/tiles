@@ -10,7 +10,7 @@ import {
 	type QueryCtx
 } from './_generated/server';
 import { LIMITS } from '../src/lib/errors';
-import { memberArtifact } from './lib/access';
+import { EMPTY_PAGE, ifReachable, memberArtifact } from './lib/access';
 import { fail } from './lib/errors';
 import { QUIET_MS, SESSION_MS } from './lib/history';
 import { actorName, liveOf, writeRecords, type Actor } from './lib/live';
@@ -337,7 +337,8 @@ export const listPage = query({
 	args: { artifactId: v.string(), paginationOpts: paginationOptsValidator },
 	returns: paginationResultValidator(versionRow),
 	handler: async (ctx, { artifactId, paginationOpts }) => {
-		const { artifact } = await memberArtifact(ctx, artifactId);
+		const artifact = await panelArtifact(ctx, artifactId);
+		if (!artifact) return EMPTY_PAGE;
 		// Only the first page can hold what the tile holds now; the others need not follow its head.
 		const first = paginationOpts.cursor === null;
 		const head = first ? (await liveOf(ctx, artifact)).head : undefined;
@@ -378,11 +379,21 @@ export const restoring = query({
 	args: { artifactId: v.string() },
 	returns: v.boolean(),
 	handler: async (ctx, { artifactId }) => {
-		const { artifact } = await memberArtifact(ctx, artifactId);
+		const artifact = await panelArtifact(ctx, artifactId);
+		if (!artifact) return false;
 		const { head } = await liveOf(ctx, artifact);
 		return head.restoring !== undefined && Date.now() - head.restoring.since < RESTORE_STALE_MS;
 	}
 });
+
+/**
+ * The tile whose history a member's panel shows, in the trash too (its versions come back with
+ * it); null when it is gone or not in one of the caller's workspaces, which read the same.
+ */
+async function panelArtifact(ctx: QueryCtx, artifactId: string) {
+	const reached = await ifReachable(memberArtifact(ctx, artifactId, { trashed: true }));
+	return reached && reached.artifact;
+}
 
 /**
  * Restores a version, for a member: what the tile holds now is kept as a version first (unless

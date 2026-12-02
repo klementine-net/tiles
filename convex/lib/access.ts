@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { requireMember } from './auth';
@@ -64,6 +65,24 @@ export async function projectIn(
 	if (!project || project.workspaceId !== workspaceId) throw noProject();
 	return project._id;
 }
+
+/**
+ * For a paginated query: what it lists from, or null when the caller may not reach it (any more).
+ * It then answers `EMPTY_PAGE`, never the refusal. Convex's client re-reads a failed page while it
+ * splits pages and throws before it passes the update on, so a refusal would cost the screen
+ * everything else in that update, such as the news that the project it shows was removed.
+ */
+export async function ifReachable<T>(reaching: Promise<T>): Promise<T | null> {
+	try {
+		return await reaching;
+	} catch (e) {
+		if (e instanceof ConvexError) return null;
+		throw e;
+	}
+}
+
+/** A paginated query's answer where there is nothing to list from (`ifReachable`). */
+export const EMPTY_PAGE = { page: [], isDone: true, continueCursor: '' };
 
 /** An artifact of the token's workspace, for an agent. The trash is out of an agent's reach. */
 export async function tokenArtifact(

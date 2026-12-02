@@ -25,6 +25,10 @@ you work on, then this.
   branches on the prose. Server routes answer non-2xx as `{ code, detail }` too. A failure
   nobody expected gets a reference (`src/lib/error-id.ts`, `handleError` in the hooks); its
   message never reaches the browser.
+- **A paginated query never refuses what the caller cannot reach (any more),** such as a tile
+  deleted or a project removed while its list is open: it answers `EMPTY_PAGE`
+  (`ifReachable`, `convex/lib/access.ts`). Convex's client throws on a failed page before it
+  passes the update on, so a refusal leaves the whole screen on what it showed before.
 - **The board's engine** is `@klementine/svelte-draw` from npm. Code without Svelte (a kind's
   model, the server, Convex, a node test) imports `@klementine/svelte-draw/core`, never the
   root: the root is the Svelte layer. The engine brings no controls and no words: the board's

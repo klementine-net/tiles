@@ -193,13 +193,14 @@ describe('restoring', () => {
 		expect(await code(bob.mutation(api.history.restore, { versionId: version.id }))).toBe(
 			'version_not_found'
 		);
+		// Another workspace's tile reads as one that is gone: no versions, nothing restoring.
 		const firstPage = { numItems: 10, cursor: null };
-		expect(
-			await code(bob.query(api.history.listPage, { artifactId: id, paginationOpts: firstPage }))
-		).toBe('artifact_not_found');
-		expect(await code(bob.query(api.history.restoring, { artifactId: id }))).toBe(
-			'artifact_not_found'
-		);
+		const seen = await bob.query(api.history.listPage, {
+			artifactId: id,
+			paginationOpts: firstPage
+		});
+		expect([seen.page, seen.isDone]).toEqual([[], true]);
+		expect(await bob.query(api.history.restoring, { artifactId: id })).toBe(false);
 		expect(await code(alice.mutation(api.history.restore, { versionId: 'nope' }))).toBe(
 			'version_not_found'
 		);
@@ -238,6 +239,20 @@ describe('keeping', () => {
 		const all = [...first.page, ...second.page].map((v) => v.takenAt);
 		expect(all).toEqual([...all].sort((x, y) => y - x));
 		expect(all[0] - all[2]).toBeGreaterThanOrEqual(400 * DAY);
+	});
+
+	test('a tile in the trash keeps listing its versions; one deleted for good lists none', async () => {
+		const { alice, id, write, settle, versions } = await world();
+		await write([cell('A1', 'One')]);
+		await settle();
+		await alice.mutation(api.artifacts.trash, { artifactId: id });
+		expect((await versions()).length).toBe(1);
+		expect(await alice.query(api.history.restoring, { artifactId: id })).toBe(false);
+		await alice.mutation(api.artifacts.deleteForGood, { artifactId: id });
+		await settle();
+		// Gone while a panel may still be open on it: an empty list, never a refusal.
+		expect(await versions()).toEqual([]);
+		expect(await alice.query(api.history.restoring, { artifactId: id })).toBe(false);
 	});
 
 	test('deleting a tile for good takes its versions', async () => {

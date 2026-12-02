@@ -4,7 +4,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx } from './_generated/server';
 import { LIMITS } from '../src/lib/errors';
-import { memberArtifact, projectIn } from './lib/access';
+import { EMPTY_PAGE, ifReachable, memberArtifact, projectIn } from './lib/access';
 import { requireMember } from './lib/auth';
 import { fail } from './lib/errors';
 import { actorName, copyRecords, liveOf, startLive, writeRecords, type Actor } from './lib/live';
@@ -78,7 +78,8 @@ export const list = query({
 
 /**
  * The same list as `list`, page by page, so Home and a project reach every tile, not only the
- * newest 100 (`list` stays as it is for ⌘K's recent tiles and the agents).
+ * newest 100 (`list` stays as it is for ⌘K's recent tiles and the agents). A workspace or a
+ * project the caller cannot reach (any more) lists nothing; the screen around the list says so.
  */
 export const listPage = query({
 	args: {
@@ -88,8 +89,13 @@ export const listPage = query({
 	},
 	returns: paginationResultValidator(row),
 	handler: async (ctx, { workspaceId, projectId, paginationOpts }) => {
-		await requireMember(ctx, workspaceId);
-		const inProject = await projectIn(ctx, workspaceId, projectId);
+		const reached = await ifReachable(
+			requireMember(ctx, workspaceId).then(async () => ({
+				inProject: await projectIn(ctx, workspaceId, projectId)
+			}))
+		);
+		if (!reached) return EMPTY_PAGE;
+		const { inProject } = reached;
 		const result = inProject
 			? await ctx.db
 					.query('artifacts')

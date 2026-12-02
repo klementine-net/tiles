@@ -444,6 +444,27 @@ test('Copy link puts the tile’s address on the clipboard', async ({ page, cont
 	await deleteForGood(page, title);
 });
 
+test('a project removed in another window says so in this one', async ({ page, context }) => {
+	const project = name('Shared shelf');
+	await home(page);
+	await rail(page).getByRole('button', { name: 'New project' }).click();
+	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('link', { name: project }).click();
+	await expect(page.getByText('Nothing in this project yet')).toBeVisible();
+
+	const other = await context.newPage();
+	await other.goto(page.url());
+	await other.getByRole('button', { name: 'Actions for this project' }).click();
+	await other.getByRole('menuitem', { name: 'Remove project' }).click();
+	await other.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await other.waitForURL((url) => url.pathname === '/');
+
+	// This window learns it: the page says so, and the rail no longer lists it.
+	await expect(page.getByText('This project isn’t here')).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: project })).toHaveCount(0);
+});
+
 test('„Move to“ in the tile menu files a tile in a project and takes it out again, by pointer and by keyboard', async ({
 	page
 }) => {
