@@ -23,6 +23,55 @@ import {
 
 failOnPageErrors();
 
+test('a document: a note stands beside its passage from its first frame on, and is kept', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const title = name('Notes');
+	// Wide enough for the margin beside the paper.
+	await page.setViewportSize({ width: 1600, height: 900 });
+	await startTile(page, 'document', title);
+	await page.locator('[data-slot="editor-textbox"]').click();
+	for (let i = 1; i <= 12; i++) {
+		await page.keyboard.type(`Paragraph ${i} has a few words.`);
+		await page.keyboard.press('Enter');
+	}
+	const notes = page.getByRole('complementary', { name: 'Notes' });
+	const addNote = async (passage: string, text: string) => {
+		await page.getByText(passage).dblclick({ position: { x: 20, y: 10 } });
+		await page.getByRole('button', { name: 'Add note' }).first().click();
+		await expect(page.getByPlaceholder('Write a note')).toBeFocused();
+		await page.getByPlaceholder('Write a note').fill(text);
+		await page.keyboard.press('Control+Enter');
+		await expect(notes.getByText(text)).toBeVisible();
+	};
+	await addNote('Paragraph 2 ', 'The first note');
+
+	// Every frame in which the second note is there, how far it stands from its passage.
+	const passage = (await page.getByText('Paragraph 9 ').boundingBox())!.y;
+	await page.evaluate((passage) => {
+		const seen: number[] = [];
+		Object.assign(window, { seen });
+		const look = () => {
+			const cards = document.querySelectorAll('aside[aria-label="Notes"] .slot');
+			if (cards.length === 2)
+				seen.push(Math.abs(cards[1].getBoundingClientRect().top - Math.round(passage)));
+			requestAnimationFrame(look);
+		};
+		look();
+	}, passage);
+	await addNote('Paragraph 9 ', 'The second note');
+	await page.waitForTimeout(400);
+	const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+	expect(seen.length).toBeGreaterThan(5);
+	expect(Math.max(...seen)).toBeLessThan(24);
+
+	await page.reload();
+	await expect(notes.getByText('The second note')).toBeVisible();
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
 test('a dashboard: a card starts a sheet of its own and follows it; no typed rows; table, order, Undo', async ({
 	page,
 	context
