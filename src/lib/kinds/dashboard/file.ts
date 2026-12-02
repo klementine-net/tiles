@@ -1,13 +1,21 @@
 import { ArtifactError } from '../../live/error.ts';
-import { isLinked, type Table } from '../tables.ts';
-import { checkCard, DASHBOARD_VERSION, inOrder, type CardRecord } from './model.ts';
+import type { Table } from '../tables.ts';
+import {
+	checkCard,
+	DASHBOARD_VERSION,
+	inOrder,
+	type CardRecord,
+	type CardSource
+} from './model.ts';
 import type { CardInput } from './ops.ts';
 
 /*
- * A dashboard as a file: one JSON document that opens without us. Every card is in it with the
- * numbers it showed when the file was written, so the file stands on its own; a card that read
- * a sheet says which (`from`), but a dashboard opened from a file keeps those numbers itself
- * and no longer follows the sheet (the sheet may not exist where the file is opened).
+ * A dashboard as a file: one JSON document that can be read without us. Every card is in it
+ * with the numbers it showed when the file was written and where they came from (`from`: a
+ * sheet, or a connection and its SQL). Opened again, a card reads from where it came from: in
+ * the same workspace it carries on as it was; elsewhere its sheet or connection is not there,
+ * and the card says so. A card never keeps the numbers of a file: a card with rows and no
+ * `from` is refused with `card_rows_not_allowed`.
  */
 
 export const DASHBOARD_FORMAT = 'tiles-dashboard';
@@ -17,10 +25,11 @@ export type DashboardFileCard = {
 	kind: CardRecord['kind'];
 	title: string;
 	width: CardRecord['width'];
+	/** The numbers the card showed when the file was written. Not read back. */
 	rows?: Table;
 	text?: string;
-	/** Where the rows came from when the card read a sheet. Not read back. */
-	from?: { sheet: string; range?: string };
+	/** Where the rows came from: what the card reads when the file is opened. */
+	from?: CardSource;
 };
 
 export type DashboardFile = {
@@ -31,8 +40,8 @@ export type DashboardFile = {
 };
 
 /**
- * The file for these cards. `tables` holds what each card that reads a sheet shows right now,
- * by card id; one that could not be read is written with no rows.
+ * The file for these cards. `tables` holds what each card shows right now, by card id; one
+ * that could not be read is written with no rows.
  */
 export function toDashboardFile(
 	title: string,
@@ -46,15 +55,12 @@ export function toDashboardFile(
 		cards: inOrder(records).map((card): DashboardFileCard => {
 			const base = { kind: card.kind, title: card.title, width: card.width };
 			if (card.data === undefined) return { ...base, text: card.text ?? '' };
-			if (isLinked(card.data)) {
-				return { ...base, rows: tables.get(card.id) ?? [], from: { ...card.data } };
-			}
-			return { ...base, rows: card.data.rows };
+			return { ...base, rows: tables.get(card.id) ?? [], from: { ...card.data } };
 		})
 	};
 }
 
-/** A file read back: its title and its cards, each keeping its own rows. */
+/** A file read back: its title and its cards, each reading from where its numbers came from. */
 export function parseDashboardFile(value: unknown): { title?: string; cards: CardInput[] } {
 	const file = value as Partial<DashboardFile> | null;
 	if (typeof file !== 'object' || file === null || file.format !== DASHBOARD_FORMAT) {
@@ -73,13 +79,15 @@ export function parseDashboardFile(value: unknown): { title?: string; cards: Car
 		throw new ArtifactError('file_invalid', 'The dashboard file has no `cards`.');
 	}
 	const cards = file.cards.map((card, i) => {
-		// `from` says where the rows came from and is not read back: the card keeps the rows.
-		const { kind, title, width, text, rows } = (card ?? {}) as DashboardFileCard;
+		// The card reads from where its rows came from; the rows themselves are not read back.
+		const { kind, title, width, text, rows, from } = (card ?? {}) as DashboardFileCard;
 		const shown = { kind, title, width, text };
+		const data = from ?? (rows === undefined ? undefined : { rows });
 		try {
-			return checkCard(rows === undefined ? shown : { ...shown, data: { rows } }, `cards[${i}]`);
+			return checkCard(data === undefined ? shown : { ...shown, data }, `cards[${i}]`);
 		} catch (e) {
-			if (e instanceof ArtifactError && e.code !== 'artifact_too_large') {
+			const own = ['artifact_too_large', 'card_rows_not_allowed'];
+			if (e instanceof ArtifactError && !own.includes(e.code)) {
 				throw new ArtifactError('file_invalid', e.message);
 			}
 			throw e;

@@ -3,13 +3,14 @@
 	import ChartBar from 'phosphor-svelte/lib/ChartBar';
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import Plus from 'phosphor-svelte/lib/Plus';
-	import { useConvexClient } from 'convex-svelte';
+	import { useConvexClient, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
 	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { isQuery } from '#lib/queries/sql.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import {
 		DropdownMenu,
@@ -46,7 +47,8 @@
 
 	/**
 	 * One dashboard: cards the team and its agents arrange in place. Each card is a number, a
-	 * chart, a table or a note; the data cards read rows of their own or a sheet's range, live.
+	 * chart, a table or a note; the data cards read a sheet's range, live, or run a query
+	 * through one of the workspace's connections.
 	 * What a person changes (a new card, an edit, its width, its place, taking it off) is saved as
 	 * they go; what anyone else changes shows up without a reload. The frame around it
 	 * (live-frame.svelte) holds the bar and the states; this adds the cards, „Add card“ and
@@ -65,6 +67,16 @@
 	const live = useLive(() => id, { store, ...dashboardSync });
 
 	const full = $derived(cards.length >= DASHBOARD_LIMITS.cards);
+
+	// The workspace's connections by id, for „From …“ under a card that runs a query.
+	const connectionList = useQuery(api.connections.list, () =>
+		live.head && cards.some((card) => isQuery(card.data))
+			? { workspaceId: live.head.workspaceId }
+			: 'skip'
+	);
+	const connections = $derived(
+		new Map((connectionList.data ?? []).map((c) => [c.id as string, c.name]))
+	);
 
 	// The dialog: a new card of a kind, or one card to change.
 	let dialog = $state<{ open: boolean; kind: CardKind; card?: CardRecord }>({
@@ -127,11 +139,27 @@
 
 	/**
 	 * The dashboard as a file, with the numbers every card shows right now: a card that reads a
-	 * sheet is read out once more, so the file stands on its own.
+	 * sheet is read out once more, and a query's latest answer is written, so the file shows what
+	 * the dashboard showed.
 	 */
 	async function download() {
 		const read = await Promise.all(
 			cards.map(async (card): Promise<[string, Table] | undefined> => {
+				if (isQuery(card.data)) {
+					const query = card.data;
+					try {
+						const answer = await client.query(api.queries.result, {
+							artifactId: id,
+							card: card.id
+						});
+						const own =
+							answer && answer.sql === query.sql && answer.connectionId === query.connection;
+						return own && answer.rows ? [card.id, JSON.parse(answer.rows) as Table] : undefined;
+					} catch {
+						// An answer that cannot be read leaves its card without rows in the file.
+						return undefined;
+					}
+				}
 				if (!card.data || !isLinked(card.data)) return undefined;
 				try {
 					const [head, stored] = await Promise.all([
@@ -139,7 +167,9 @@
 						client.query(api.live.records, { artifactId: card.data.sheet })
 					]);
 					const reader = await KIND_TABLES[head.kind]?.();
-					return reader ? [card.id, reader(stored.records, card.data.range).rows] : undefined;
+					return reader
+						? [card.id, reader(stored.records, card.data.range, card.data.aggregate).rows]
+						: undefined;
 				} catch {
 					// A sheet that cannot be read leaves its card without rows in the file.
 					return undefined;
@@ -210,6 +240,8 @@
 				{#each cards as card, i (card.id)}
 					<Card
 						{card}
+						dashboard={id}
+						{connections}
 						first={i === 0}
 						last={i === cards.length - 1}
 						onedit={() => edit(card)}

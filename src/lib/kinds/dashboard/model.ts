@@ -1,17 +1,22 @@
 import { LIMITS } from '../../errors.ts';
 import { ArtifactError } from '../../live/error.ts';
 import { byOrder, newKey, ORDER_KEY } from '../keys.ts';
-import { checkSource, type TableSource } from '../tables.ts';
+import { checkQuerySource, isQuery, type QuerySource } from '../../queries/sql.ts';
+import { checkSheetSource, isLinked, type SheetSource } from '../tables.ts';
 
 /*
  * A dashboard: cards in an order, each showing one thing. A card is a number, a line chart, a
- * bar chart, a table (all four read a table: rows the card keeps itself, or a range of a sheet
- * in the same workspace, followed live) or a piece of text. One record per card, so two people
- * arranging different cards never write over each other.
+ * bar chart, a table (all four read data: a sheet of the same workspace or a range of it,
+ * followed live, or a query run through one of the workspace's connections) or a piece of
+ * text. A card never keeps numbers of its own. One record per card, so two people arranging
+ * different cards never write over each other.
  */
 
-/** The version of the record format; a file from a newer one is refused. */
-export const DASHBOARD_VERSION = 1;
+/**
+ * The version of the record format; a file from a newer one is refused. 2: a card reads a
+ * sheet or a query, and keeps no rows of its own.
+ */
+export const DASHBOARD_VERSION = 2;
 
 export const DASHBOARD_LIMITS = {
 	cards: 100,
@@ -38,6 +43,9 @@ export const DEFAULT_WIDTH: Record<CardKind, CardWidth> = {
 	text: 1
 };
 
+/** Where a card's numbers come from: a sheet (whole or a range of it), or a query. */
+export type CardSource = SheetSource | QuerySource;
+
 export type CardRecord = {
 	id: string;
 	type: 'card';
@@ -46,8 +54,8 @@ export type CardRecord = {
 	/** Its place among the cards (a fractional index, ../keys.ts). */
 	order: string;
 	width: CardWidth;
-	/** The table a number, chart or table card reads. */
-	data?: TableSource;
+	/** Where a number, chart or table card reads its table. */
+	data?: CardSource;
 	/** A text card's words. */
 	text?: string;
 };
@@ -61,6 +69,30 @@ const ID = /^card:[\w-]{1,64}$/;
 
 function fail(what: string): never {
 	throw new ArtifactError('card_invalid', what);
+}
+
+/**
+ * Where a card's numbers come from, as someone sent it: a sheet, or a query. Rows are refused
+ * with `card_rows_not_allowed`, with the way to a sheet or a query.
+ */
+export function checkCardSource(value: unknown, where: string): CardSource {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		fail(
+			`${where}: \`data\` is { "sheet": "<id>", "range": "A1:D20" } or { "connection": "<id>", "sql": "select …" }.`
+		);
+	}
+	const data = value as { rows?: unknown };
+	if (data.rows !== undefined) {
+		throw new ArtifactError(
+			'card_rows_not_allowed',
+			`${where}: a dashboard card reads its numbers and keeps none of its own. Put the rows in a sheet (sheet_create) and pass { "sheet": "<its artifactId>", "range": "A1:D20" }, or run a query: { "connection": "<id from dashboard_connections>", "sql": "select …" }.`
+		);
+	}
+	if (isQuery(value)) return checkQuerySource(value, where);
+	if (isLinked(value)) return checkSheetSource(value, where);
+	return fail(
+		`${where}: \`data\` is { "sheet": "<id>", "range": "A1:D20" } or { "connection": "<id>", "sql": "select …" }.`
+	);
 }
 
 /** A card's kind, title, width and what it shows, as someone sent them; `where` names the card in the refusal. */
@@ -94,10 +126,10 @@ export function checkCard(
 	}
 	if (card.data === undefined) {
 		fail(
-			`${where}: a ${kind} card needs \`data\`: { "rows": [[…]] } or { "sheet": "<id>", "range": "A1:D20" }.`
+			`${where}: a ${kind} card needs \`data\`: { "sheet": "<id>", "range": "A1:D20" } or { "connection": "<id>", "sql": "select …" }.`
 		);
 	}
-	return { ...base, data: checkSource(card.data, where) };
+	return { ...base, data: checkCardSource(card.data, where) };
 }
 
 /** A record as it arrives from the server or a file: a card with its id and its place. */

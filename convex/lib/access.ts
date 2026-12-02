@@ -77,3 +77,61 @@ export async function tokenArtifact(
 	}
 	return artifact;
 }
+
+const noConnection = () => fail('connection_not_found', 'No such connection in this workspace.');
+
+/**
+ * Who may see a workspace's connections and name one on a card: every member. Apart from who
+ * may manage them (below), so a narrower rule there never takes a connection out of a card's
+ * reach.
+ */
+export async function connectionUser(
+	ctx: Ctx,
+	workspaceId: Id<'workspaces'>
+): Promise<{ user: Doc<'users'> }> {
+	const { user } = await requireMember(ctx, workspaceId);
+	return { user };
+}
+
+/**
+ * Who may add a connection to a workspace, change which tool it runs queries with, or remove
+ * it: for now every member, as with agent tokens. Said once, here, so a narrower rule (the
+ * workspace's owners only) is one change.
+ */
+export async function connectionManager(
+	ctx: Ctx,
+	workspaceId: Id<'workspaces'>
+): Promise<{ user: Doc<'users'> }> {
+	const { user } = await requireMember(ctx, workspaceId);
+	return { user };
+}
+
+/** A connection behind an id for someone who may manage it; see `connectionManager`. */
+export async function managedConnection(
+	ctx: Ctx,
+	id: string
+): Promise<{ connection: Doc<'connections'>; user: Doc<'users'> }> {
+	const connectionId = ctx.db.normalizeId('connections', id);
+	const connection = connectionId && (await ctx.db.get('connections', connectionId));
+	if (!connection) throw noConnection();
+	const { user } = await connectionManager(ctx, connection.workspaceId).catch(() => {
+		throw noConnection();
+	});
+	return { connection, user };
+}
+
+/**
+ * A connection a query of `workspaceId` may run through: one of that same workspace. The id
+ * comes from a card, which anyone who may change the card wrote, so it is never trusted to be
+ * the workspace's own. The caller has already shown it may act in the workspace.
+ */
+export async function connectionIn(
+	ctx: Ctx,
+	workspaceId: Id<'workspaces'>,
+	id: string
+): Promise<Doc<'connections'>> {
+	const connectionId = ctx.db.normalizeId('connections', id);
+	const connection = connectionId && (await ctx.db.get('connections', connectionId));
+	if (!connection || connection.workspaceId !== workspaceId) throw noConnection();
+	return connection;
+}

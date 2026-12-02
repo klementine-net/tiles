@@ -1,3 +1,17 @@
+import {
+	AGGREGATE_FNS,
+	aggregateRows,
+	bucketKey,
+	momentOf,
+	outputKey,
+	TIME_GRANULARITIES,
+	type Aggregate,
+	type AggregateField,
+	type AggregateSort,
+	type Row,
+	type TimeBucket,
+	type TimeGranularity
+} from './aggregate.ts';
 import { ArtifactError } from '../live/error.ts';
 import type { Kind } from './records.ts';
 
@@ -18,7 +32,15 @@ export type Table = Cell[][];
  * Where a table comes from: `rows` kept with the card or slide itself, or a `sheet` (a tile's
  * id) in the same workspace, whole or one `range` of it ("A1:D20"), read as it is right now.
  */
-export type TableSource = { rows: Table } | { sheet: string; range?: string };
+export type TableSource = { rows: Table } | SheetSource;
+
+/**
+ * A sheet (a tile's id) in the same workspace, whole or one `range` of it ("A1:D20"), and
+ * optionally summed up (`aggregate`, read over the whole range before it is cut to size).
+ */
+export type SheetSource = { sheet: string; range?: string; aggregate?: Aggregate };
+
+export type { Aggregate };
 
 export const TABLE_LIMITS = {
 	/** Rows a table kept with a card or slide holds. A sheet's range is cut to the same. */
@@ -115,29 +137,202 @@ export function checkSource(value: unknown, where: string): TableSource {
 	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
 		fail(where, 'pass `rows` (a table) or `sheet` (a sheet’s id, with an optional `range`).');
 	}
-	const source = value as { rows?: unknown; sheet?: unknown; range?: unknown };
+	const source = value as { rows?: unknown; sheet?: unknown };
 	if (source.sheet !== undefined) {
 		if (source.rows !== undefined) fail(where, 'pass `rows` or `sheet`, not both.');
-		if (typeof source.sheet !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(source.sheet)) {
-			fail(where, '`sheet` must be a sheet’s id.');
-		}
-		if (source.range === undefined || source.range === null || source.range === '') {
-			return { sheet: source.sheet };
-		}
-		if (
-			typeof source.range !== 'string' ||
-			!/^[A-Za-z]{1,3}[0-9]{1,5}(:[A-Za-z]{1,3}[0-9]{1,5})?$/.test(source.range)
-		) {
-			fail(where, '`range` looks like "A1:D20".');
-		}
-		return { sheet: source.sheet, range: source.range.toUpperCase() };
+		return checkSheetSource(value, where);
 	}
 	return { rows: checkTable(source.rows, where) };
 }
 
+/** A sheet source as someone sent it: a sheet's id with an optional `range`. */
+export function checkSheetSource(value: unknown, where: string): SheetSource {
+	const source = value as { sheet?: unknown; range?: unknown; aggregate?: unknown };
+	if (typeof source.sheet !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(source.sheet)) {
+		fail(where, '`sheet` must be a sheet’s id.');
+	}
+	const aggregate =
+		source.aggregate === undefined || source.aggregate === null
+			? undefined
+			: checkAggregate(source.aggregate, where);
+	const sheet = { sheet: source.sheet, ...(aggregate ? { aggregate } : {}) };
+	if (source.range === undefined || source.range === null || source.range === '') return sheet;
+	if (
+		typeof source.range !== 'string' ||
+		!/^[A-Za-z]{1,3}[0-9]{1,5}(:[A-Za-z]{1,3}[0-9]{1,5})?$/.test(source.range)
+	) {
+		fail(where, '`range` looks like "A1:D20".');
+	}
+	return { ...sheet, range: source.range.toUpperCase() };
+}
+
+export const AGGREGATE_LIMITS = {
+	aggregations: 6,
+	groupBy: 3,
+	sorters: 3,
+	/** A column's or an output's name, in characters. */
+	name: 200
+} as const;
+
+function badAggregate(where: string, what: string): never {
+	throw new ArtifactError('aggregate_invalid', `${where}: \`aggregate\` ${what}`);
+}
+
+const nameOf = (value: unknown, where: string, what: string): string => {
+	if (typeof value !== 'string' || !value.trim() || value.length > AGGREGATE_LIMITS.name) {
+		badAggregate(where, `${what} is a column's name (its text in the first row).`);
+	}
+	return value as string;
+};
+
+/**
+ * How a sheet's rows are summed up, as someone sent it (aggregate.ts): `aggregations`
+ * (1 to 6 of count, sum, avg, min, max, each but count with the `field` it works on, and an
+ * optional `as`), `groupBy` (up to 3 columns), `timeBucket` (a column of dates and hour, day,
+ * week, month, quarter or year), `sorters` (up to 3 output keys, asc or desc) and `limit` (1 to
+ * 500). Fields are the range's column names, its first row. Throws `aggregate_invalid`.
+ */
+export function checkAggregate(value: unknown, where: string): Aggregate {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+		badAggregate(where, 'is an object with `aggregations`.');
+	}
+	const a = value as Record<string, unknown>;
+	const list = (v: unknown, max: number, what: string): unknown[] => {
+		if (v === undefined || v === null) return [];
+		if (!Array.isArray(v) || v.length > max) {
+			badAggregate(where, `\`${what}\` is a list of at most ${max}.`);
+		}
+		return v as unknown[];
+	};
+	const aggregations = list(a.aggregations, AGGREGATE_LIMITS.aggregations, 'aggregations').map(
+		(item): AggregateField => {
+			const agg = (item ?? {}) as Record<string, unknown>;
+			if (!AGGREGATE_FNS.includes(agg.fn as AggregateField['fn'])) {
+				badAggregate(where, `\`fn\` is one of ${AGGREGATE_FNS.join(', ')}.`);
+			}
+			const fn = agg.fn as AggregateField['fn'];
+			const field = agg.field === undefined ? undefined : nameOf(agg.field, where, '`field`');
+			if (fn !== 'count' && field === undefined) {
+				badAggregate(where, `\`${fn}\` needs a \`field\`.`);
+			}
+			const as = agg.as === undefined ? undefined : nameOf(agg.as, where, '`as`');
+			return { fn, ...(field !== undefined ? { field } : {}), ...(as !== undefined ? { as } : {}) };
+		}
+	);
+	if (aggregations.length === 0) badAggregate(where, 'needs at least one of `aggregations`.');
+	const groupBy = list(a.groupBy, AGGREGATE_LIMITS.groupBy, 'groupBy').map((g) =>
+		nameOf(g, where, 'each of `groupBy`')
+	);
+	let timeBucket: TimeBucket | undefined;
+	if (a.timeBucket !== undefined && a.timeBucket !== null) {
+		const t = a.timeBucket as Record<string, unknown>;
+		if (!TIME_GRANULARITIES.includes(t.granularity as TimeGranularity)) {
+			badAggregate(where, `\`timeBucket.granularity\` is one of ${TIME_GRANULARITIES.join(', ')}.`);
+		}
+		timeBucket = {
+			field: nameOf(t.field, where, '`timeBucket.field`'),
+			granularity: t.granularity as TimeGranularity,
+			...(t.as !== undefined ? { as: nameOf(t.as, where, '`timeBucket.as`') } : {})
+		};
+	}
+	const sorters = list(a.sorters, AGGREGATE_LIMITS.sorters, 'sorters').map(
+		(item): AggregateSort => {
+			const sorter = (item ?? {}) as Record<string, unknown>;
+			if (sorter.order !== 'asc' && sorter.order !== 'desc') {
+				badAggregate(where, 'each of `sorters` has `order` "asc" or "desc".');
+			}
+			return { field: nameOf(sorter.field, where, 'a sorter’s `field`'), order: sorter.order };
+		}
+	);
+	let limit: number | undefined;
+	if (a.limit !== undefined && a.limit !== null) {
+		const n = a.limit as number;
+		if (!Number.isInteger(n) || n < 1 || n > TABLE_LIMITS.rows) {
+			badAggregate(where, `\`limit\` is a whole number from 1 to ${TABLE_LIMITS.rows}.`);
+		}
+		limit = n;
+	}
+	return {
+		aggregations,
+		...(groupBy.length > 0 ? { groupBy } : {}),
+		...(timeBucket ? { timeBucket } : {}),
+		...(sorters.length > 0 ? { sorters } : {}),
+		...(limit !== undefined ? { limit } : {})
+	};
+}
+
+const asCell = (value: unknown): Cell =>
+	value === null || value === undefined
+		? null
+		: typeof value === 'number' || typeof value === 'string'
+			? value
+			: String(value);
+
+/**
+ * A table summed up (aggregate.ts). Its first row names the columns the aggregate
+ * works on; a column it names that is not there is `aggregate_column_missing`. An output
+ * without `as` is named after its column (or after the aggregation, when two work on the same
+ * column, or „count“); a time bucket without one after its column. Rows whose date says no day
+ * are left out of a time bucket, and the spans come in time order unless `sorters` say
+ * otherwise. One group column with a time bucket and one aggregation is laid out for a chart:
+ * a row per span of time and a column per group. Otherwise the table has a column per group
+ * key, then the time bucket, then one per aggregation.
+ */
+export function aggregateTable(table: Table, aggregate: Aggregate): Table {
+	const [first = [], ...body] = table;
+	const columns = first.map((cell) => (cell === null ? '' : String(cell)));
+	const named = [
+		...aggregate.aggregations.flatMap((agg) => (agg.field ? [agg.field] : [])),
+		...(aggregate.groupBy ?? []),
+		...(aggregate.timeBucket ? [aggregate.timeBucket.field] : [])
+	];
+	const missing = named.find((name) => !columns.includes(name));
+	if (missing !== undefined) {
+		throw new ArtifactError(
+			'aggregate_column_missing',
+			`No column „${missing}“ in the first row (${columns.filter(Boolean).join(', ') || 'it is empty'}).`
+		);
+	}
+	const fields = aggregate.aggregations.map((agg) => agg.field);
+	const aggregations = aggregate.aggregations.map((agg) => ({
+		...agg,
+		as:
+			agg.as ??
+			(agg.field && fields.filter((f) => f === agg.field).length === 1 ? agg.field : outputKey(agg))
+	}));
+	const timeBucket = aggregate.timeBucket && {
+		...aggregate.timeBucket,
+		as: aggregate.timeBucket.as ?? aggregate.timeBucket.field
+	};
+	const timeKey = timeBucket ? bucketKey(timeBucket) : undefined;
+	let rows: Row[] = body.map((row) =>
+		Object.fromEntries(columns.map((column, i) => [column, row[i] ?? null]))
+	);
+	if (timeBucket) rows = rows.filter((row) => momentOf(row[timeBucket.field]) !== null);
+	const sorters =
+		aggregate.sorters ?? (timeKey ? [{ field: timeKey, order: 'asc' as const }] : undefined);
+	const groupBy = aggregate.groupBy ?? [];
+	const out = aggregateRows(rows, { ...aggregate, aggregations, timeBucket, sorters });
+
+	if (timeKey && groupBy.length === 1 && aggregations.length === 1) {
+		// A row per span of time, a column per group: what a chart of several lines reads.
+		const value = aggregations[0].as;
+		const key = (span: unknown, group: unknown) => JSON.stringify([span, group ?? '']);
+		const groups = [...new Set(out.map((row) => String(row[groupBy[0]] ?? '')))];
+		const spans = [...new Set(out.map((row) => row[timeKey]))];
+		const at = new Map(out.map((row) => [key(row[timeKey], row[groupBy[0]]), row[value]]));
+		return trimTable([
+			[timeKey, ...groups],
+			...spans.map((span) => [asCell(span), ...groups.map((g) => asCell(at.get(key(span, g))))])
+		]);
+	}
+	const keys = [...groupBy, ...(timeKey ? [timeKey] : []), ...aggregations.map((agg) => agg.as)];
+	return trimTable([keys, ...out.map((row) => keys.map((k) => asCell(row[k])))]);
+}
+
 /** True for a source that reads another tile. */
-export const isLinked = (source: TableSource): source is { sheet: string; range?: string } =>
-	'sheet' in source;
+export const isLinked = (source: unknown): source is SheetSource =>
+	typeof source === 'object' && source !== null && 'sheet' in source;
 
 /**
  * A table read out of another tile, and how many of its rows were left out (`cut`) to stay
@@ -146,7 +341,11 @@ export const isLinked = (source: TableSource): source is { sheet: string; range?
 export type TableRead = { rows: Table; cut: number };
 
 /** A tile's records read out as a table: whole, or one `range` of it. */
-export type KindTable = (records: { id: string; json: string }[], range?: string) => TableRead;
+export type KindTable = (
+	records: { id: string; json: string }[],
+	range?: string,
+	aggregate?: Aggregate
+) => TableRead;
 
 /**
  * Rows read out of a tile, cut to what a table holds (`TABLE_LIMITS`, so whatever a screen

@@ -330,6 +330,50 @@ export default defineSchema({
 		.index('by_artifact_and_record', ['artifactId', 'recordId'])
 		.index('by_artifact_and_rev', ['artifactId', 'rev']),
 
+	/**
+	 * A workspace's connection to a database's MCP server (connections.ts): its address, the
+	 * token it is reached with, and the tool that runs a query there with the name of that tool's
+	 * argument that takes the SQL; `tools` are the server's tools that can, as it listed them when
+	 * the connection was added. The token is read only by the data layer's own functions (internal
+	 * ones, for the action that runs a query): no function a browser or an agent calls returns it.
+	 */
+	connections: defineTable({
+		workspaceId: v.id('workspaces'),
+		name: v.string(),
+		url: v.string(),
+		token: v.optional(v.string()),
+		tool: v.string(),
+		argument: v.string(),
+		tools: v.array(
+			v.object({ name: v.string(), argument: v.string(), description: v.optional(v.string()) })
+		),
+		createdBy: v.id('users'),
+		createdAt: v.number()
+	}).index('by_workspace', ['workspaceId']),
+
+	/**
+	 * The latest answer to a dashboard card's query (queries.ts), one row per card, apart from the
+	 * card's record so a run never changes the dashboard (its `rev`, its history). The row is for
+	 * `connectionId` and `sql`: when the card's query changes, the old answer goes with it.
+	 * `runningSince` while a run is on its way; `rows` (a table as JSON) and `cut`, or `error`,
+	 * from the last run that finished at `ranAt`.
+	 */
+	queryResults: defineTable({
+		workspaceId: v.id('workspaces'),
+		artifactId: v.id('artifacts'),
+		cardId: v.string(),
+		connectionId: v.string(),
+		sql: v.string(),
+		runningSince: v.optional(v.number()),
+		ranAt: v.optional(v.number()),
+		rows: v.optional(v.string()),
+		cut: v.optional(v.number()),
+		error: v.optional(v.object({ code: v.string(), detail: v.string() }))
+	})
+		.index('by_artifact_and_card', ['artifactId', 'cardId'])
+		/** A removed connection's answers say so at once (connections.remove). */
+		.index('by_connection', ['connectionId']),
+
 	/** Agent (MCP) tokens of a workspace; only the hash is stored, the token is shown once. */
 	tokens: defineTable({
 		workspaceId: v.id('workspaces'),

@@ -6,7 +6,13 @@ import { page } from '$app/state';
  * closes. The open section lives in `page.state` (shallow routing), so Back closes it as it
  * closes any sheet, and the page behind keeps its place.
  */
-export const SETTINGS_SECTIONS = ['general', 'shortcuts', 'members', 'agents'] as const;
+export const SETTINGS_SECTIONS = [
+	'general',
+	'shortcuts',
+	'members',
+	'agents',
+	'connections'
+] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** Opens Settings on a section (General when none is named), or switches to it when open. */

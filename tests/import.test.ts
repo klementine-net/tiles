@@ -195,19 +195,24 @@ test('a board’s own file comes back as the same board; the engine’s file is 
 	assert.equal(fromEngine.title, 'Sketch');
 });
 
-test('a dashboard’s own file comes back as the same cards, each keeping the numbers it showed', async () => {
+test('a dashboard’s own file comes back as the same cards, each reading from where its numbers came from', async () => {
 	const rows = [
 		['Month', 'Visits'],
 		['Jan', 1200],
 		['Feb', 1500]
 	];
+	const query = { connection: 'c1', sql: 'select month, visits from traffic' };
 	const cards = startCards([
-		{ kind: 'stat', title: 'Visits', data: { rows } },
+		{ kind: 'stat', title: 'Visits', data: query },
 		{ kind: 'line', title: 'From a sheet', data: { sheet: 'abc', range: 'A1:B3' } },
 		{ kind: 'text', title: 'Note', text: 'Read me' }
 	]);
-	// Download reads the sheet's range once more, so the file stands on its own.
-	const download = toDashboardFile('Traffic', cards, new Map([[cards[1].id, rows]]));
+	// Download writes what each card shows, and where it came from.
+	const shown = new Map([
+		[cards[0].id, rows],
+		[cards[1].id, rows]
+	]);
+	const download = toDashboardFile('Traffic', cards, shown);
 	// The ending two kinds share (.json): what is inside says it is a dashboard's.
 	const file = await open('Traffic.dashboard.json', JSON.stringify(download));
 	assert.equal(file.kind, 'dashboard');
@@ -216,17 +221,26 @@ test('a dashboard’s own file comes back as the same cards, each keeping the nu
 	assert.deepEqual(
 		back.map(({ kind, title, width, data, text }) => ({ kind, title, width, data, text })),
 		[
-			{ kind: 'stat', title: 'Visits', width: 1, data: { rows }, text: undefined },
-			{ kind: 'line', title: 'From a sheet', width: 2, data: { rows }, text: undefined },
+			{ kind: 'stat', title: 'Visits', width: 1, data: query, text: undefined },
+			{
+				kind: 'line',
+				title: 'From a sheet',
+				width: 2,
+				data: { sheet: 'abc', range: 'A1:B3' },
+				text: undefined
+			},
 			{ kind: 'text', title: 'Note', width: 1, data: undefined, text: 'Read me' }
 		]
 	);
-	// A second Download of what was opened is the same file, but for where the rows came from.
-	const again = toDashboardFile('Traffic', back);
-	assert.deepEqual(
-		again.cards,
-		download.cards.map(({ from: _from, ...card }) => card)
-	);
+	// A second Download of what was opened, showing the same, is the same file.
+	const again = new Map([
+		[back[0].id, rows],
+		[back[1].id, rows]
+	]);
+	assert.deepEqual(toDashboardFile('Traffic', back, again).cards, download.cards);
+	// A card with rows and nowhere they came from opens as nothing.
+	const typed = { ...download, cards: [{ kind: 'bar', title: 'Typed', width: 2, rows }] };
+	await assert.rejects(open('Typed.dashboard.json', JSON.stringify(typed)));
 });
 
 test('an HTML file becomes a page; a page’s own file comes back with what it kept', async () => {

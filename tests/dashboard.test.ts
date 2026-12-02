@@ -29,11 +29,13 @@ import { dashboardText } from '../src/lib/kinds/dashboard/text.ts';
 import { parseTyped, toTyped } from '../src/lib/kinds/typed.ts';
 import { sheetTable } from '../src/lib/kinds/sheet/table.ts';
 import {
+	aggregateTable,
 	checkSource,
 	checkTable,
 	cutRows,
 	KIND_TABLES,
 	TABLE_LIMITS,
+	type Aggregate,
 	type Table
 } from '../src/lib/kinds/tables.ts';
 import { ArtifactError } from '../src/lib/live/error.ts';
@@ -271,6 +273,15 @@ test('a number card shows the latest value and the one before', () => {
 		]),
 		undefined
 	);
+	// One column (a sum a query gave): its rows are only counted, so nothing names the value.
+	assert.deepEqual(readStat([['total'], [4450]]), {
+		name: 'total',
+		value: 4450,
+		label: '',
+		previous: undefined,
+		trend: [4450]
+	});
+	assert.deepEqual(readStat([['Visits'], [1200], [1500]])?.previous, { value: 1200, label: '' });
 	assert.equal(changeOf(1500, 1750)?.toFixed(4), '0.1667');
 	assert.equal(changeOf(-10, -5), 0.5);
 	assert.equal(changeOf(0, 5), undefined);
@@ -495,13 +506,13 @@ test('typed rows: what a person types by hand is read kindly', () => {
 test('a card record: its kind decides what it must carry', () => {
 	const base = { id: 'card:a', type: 'card', order: 'a0' };
 	assert.deepEqual(
-		checkRecord({ ...base, kind: 'bar', title: ' Visits ', data: { rows: VISITS }, junk: 1 }),
+		checkRecord({ ...base, kind: 'bar', title: ' Visits ', data: { sheet: 'abc' }, junk: 1 }),
 		{
 			...base,
 			kind: 'bar',
 			title: 'Visits',
 			width: 2,
-			data: { rows: VISITS }
+			data: { sheet: 'abc' }
 		}
 	);
 	assert.deepEqual(checkRecord({ ...base, kind: 'text', text: 'Hello', data: { rows: [] } }), {
@@ -526,9 +537,18 @@ test('a card record: its kind decides what it must carry', () => {
 			'card_invalid'
 		);
 	}
+	// A card never holds rows of its own, not even a stored one.
 	assert.equal(
-		code(() => checkRecord({ ...base, kind: 'bar', data: { rows: 'x' } })),
-		'table_invalid'
+		code(() => checkRecord({ ...base, kind: 'bar', data: { rows: VISITS } })),
+		'card_rows_not_allowed'
+	);
+	assert.deepEqual(
+		checkRecord({ ...base, kind: 'line', data: { connection: 'c1', sql: 'select 1' } }).data,
+		{ connection: 'c1', sql: 'select 1' }
+	);
+	assert.equal(
+		code(() => checkRecord({ ...base, kind: 'line', data: { what: 1 } })),
+		'card_invalid'
 	);
 	// What arrives from the server and cannot be read is left out, not thrown.
 	assert.equal(dashboardSync.read('{', 'card:a'), undefined);
@@ -539,9 +559,51 @@ test('a card record: its kind decides what it must carry', () => {
 	);
 });
 
+test('a card reads a sheet or a query, and never keeps rows of its own', () => {
+	const sheet = { sheet: 'abc', range: 'a1:c4' };
+	const query = { connection: 'c1', sql: 'select month, visits from traffic' };
+	const [bySheet, byQuery] = startRecords([
+		{ kind: 'bar', data: sheet },
+		{ kind: 'line', data: query }
+	]);
+	assert.deepEqual(bySheet.data, { sheet: 'abc', range: 'A1:C4' });
+	assert.deepEqual(byQuery.data, query);
+
+	// Rows sent by an agent, a file or a screen are refused, with the way to a sheet or a query.
+	const refusal = (() => {
+		try {
+			startRecords([{ kind: 'stat', data: { rows: VISITS } }]);
+		} catch (e) {
+			return e as ArtifactError;
+		}
+	})();
+	assert.equal(refusal?.code, 'card_rows_not_allowed');
+	assert.match(refusal?.message ?? '', /sheet/);
+	assert.match(refusal?.message ?? '', /connection/);
+	assert.equal(
+		code(() => applyDashboardOps([bySheet], { add: [{ kind: 'bar', data: { rows: VISITS } }] })),
+		'card_rows_not_allowed'
+	);
+	assert.equal(
+		code(() =>
+			applyDashboardOps([bySheet], { update: [{ id: bySheet.id, data: { rows: VISITS } }] })
+		),
+		'card_rows_not_allowed'
+	);
+	// A query that would change the database is refused before it is kept.
+	assert.equal(
+		code(() => startRecords([{ kind: 'table', data: { connection: 'c1', sql: 'delete from t' } }])),
+		'query_not_read_only'
+	);
+
+	// A card that read a sheet can be pointed at a query instead.
+	const moved = applyDashboardOps([bySheet], { update: [{ id: bySheet.id, data: query }] }).put[0];
+	assert.deepEqual(moved.data, query);
+});
+
 test('cards start in the order they are named', () => {
 	const cards = startRecords([
-		{ kind: 'stat', title: 'Visits', data: { rows: VISITS } },
+		{ kind: 'stat', title: 'Visits', data: { connection: 'c1', sql: 'select * from traffic' } },
 		{ kind: 'line', title: 'Trend', data: { sheet: 'abc', range: 'A1:C4' } },
 		{ kind: 'text', title: 'Note', text: 'Read me' }
 	]);
@@ -566,8 +628,8 @@ test('cards start in the order they are named', () => {
 
 test('an edit removes, updates, adds and reorders, and writes only what changes', () => {
 	const cards = startRecords([
-		{ kind: 'stat', title: 'A', data: { rows: VISITS } },
-		{ kind: 'bar', title: 'B', data: { rows: VISITS } },
+		{ kind: 'stat', title: 'A', data: { sheet: 'abc' } },
+		{ kind: 'bar', title: 'B', data: { connection: 'c1', sql: 'select 1' } },
 		{ kind: 'text', title: 'C', text: 'c' }
 	]);
 	const [a, b, c] = cards;
@@ -695,14 +757,27 @@ test('what an agent reads, and how a card is named to it', () => {
 	assert.equal(recordName(cards[1].id, cards), cards[1].id);
 });
 
-test('the file stands on its own: a card that read a sheet keeps the numbers it showed', () => {
+test('the file shows what each card showed and where it came from; opened, a card reads from there', () => {
+	const query = { connection: 'c1', sql: 'select month, visits from traffic' };
 	const cards = startRecords([
-		{ kind: 'stat', title: 'Visits', data: { rows: VISITS } },
+		{ kind: 'stat', title: 'Visits', data: query },
 		{ kind: 'line', title: 'From a sheet', data: { sheet: 'abc', range: 'A1:C4' } },
 		{ kind: 'bar', title: 'Sheet gone', data: { sheet: 'gone' } },
 		{ kind: 'text', title: 'Note', text: 'Read me' }
 	]);
-	const file = toDashboardFile('Traffic', cards, new Map([[cards[1].id, VISITS as never]]));
+	const tables = new Map([
+		[cards[0].id, VISITS as never],
+		[cards[1].id, VISITS as never]
+	]);
+	const file = toDashboardFile('Traffic', cards, tables);
+	assert.equal(file.version, 2);
+	assert.deepEqual(file.cards[0], {
+		kind: 'stat',
+		title: 'Visits',
+		width: 1,
+		rows: VISITS,
+		from: query
+	});
 	assert.deepEqual(file.cards[1], {
 		kind: 'line',
 		title: 'From a sheet',
@@ -712,21 +787,36 @@ test('the file stands on its own: a card that read a sheet keeps the numbers it 
 	});
 	assert.deepEqual(file.cards[2].rows, []);
 
+	// Read back, each card reads from where its numbers came from; the rows are not kept.
 	const back = parseDashboardFile(JSON.parse(JSON.stringify(file)));
 	assert.equal(back.title, 'Traffic');
 	assert.deepEqual(back.cards, [
-		{ kind: 'stat', title: 'Visits', width: 1, data: { rows: VISITS } },
-		{ kind: 'line', title: 'From a sheet', width: 2, data: { rows: VISITS } },
-		{ kind: 'bar', title: 'Sheet gone', width: 2, data: { rows: [] } },
+		{ kind: 'stat', title: 'Visits', width: 1, data: query },
+		{ kind: 'line', title: 'From a sheet', width: 2, data: { sheet: 'abc', range: 'A1:C4' } },
+		{ kind: 'bar', title: 'Sheet gone', width: 2, data: { sheet: 'gone' } },
 		{ kind: 'text', title: 'Note', width: 1, text: 'Read me' }
 	]);
+	// A file of the first version reads too: a card that read a sheet follows it again.
+	const first = { ...file, version: 1, cards: [file.cards[1]] };
+	assert.deepEqual(parseDashboardFile(first).cards[0].data, { sheet: 'abc', range: 'A1:C4' });
 
+	// A card with rows and nowhere they came from is refused as such.
+	assert.equal(
+		code(() =>
+			parseDashboardFile({
+				...file,
+				cards: [{ kind: 'bar', title: 'Typed', width: 2, rows: VISITS }]
+			})
+		),
+		'card_rows_not_allowed'
+	);
 	for (const bad of [
 		null,
 		{ format: 'tiles-sheet' },
 		{ ...file, version: 99 },
 		{ ...file, cards: 'x' },
-		{ ...file, cards: [{ kind: 'pie' }] }
+		{ ...file, cards: [{ kind: 'pie' }] },
+		{ ...file, cards: [{ kind: 'bar', from: { connection: 'c1', sql: 'drop table t' } }] }
 	]) {
 		assert.equal(
 			code(() => parseDashboardFile(bad)),
@@ -752,15 +842,112 @@ test('Import: a dashboard file opens as a dashboard, any other JSON is not its o
 	);
 });
 
-test('search finds a dashboard by its titles, its text and the words in its own rows', () => {
-	const [stat, linked, note] = startRecords([
-		{ kind: 'stat', title: 'Visits', data: { rows: VISITS } },
+test('search finds a dashboard by its titles and its text', () => {
+	const [queried, linked, note] = startRecords([
+		{ kind: 'stat', title: 'Visits', data: { connection: 'c1', sql: 'select * from traffic' } },
 		{ kind: 'line', title: 'Trend', data: { sheet: 'abc' } },
 		{ kind: 'text', title: 'Note', text: 'Read me' }
 	]);
-	assert.equal(dashboardText(stat), 'Visits Month Visits Sign-ups Jan Feb Mar');
+	// A query's words are its SQL: not what anyone searches for.
+	assert.equal(dashboardText(queried), 'Visits');
 	assert.equal(dashboardText(linked), 'Trend');
 	assert.equal(dashboardText(note), 'Note Read me');
 	assert.equal(dashboardText({ type: 'cell' }), '');
 	assert.equal(dashboardText(null), '');
+});
+
+test('a sheet card can sum its rows up: checked as sent, worked out over the whole range', () => {
+	const sales: Table = [
+		['Date', 'Region', 'Amount'],
+		['2026-01-15', 'EU', 1200],
+		['2026-01-20', 'US', 300],
+		['2026-02-03', 'EU', 1750],
+		['15.02.2026', 'US', 500],
+		['soon', 'EU', 99]
+	];
+	const byRegion = { aggregations: [{ fn: 'sum', field: 'Amount' }], groupBy: ['Region'] };
+	assert.deepEqual(checkSource({ sheet: 'abc', aggregate: byRegion }, 's'), {
+		sheet: 'abc',
+		aggregate: byRegion
+	});
+	assert.deepEqual(aggregateTable(sales, byRegion as Aggregate), [
+		['Region', 'Amount'],
+		['EU', 3049],
+		['US', 800]
+	]);
+	// By month: spans in time order, rows whose date says no day left out.
+	assert.deepEqual(
+		aggregateTable(sales, {
+			aggregations: [{ fn: 'count', as: 'Sales' }],
+			timeBucket: { field: 'Date', granularity: 'month', as: 'Month' }
+		}),
+		[
+			['Month', 'Sales'],
+			['2026-01', 2],
+			['2026-02', 2]
+		]
+	);
+	// One group and a span of time: a row per month and a column per region, for a chart.
+	assert.deepEqual(
+		aggregateTable(sales, {
+			aggregations: [{ fn: 'sum', field: 'Amount' }],
+			groupBy: ['Region'],
+			timeBucket: { field: 'Date', granularity: 'month' }
+		}),
+		[
+			['Date', 'EU', 'US'],
+			['2026-01', 1200, 300],
+			['2026-02', 1750, 500]
+		]
+	);
+	// The largest first, cut to one; two aggregations of one column keep apart.
+	assert.deepEqual(
+		aggregateTable(sales, {
+			aggregations: [
+				{ fn: 'sum', field: 'Amount' },
+				{ fn: 'max', field: 'Amount' }
+			],
+			groupBy: ['Region'],
+			sorters: [{ field: 'sum_Amount', order: 'desc' }],
+			limit: 1
+		}),
+		[
+			['Region', 'sum_Amount', 'max_Amount'],
+			['EU', 3049, 1750]
+		]
+	);
+	assert.equal(
+		code(() => aggregateTable(sales, { aggregations: [{ fn: 'sum', field: 'Price' }] })),
+		'aggregate_column_missing'
+	);
+	for (const bad of [
+		{},
+		{ aggregations: [] },
+		{ aggregations: [{ fn: 'median', field: 'Amount' }] },
+		{ aggregations: [{ fn: 'sum' }] },
+		{ aggregations: [{ fn: 'count' }], groupBy: 'Region' },
+		{ aggregations: [{ fn: 'count' }], timeBucket: { field: 'Date', granularity: 'decade' } },
+		{ aggregations: [{ fn: 'count' }], sorters: [{ field: 'count', order: 'up' }] },
+		{ aggregations: [{ fn: 'count' }], limit: 0 },
+		{ aggregations: [{ fn: 'count' }], limit: 501 }
+	]) {
+		assert.equal(
+			code(() => checkSource({ sheet: 'abc', aggregate: bad }, 's')),
+			'aggregate_invalid',
+			JSON.stringify(bad)
+		);
+	}
+});
+
+test('a long sheet is summed up whole, before its table is cut to size', () => {
+	const rows = [['Day', 'Visits'], ...Array.from({ length: 3000 }, (_, i) => [`d${i}`, 1])];
+	const records = recordsFromRows(rows).map((record) => ({
+		id: record.id,
+		json: JSON.stringify(record)
+	}));
+	assert.ok(sheetTable(records).cut > 0);
+	assert.deepEqual(
+		sheetTable(records, undefined, { aggregations: [{ fn: 'sum', field: 'Visits', as: 'All' }] }),
+		{ rows: [['All'], [3000]], cut: 0 }
+	);
 });

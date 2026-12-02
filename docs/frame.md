@@ -156,7 +156,8 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 ## Settings
 
 - **Settings is a dialog**, not a page: a sidebar of sections (Account: General, Keyboard
-  shortcuts; the workspace, a team's by its name: Members, Agents) and the open section beside
+  shortcuts; the workspace, a team's by its name: Members, Agents, Connections, the databases
+  a dashboard reads: [dashboards.md](dashboards.md)) and the open section beside
   it. General holds the person's name (kept on Enter or when the field is left; chosen once,
   it stays over the name the sign-in or the computer gives: `account.rename`, `nameChosen`),
   the appearance (System, Light, Dark; the rail's key flips the same setting), the language,

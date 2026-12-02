@@ -10,8 +10,9 @@ import { ArtifactError } from './error.js';
  * - `loading`: the other tile is on its way;
  * - `ready`: `table` is what to show (it may be empty);
  * - `failed`: `code` says why (`artifact_not_found`: the tile is gone, in the trash or not this
- *   person's to see; `kind_mismatch`: it has no table; `range_invalid`; else a code of the
- *   data layer).
+ *   person's to see; `kind_mismatch`: it has no table; `range_invalid`;
+ *   `aggregate_column_missing`: a column it sums up is not in the first row; else a code of
+ *   the data layer).
  */
 export type TableView = {
 	readonly state: 'loading' | 'ready' | 'failed';
@@ -40,6 +41,7 @@ export function useTable(source: () => TableSource | undefined): TableView {
 	let read = $state<{ table: Table; cut: number } | { code: string } | undefined>();
 	$effect(() => {
 		const range = linked?.range;
+		const aggregate = linked?.aggregate;
 		const kind = head.data?.kind;
 		const stored = records.data?.records;
 		if (!linked || !kind || !stored) {
@@ -55,7 +57,7 @@ export function useTable(source: () => TableSource | undefined): TableView {
 		void load().then((reader) => {
 			if (stale) return;
 			try {
-				const { rows, cut } = reader(stored, range);
+				const { rows, cut } = reader(stored, range, aggregate);
 				read = { table: rows, cut };
 			} catch (e) {
 				read = { code: e instanceof ArtifactError ? e.code : 'internal' };

@@ -22,7 +22,7 @@ export async function readTable(token: string, source: TableSource): Promise<Sou
 		try {
 			const stored = await readLive(token, source.sheet as Id<'artifacts'>, kind);
 			const reader = await KIND_TABLES[kind]!();
-			const { rows, cut } = reader(stored.records, source.range);
+			const { rows, cut } = reader(stored.records, source.range, source.aggregate);
 			return cut > 0 ? { rows, rowsLeftOut: cut } : { rows };
 		} catch (e) {
 			last = e;

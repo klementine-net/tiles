@@ -1,6 +1,5 @@
 import { ArtifactError } from '../../live/error.ts';
 import { makeRoom, moveBy, ordersBetween } from '../keys.ts';
-import type { TableSource } from '../tables.ts';
 import {
 	cardId,
 	checkCard,
@@ -8,6 +7,7 @@ import {
 	inOrder,
 	type CardKind,
 	type CardRecord,
+	type CardSource,
 	type CardWidth
 } from './model.ts';
 
@@ -22,7 +22,7 @@ export type CardInput = {
 	kind: CardKind;
 	title?: string;
 	width?: CardWidth;
-	data?: TableSource;
+	data?: CardSource;
 	text?: string;
 };
 

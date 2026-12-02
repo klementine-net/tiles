@@ -67,24 +67,26 @@ describe('search', () => {
 	beforeEach(() => void vi.useFakeTimers());
 	afterEach(() => void vi.useRealTimers());
 
-	test('a dashboard is found by a card’s title and by the words in its own rows', async () => {
+	test('a dashboard is found by a card’s title and by a text card’s words', async () => {
 		const { t, alice, workspaceId } = await world();
 		const artifactId = await alice.mutation(api.artifacts.create, {
 			workspaceId,
 			title: 'Numbers',
-			content: { kind: 'dashboard', schema: 1 },
+			content: { kind: 'dashboard', schema: 2 },
 			records: [
 				record('card:a', 'card', {
 					kind: 'bar',
 					title: 'Harvest by orchard',
 					order: 'a0',
 					width: 2,
-					data: {
-						rows: [
-							['Orchard', 'Crates'],
-							['Quince hill', 12]
-						]
-					}
+					data: { sheet: 'abc' }
+				}),
+				record('card:b', 'card', {
+					kind: 'text',
+					title: 'Note',
+					order: 'a1',
+					width: 1,
+					text: 'Quince hill picks first'
 				})
 			]
 		});

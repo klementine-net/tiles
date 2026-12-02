@@ -8,7 +8,7 @@ import { LIMITS } from '../src/lib/errors';
  * Deleting for good: what leaves the trash for ever, by hand (artifacts.deleteForGood,
  * artifacts.emptyTrash) or after `LIMITS.trashDays` (the cron in crons.ts). The artifact's
  * row goes at once, so it is gone from every list; what hangs off it (records, notes,
- * versions, its history, pins, its words for search, …) follows step by step. Every step is safe to run
+ * versions, its history, pins, its words for search, its cards' query answers, …) follows step by step. Every step is safe to run
  * again: it deletes what is still there.
  */
 
@@ -57,6 +57,10 @@ async function nextChildren(ctx: MutationCtx, artifactId: Id<'artifacts'>) {
 		pins: await ctx.db
 			.query('pins')
 			.withIndex('by_artifact', (q) => q.eq('artifactId', artifactId))
+			.take(STEP),
+		queryResults: await ctx.db
+			.query('queryResults')
+			.withIndex('by_artifact_and_card', (q) => q.eq('artifactId', artifactId))
 			.take(STEP),
 		searchTexts: await ctx.db
 			.query('searchTexts')

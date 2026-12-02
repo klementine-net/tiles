@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
+import { startFakeMcp } from '../tests/fake-mcp.ts';
 import {
 	chooseFile,
 	content,
@@ -22,76 +23,85 @@ import {
 
 failOnPageErrors();
 
-test('a dashboard: a card reads a sheet and follows it, a card keeps typed rows; table, order, Undo', async ({
+test('a dashboard: a card starts a sheet of its own and follows it; no typed rows; table, order, Undo', async ({
 	page,
 	context
 }) => {
-	// A sheet to read, made from a file.
-	const sheetTitle = name('Traffic');
-	await home(page);
-	await chooseFile(
-		page,
-		() => page.getByRole('region', { name: 'New' }).getByRole('button', { name: 'Import' }).click(),
-		{ name: `${sheetTitle}.csv`, text: 'Month,Visits\nJan,1200\nFeb,1500\nMar,1750\n' }
-	);
-	await page.waitForURL(/\/a\/[a-z0-9]+$/);
-	const sheetUrl = page.url();
-
 	const title = name('Dashboard');
 	await startTile(page, 'dashboard', title);
+	const dashboardUrl = page.url();
 	// empty: what goes here, and the way to the first card
 	await expect(page.getByText('Nothing on this dashboard yet')).toBeVisible();
 
 	// The key that opens the menu of kinds: in the bar, and in the empty state while there is no card.
 	const addKey = page.locator('button[aria-haspopup="menu"]', { hasText: 'Add card' });
 
-	// A bar chart that reads the sheet.
+	// A bar chart that reads a sheet it starts right here, named after the card.
+	const chartTitle = name('Visits');
 	await addKey.last().click();
 	await page.getByRole('menuitem', { name: 'Bar chart' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add a card' });
-	await dialog.getByLabel('Title').fill('Visits by month');
+	await dialog.getByLabel('Title').fill(chartTitle);
 	await expect(dialog.getByRole('radio', { name: 'From a sheet' })).toBeChecked();
-	await dialog.getByRole('combobox', { name: 'Sheet' }).click();
-	await page.getByRole('option', { name: sheetTitle }).click();
+	// A card reads data: typing numbers into it is not offered.
+	await expect(dialog.getByRole('radio', { name: 'From a query' })).toBeVisible();
+	await expect(dialog.getByRole('radio', { name: 'Typed here' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'New sheet' }).click();
+	await expect(dialog.getByRole('combobox', { name: 'Sheet' })).toHaveText(chartTitle);
 	await dialog.getByRole('button', { name: 'Add card' }).click();
 	await expect(dialog).toBeHidden();
-	const chart = page.getByRole('article', { name: 'Visits by month' });
-	await expect(chart.getByRole('img', { name: 'Visits by month' })).toBeVisible();
-	await expect(chart.getByRole('link', { name: sheetTitle })).toBeVisible();
+	const chart = page.getByRole('article', { name: chartTitle });
+	// empty: the new sheet has nothing in it yet; the card says so and links to it
+	await expect(chart).toContainText('This part of the sheet is empty.');
 
-	// A number from rows typed here: the latest value, and the change from the row before.
+	// The numbers are written in the sheet, and the card shows them.
+	await chart.getByRole('link', { name: chartTitle }).click();
+	await page.waitForURL((url) => url.href !== dashboardUrl);
+	const sheetUrl = page.url();
+	await content.sheet.write(page, 'Visits');
+	for (const visits of ['1200', '1500', '1750']) {
+		await page.keyboard.type(visits);
+		await page.keyboard.press('Enter');
+	}
+	await saved(page);
+	await page.goto(dashboardUrl);
+	await expect(chart.getByRole('img', { name: chartTitle })).toBeVisible();
+
+	// A number from the same sheet: its latest value, and the change from the row before.
 	await addKey.click();
 	await page.getByRole('menuitem', { name: 'Number' }).click();
 	await dialog.getByLabel('Title').fill('Latest visits');
-	await dialog.getByRole('radio', { name: 'Typed here' }).click();
-	await dialog.getByLabel('Rows').fill('Month; Visits\nJan; 1.200,5\nFeb; 1500');
+	await dialog.getByRole('combobox', { name: 'Sheet' }).click();
+	await page.getByRole('option', { name: chartTitle }).click();
 	await dialog.getByRole('button', { name: 'Add card' }).click();
 	await expect(dialog).toBeHidden();
 	const number = page.getByRole('article', { name: 'Latest visits' });
-	await expect(number).toContainText('1,500');
-	await expect(number).toContainText('since Jan');
+	await expect(number).toContainText('1,750');
+	// One column has no names for its rows: the change is from the row before.
+	await expect(number).toContainText('from the row before');
 
-	// Rows that are no table are said under the field, and nothing is added.
+	// A range that is no range is said under the field, and nothing is added.
 	await addKey.click();
 	await page.getByRole('menuitem', { name: 'Table' }).click();
-	await dialog.getByRole('radio', { name: 'Typed here' }).click();
-	await dialog.getByLabel('Rows').fill('Only the column names');
+	await dialog.getByRole('combobox', { name: 'Sheet' }).click();
+	await page.getByRole('option', { name: chartTitle }).click();
+	await dialog.getByLabel('Range').fill('not a range');
 	await dialog.getByRole('button', { name: 'Add card' }).click();
-	await expect(dialog.getByText('Add at least one row under the column names.')).toBeVisible();
+	await expect(dialog.getByText('That range of cells isn’t valid.')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('article')).toHaveCount(2);
 
 	// The numbers as a table, from the card's menu.
-	await chart.getByRole('button', { name: 'Actions for the card Visits by month' }).click();
+	await chart.getByRole('button', { name: `Actions for the card ${chartTitle}` }).click();
 	await page.getByRole('menuitem', { name: 'Show as table' }).click();
 	await expect(chart.getByRole('cell', { name: '1,750' })).toBeVisible();
 
 	// It follows the sheet: a change there shows here without a reload.
 	const other = await context.newPage();
 	await other.goto(sheetUrl);
-	await content.sheet.write(other, 'Period');
-	await expect(chart.getByRole('columnheader', { name: 'Period' })).toBeVisible();
+	await content.sheet.write(other, 'Sessions');
+	await expect(chart.getByRole('columnheader', { name: 'Sessions' })).toBeVisible();
 	await other.close();
 
 	// Order: the second card moves before the first.
@@ -101,11 +111,11 @@ test('a dashboard: a card reads a sheet and follows it, a card keeps typed rows;
 
 	// Dragged by its head, a card takes the place it is dropped at; dragged back, it is back.
 	const head = (name: string) => page.getByRole('article', { name }).locator('header');
-	await head('Latest visits').dragTo(page.getByRole('article', { name: 'Visits by month' }), {
+	await head('Latest visits').dragTo(page.getByRole('article', { name: chartTitle }), {
 		targetPosition: { x: 600, y: 40 }
 	});
-	await expect(page.getByRole('article').first()).toHaveAccessibleName('Visits by month');
-	await head('Latest visits').dragTo(page.getByRole('article', { name: 'Visits by month' }), {
+	await expect(page.getByRole('article').first()).toHaveAccessibleName(chartTitle);
+	await head('Latest visits').dragTo(page.getByRole('article', { name: chartTitle }), {
 		targetPosition: { x: 20, y: 40 }
 	});
 	await expect(page.getByRole('article').first()).toHaveAccessibleName('Latest visits');
@@ -121,21 +131,20 @@ test('a dashboard: a card reads a sheet and follows it, a card keeps typed rows;
 		.click();
 	await expect(page.getByRole('article').first()).toHaveAccessibleName('Latest visits');
 
-	// Edit: the rows come back as they are kept; going to Text and back keeps what is typed,
-	// and saving without a change leaves the card as it was.
+	// Edit: the card's sheet comes back chosen; going to Text and back keeps it.
 	await number.getByRole('button', { name: 'Actions for the card Latest visits' }).click();
 	await page.getByRole('menuitem', { name: 'Edit' }).click();
 	const editing = page.getByRole('dialog', { name: 'Edit card' });
-	await expect(editing.getByLabel('Rows')).toHaveValue('Month, Visits\nJan, 1200.5\nFeb, 1500');
-	await editing.getByLabel('Rows').fill('Month, Visits\nJan, 1200.5\nFeb, 1500\nMar, 1750');
+	await expect(editing.getByRole('combobox', { name: 'Sheet' })).toHaveText(chartTitle);
+	await editing.getByLabel('Range').fill('A1:A3');
 	await editing.getByRole('radio', { name: 'Text' }).click();
-	await expect(editing.getByLabel('Rows')).toBeHidden();
+	await expect(editing.getByLabel('Range')).toBeHidden();
 	await editing.getByRole('radio', { name: 'Number' }).click();
-	await expect(editing.getByLabel('Rows')).toHaveValue(/Mar, 1750$/);
+	await expect(editing.getByLabel('Range')).toHaveValue('A1:A3');
 	await editing.getByRole('button', { name: 'Save' }).click();
 	await expect(editing).toBeHidden();
-	await expect(number).toContainText('1,750');
-	await expect(number).toContainText('since Feb');
+	await expect(number).toContainText('1,500');
+	await expect(number).toContainText(', A1:A3');
 
 	// Undo still works after leaving: the card is removed, the person goes Home, then takes it
 	// back from the toast, and it is on the dashboard again.
@@ -160,19 +169,218 @@ test('a dashboard: a card reads a sheet and follows it, a card keeps typed rows;
 	await expect(page.getByRole('article')).toHaveCount(2);
 	await expect(page.getByRole('article').first()).toHaveAccessibleName('Latest visits');
 
-	// The sheet goes to the trash: its card says so, the other carries on.
-	const dashboardUrl = page.url();
+	// The sheet goes to the trash: both cards say so, with the way to other numbers.
 	await page.goto(sheetUrl);
-	await trashFromPage(page, sheetTitle);
+	await trashFromPage(page, chartTitle);
 	await page.goto(dashboardUrl);
+	await expect(page.getByRole('article', { name: chartTitle }).getByRole('alert')).toContainText(
+		'isn’t there'
+	);
 	await expect(
-		page.getByRole('article', { name: 'Visits by month' }).getByRole('alert')
-	).toContainText('isn’t there');
-	await expect(page.getByRole('article', { name: 'Latest visits' })).toContainText('1,750');
+		page
+			.getByRole('article', { name: 'Latest visits' })
+			.getByRole('button', { name: 'Choose numbers' })
+	).toBeVisible();
 
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
+	await deleteForGood(page, chartTitle);
+});
+
+test('a dashboard card sums a sheet up: per month by region, the largest first, and a column that goes', async ({
+	page
+}) => {
+	// A sheet of sales, from a file: dates as a file writes them and as day.month.year.
+	const sheetTitle = name('Sales');
+	await home(page);
+	await chooseFile(
+		page,
+		() => page.getByRole('region', { name: 'New' }).getByRole('button', { name: 'Import' }).click(),
+		{
+			name: `${sheetTitle}.csv`,
+			text: 'Date,Region,Amount\n2026-01-15,EU,1200\n2026-01-20,US,300\n2026-02-03,EU,1750\n15.02.2026,US,500\n'
+		}
+	);
+	await page.waitForURL(/\/a\/[a-z0-9]+$/);
+	const sheetUrl = page.url();
+
+	const title = name('Summed');
+	await startTile(page, 'dashboard', title);
+	const dashboardUrl = page.url();
+	const addKey = page.locator('button[aria-haspopup="menu"]', { hasText: 'Add card' });
+	const dialog = page.getByRole('dialog', { name: 'Add a card' });
+	// Each list is gone before the next one opens, so an option is never found twice.
+	const choose = async (field: string, option: string) => {
+		await dialog.getByRole('combobox', { name: field, exact: true }).click();
+		await page.getByRole('option', { name: option, exact: true }).click();
+		await expect(page.getByRole('listbox')).toHaveCount(0);
+	};
+
+	// A line per region, a point per month.
+	await addKey.last().click();
+	await page.getByRole('menuitem', { name: 'Line chart' }).click();
+	await dialog.getByLabel('Title').fill('Amount per month');
+	await choose('Sheet', sheetTitle);
+	await dialog.getByRole('radio', { name: 'Summed up' }).click();
+	await choose('Column', 'Amount');
+	await choose('Group by', 'Region');
+	await choose('Per', 'Month');
+	await choose('Date column', 'Date');
+	await dialog.getByRole('button', { name: 'Add card' }).click();
+	await expect(dialog).toBeHidden();
+	const lines = page.getByRole('article', { name: 'Amount per month' });
+	await expect(lines.getByRole('img', { name: 'Amount per month' })).toBeVisible();
+	await expect(lines).toContainText('Sum of Amount, by Region, per month');
+	await lines.getByRole('button', { name: 'Actions for the card Amount per month' }).click();
+	await page.getByRole('menuitem', { name: 'Show as table' }).click();
+	await expect(lines.getByRole('columnheader', { name: 'US' })).toBeVisible();
+	await expect(lines.getByRole('row', { name: /2026-02/ })).toContainText('1,750');
+	await expect(lines.getByRole('row', { name: /2026-02/ })).toContainText('500');
+
+	// The region that sold most, alone.
+	await addKey.click();
+	await page.getByRole('menuitem', { name: 'Table' }).click();
+	await dialog.getByLabel('Title').fill('Top region');
+	await choose('Sheet', sheetTitle);
+	await dialog.getByRole('radio', { name: 'Summed up' }).click();
+	await choose('Column', 'Amount');
+	await choose('Group by', 'Region');
+	await choose('Order', 'Largest first');
+	await dialog.getByLabel('Rows at most').fill('1');
+	await dialog.getByRole('button', { name: 'Add card' }).click();
+	await expect(dialog).toBeHidden();
+	const top = page.getByRole('article', { name: 'Top region' });
+	await expect(top.getByRole('cell', { name: '2,950' })).toBeVisible();
+	await expect(top.getByRole('cell', { name: 'US' })).toHaveCount(0);
+
+	// The date column is renamed in the sheet: the card it fed says so, with the way to Edit.
+	await page.goto(sheetUrl);
+	await content.sheet.write(page, 'Day');
+	await saved(page);
+	await page.goto(dashboardUrl);
+	await expect(lines.getByRole('alert')).toContainText('isn’t in the sheet’s first row any more');
+	await expect(lines.getByRole('button', { name: 'Choose numbers' })).toBeVisible();
+	await expect(top.getByRole('cell', { name: '2,950' })).toBeVisible();
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+	await page.goto(sheetUrl);
+	await trashFromPage(page, sheetTitle);
 	await deleteForGood(page, sheetTitle);
+});
+
+test('a dashboard card runs a query through a connection: its answer, its failures with a retry, and the connection in Settings', async ({
+	page
+}) => {
+	// A made-up database MCP server on this machine, which the app's server reaches.
+	const db = await startFakeMcp();
+	const dbName = name('DB');
+	try {
+		// Settings, Connections: a refusal is said under the field it is about, then it is added.
+		await home(page);
+		await page.keyboard.press('g');
+		await page.keyboard.press('s');
+		const settings = page.getByRole('dialog', { name: 'Settings' });
+		await settings.getByRole('button', { name: 'Connections', exact: true }).click();
+		// Agents has a „Name“ too, hidden while Connections is open: the visible one is ours.
+		await settings.getByRole('textbox', { name: 'Name' }).fill(dbName);
+		await settings.getByLabel('Address').fill('http://example.com/mcp');
+		await settings.getByLabel('Token').fill('wrong');
+		await settings.getByRole('button', { name: 'Add connection' }).click();
+		await expect(settings.getByText('Use one that starts with https://')).toBeVisible();
+		await settings.getByLabel('Address').fill(db.url);
+		await settings.getByRole('button', { name: 'Add connection' }).click();
+		await expect(settings.getByText('The server refused the token.')).toBeVisible();
+		await settings.getByLabel('Token').fill('secret-token');
+		await settings.getByRole('button', { name: 'Add connection' }).click();
+		const row = settings.locator('[data-slot="item"]').filter({ hasText: dbName });
+		await expect(row).toContainText('Runs queries with query');
+		await expect(settings.getByLabel('Token')).toHaveValue('');
+		await page.keyboard.press('Escape');
+		await expect(settings).toBeHidden();
+
+		// A line chart whose numbers are a query.
+		const title = name('Queries');
+		await startTile(page, 'dashboard', title);
+		const addKey = page.locator('button[aria-haspopup="menu"]', { hasText: 'Add card' });
+		await addKey.last().click();
+		await page.getByRole('menuitem', { name: 'Line chart' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add a card' });
+		await dialog.getByLabel('Title').fill('Visits from the database');
+		await dialog.getByRole('radio', { name: 'From a query' }).click();
+		await dialog.getByRole('combobox', { name: 'Connection' }).click();
+		await page.getByRole('option', { name: dbName }).click();
+		// One that would change the database is refused under the field, and nothing is added.
+		await dialog.getByLabel('SQL').fill('delete from traffic');
+		await dialog.getByRole('button', { name: 'Add card' }).click();
+		await expect(dialog.getByText('Tiles runs only queries that read.')).toBeVisible();
+		await dialog.getByLabel('SQL').fill('select month, visits from traffic order by month');
+		await dialog.getByRole('button', { name: 'Add card' }).click();
+		await expect(dialog).toBeHidden();
+		const card = page.getByRole('article', { name: 'Visits from the database' });
+		await expect(card.getByRole('img', { name: 'Visits from the database' })).toBeVisible();
+		await expect(card).toContainText(`From ${dbName}, ran`);
+		await card
+			.getByRole('button', { name: 'Actions for the card Visits from the database' })
+			.click();
+		await page.getByRole('menuitem', { name: 'Show as table' }).click();
+		await expect(card.getByRole('cell', { name: '1,750' })).toBeVisible();
+		expect(db.calls).toContain('select month, visits from traffic order by month');
+
+		// The database refuses a query: the card says so, in the database's words, with a retry.
+		await card
+			.getByRole('button', { name: 'Actions for the card Visits from the database' })
+			.click();
+		await page.getByRole('menuitem', { name: 'Edit' }).click();
+		const editing = page.getByRole('dialog', { name: 'Edit card' });
+		await expect(editing.getByLabel('SQL')).toHaveValue(
+			'select month, visits from traffic order by month'
+		);
+		await editing.getByLabel('SQL').fill('select * from nowhere');
+		await editing.getByRole('button', { name: 'Save' }).click();
+		const alert = card.getByRole('alert');
+		await expect(alert).toContainText('The database couldn’t run the query.');
+		await expect(alert).toContainText('relation "nowhere" does not exist');
+		// The way that fixes it leads (the query, not another try), and the card still says
+		// where it runs and when it last did.
+		await expect(alert.getByRole('button').first()).toHaveText('Edit');
+		await expect(card).toContainText(`From ${dbName}, ran`);
+
+		// The server goes away: said on the card; once it is back, Try again brings the answer.
+		db.set({ status: 503 });
+		await card
+			.getByRole('button', { name: 'Actions for the card Visits from the database' })
+			.click();
+		await page.getByRole('menuitem', { name: 'Edit' }).click();
+		await editing.getByLabel('SQL').fill('select sum(visits) as total from traffic');
+		await editing.getByRole('button', { name: 'Save' }).click();
+		await expect(alert).toContainText('The database’s server didn’t answer.');
+		await expect(alert.getByRole('button').first()).toHaveText('Try again');
+		db.reset();
+		await alert.getByRole('button', { name: 'Try again' }).click();
+		await expect(card.getByRole('cell', { name: '4,450' })).toBeVisible();
+
+		await trashFromPage(page, title);
+		await deleteForGood(page, title);
+	} finally {
+		// The connection goes again, from Settings; the server stops.
+		await home(page);
+		await page.keyboard.press('g');
+		await page.keyboard.press('s');
+		const settings = page.getByRole('dialog', { name: 'Settings' });
+		await settings.getByRole('button', { name: 'Connections', exact: true }).click();
+		const row = settings.locator('[data-slot="item"]').filter({ hasText: dbName });
+		if (await row.count()) {
+			// Asked first: the token is kept nowhere, so it cannot come back by Undo.
+			await row.getByRole('button', { name: 'Remove' }).click();
+			await page
+				.getByRole('dialog', { name: `Remove „${dbName}“?` })
+				.getByRole('button', { name: 'Remove' })
+				.click();
+			await expect(row).toHaveCount(0);
+		}
+		await db.close();
+	}
 });
 
 /** A page whose script tries to reach the app around it and a server elsewhere, then says what happened. */

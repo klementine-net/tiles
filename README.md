@@ -17,14 +17,14 @@ is, each person in a colour of their own.
 
 A **tile** is one thing a team works on. Every tile has a kind:
 
-| Kind                            | What it is                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with notes in the margin beside their passages  |
-| [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                    |
-| [Board](docs/boards.md)         | A whiteboard: shapes, pen, lines and arrows, text, sticky notes, frames           |
-| [Slides](docs/slides.md)        | A deck written as Markdown; what is written picks each slide's layout             |
-| [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that keep a table or follow a sheet |
-| [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML  |
+| Kind                            | What it is                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with notes in the margin beside their passages |
+| [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                   |
+| [Board](docs/boards.md)         | A whiteboard: shapes, pen, lines and arrows, text, sticky notes, frames          |
+| [Slides](docs/slides.md)        | A deck written as Markdown; what is written picks each slide's layout            |
+| [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that read a sheet or a SQL query   |
+| [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML |
 
 - **Live.** Every kind is kept as records in one shared store, so two people, or a person and
   an agent, change different parts of one tile at the same time, and every open screen follows
@@ -32,9 +32,14 @@ A **tile** is one thing a team works on. Every tile has a kind:
 - **The frame.** Home, projects, a sidebar with each person's pins, search over titles and the
   words inside tiles (⌘K), the Trash, version history, and files in and out (Markdown, CSV,
   JSON). [docs/frame.md](docs/frame.md)
-- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty tools: one that
-  lists the tiles, four for documents, and three for each other kind (`<kind>_create`,
-  `<kind>_read`, `<kind>_edit`). [Connect an agent](#connect-an-agent)
+- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty-two tools: one
+  that lists the tiles, four for documents, three for each other kind (`<kind>_create`,
+  `<kind>_read`, `<kind>_edit`), and two more for dashboards (their connections, a query run).
+  [Connect an agent](#connect-an-agent)
+- **Data from databases.** A dashboard's card can run a SQL query on a database through its
+  MCP server, the same kind of connector agents use: a workspace's connections are added in
+  Settings, their tokens stay on the server, and Tiles runs only queries that read.
+  [docs/dashboards.md](docs/dashboards.md)
 - **Three ways to run it:** as one server with its database beside it, as a desktop window
   around that server, and for development.
 - English and German, light and dark. How the screens are laid out, and why:
@@ -119,8 +124,9 @@ Settings shows both with the real host and token filled in. The tools: `tiles_li
 workspace's tiles); for documents `document_write` (a new one, or a whole new text for one),
 `document_read` (its blocks with their ids), `document_edit` (change blocks by id) and
 `document_notes` (the notes people left); for a sheet, a board, slides, a dashboard and a page
-`<kind>_create`, `<kind>_read` and `<kind>_edit`. Each kind's page under [docs/](docs/) says
-what its tools take. An edit can carry the revision of the agent's last read, and is then
+`<kind>_create`, `<kind>_read` and `<kind>_edit`; for a dashboard also `dashboard_connections`
+(the databases its cards can query) and `dashboard_run` (run a card's query, or try one). Each
+kind's page under [docs/](docs/) says what its tools take. An edit can carry the revision of the agent's last read, and is then
 refused when it would write over something that changed since.
 
 ## Sign-in, teams and deploying
@@ -151,13 +157,16 @@ delete them; a run that fails can leave tiles named „E2E …“ in the local w
 ```
 convex/                 the database's functions: the schema, people and workspaces, projects, tiles
                         (the frame), live + agent (what is inside a tile), notes, tokens, pins, search,
-                        history, purge + crons; lib/access (who reaches what), lib/live (the live layer)
+                        history, purge + crons, connections + queries (a dashboard's databases);
+                        lib/access (who reaches what), lib/live
 src/lib/kinds/          one folder per kind (document, sheet, board, slides, dashboard, page), the
                         contract a kind fulfils, the registries that name the kinds, and what kinds share
 src/lib/charts/         line, bar, sparkline, legend, tooltip, and the arithmetic under them
 src/lib/live/           what live kinds share: sync, the conflict check, presence, the frame around a
                         live screen, another tile's table on a screen
 src/lib/server/         sign-in (OpenID Connect), the session, the agent's door, an agent's edit
+src/lib/queries/        a dashboard card's query: the SQL it may run, a small MCP client, an answer
+                        read as a table
 src/lib/registry/ui/    the design system's components (installed by its CLI, not edited here)
 src/lib/klementine/     the design system's theme (not edited here)
 src/lib/shell/          appearance, page change, keyboard shortcuts and the ? sheet

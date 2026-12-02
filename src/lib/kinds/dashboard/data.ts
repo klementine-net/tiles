@@ -65,9 +65,14 @@ export type Stat = {
 	trend: (number | null)[];
 };
 
-/** Undefined when the table holds no number. */
+/**
+ * Undefined when the table holds no number. A table of one column has no names for its rows
+ * (they are only counted), so its value and the one before carry no label.
+ */
 export function readStat(table: Table): Stat | undefined {
-	const { labels, series } = readTable(table);
+	const read = readTable(table);
+	const { series } = read;
+	const labels = Math.max(0, ...table.map((row) => row.length)) > 1 ? read.labels : [];
 	const first = series[0];
 	if (!first) return undefined;
 	const filled = first.values.flatMap((value, row) => (value === null ? [] : [{ value, row }]));

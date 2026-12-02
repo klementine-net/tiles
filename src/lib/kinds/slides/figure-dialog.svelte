@@ -16,6 +16,7 @@
 		DialogTitle
 	} from '#lib/registry/ui/dialog/index.js';
 	import { FieldGroup, FieldLegend, FieldSet } from '#lib/registry/ui/field/index.js';
+	import type { QuerySource } from '#lib/queries/sql.js';
 	import TableSourceFields from '../table-source-fields.svelte';
 	import type { TableSource } from '../tables.js';
 	import { SLIDE_FIGURES, type SlideData, type SlideFigure } from './model.js';
@@ -49,7 +50,7 @@
 	};
 	const ICONS = { table: Table, bar: ChartBar, line: ChartLine };
 	let as = $state<SlideFigure>('bar');
-	let fields = $state<{ read: () => TableSource | undefined }>();
+	let fields = $state<{ read: () => TableSource | QuerySource | undefined }>();
 
 	// Every opening starts from the figure as it is (or bars, for a new one). Only the opening
 	// does: a slide that changes under the open dialog leaves what was picked alone.
@@ -59,7 +60,8 @@
 
 	function save(event: SubmitEvent) {
 		event.preventDefault();
-		const source = fields?.read();
+		// The fields offer a sheet or typed rows here, never a query.
+		const source = fields?.read() as TableSource | undefined;
 		if (!source) return;
 		onsave({ as, ...source });
 		open = false;

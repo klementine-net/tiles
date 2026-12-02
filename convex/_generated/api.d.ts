@@ -11,6 +11,7 @@
 import type * as account from "../account.js";
 import type * as agent from "../agent.js";
 import type * as artifacts from "../artifacts.js";
+import type * as connections from "../connections.js";
 import type * as crons from "../crons.js";
 import type * as history from "../history.js";
 import type * as lib_access from "../lib/access.js";
@@ -28,6 +29,7 @@ import type * as pins from "../pins.js";
 import type * as presence from "../presence.js";
 import type * as projects from "../projects.js";
 import type * as purge from "../purge.js";
+import type * as queries from "../queries.js";
 import type * as search from "../search.js";
 import type * as tokens from "../tokens.js";
 
@@ -41,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   account: typeof account;
   agent: typeof agent;
   artifacts: typeof artifacts;
+  connections: typeof connections;
   crons: typeof crons;
   history: typeof history;
   "lib/access": typeof lib_access;
@@ -58,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   projects: typeof projects;
   purge: typeof purge;
+  queries: typeof queries;
   search: typeof search;
   tokens: typeof tokens;
 }>;

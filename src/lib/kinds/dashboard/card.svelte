@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import ArrowClockwise from 'phosphor-svelte/lib/ArrowClockwise';
 	import ArrowDown from 'phosphor-svelte/lib/ArrowDown';
 	import ArrowDownRight from 'phosphor-svelte/lib/ArrowDownRight';
 	import ArrowUp from 'phosphor-svelte/lib/ArrowUp';
@@ -21,8 +22,10 @@
 	import LineChart from '#lib/charts/line-chart.svelte';
 	import { formatChange, formatFigure, formatValue } from '#lib/charts/scale.js';
 	import Sparkline from '#lib/charts/sparkline.svelte';
-	import { errorText } from '#lib/i18n.js';
+	import { ago, errorText } from '#lib/i18n.js';
 	import { useTable } from '#lib/live/use-table.svelte.js';
+	import { isQuery } from '#lib/queries/sql.js';
+	import { openSettings } from '../../../routes/_lib/settings.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
@@ -38,19 +41,24 @@
 		DropdownMenuTrigger
 	} from '#lib/registry/ui/dropdown-menu/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
+	import { aggregateLine } from '../aggregate-words.js';
 	import { isLinked } from '../tables.js';
 	import { changeOf, foldSeries, readStat, readTable, splitTable } from './data.js';
 	import { cardName } from './labels.js';
 	import { readsTable, type CardRecord, type CardWidth } from './model.js';
+	import { useAnswer } from './use-answer.svelte.js';
 
 	/**
-	 * One card of a dashboard. It reads its own table (rows it keeps, or a sheet's range,
-	 * followed live) and resolves its own states: a card whose sheet is gone says so on the card
-	 * and the others carry on. The card's menu holds what a person does with it: edit, show the
-	 * numbers as a table, its width, its place, remove.
+	 * One card of a dashboard. It reads its own table (a sheet's range, followed live, or the
+	 * latest answer to its query) and resolves its own states: a card whose sheet is gone or
+	 * whose query failed says so on the card, with the way on, and the others carry on. The
+	 * card's menu holds what a person does with it: edit, run its query again, show the numbers
+	 * as a table, its width, its place, remove.
 	 */
 	let {
 		card,
+		dashboard,
+		connections,
 		first,
 		last,
 		onedit,
@@ -60,6 +68,10 @@
 		drag
 	}: {
 		card: CardRecord;
+		/** The dashboard's id: a query's answer is kept for the dashboard's card. */
+		dashboard: string;
+		/** The workspace's connections by id, for „From …“ under a query's card. */
+		connections: ReadonlyMap<string, string>;
 		/** It stands first (no „Move earlier“) or last (no „Move later“). */
 		first: boolean;
 		last: boolean;
@@ -81,7 +93,49 @@
 
 	const id = $props.id();
 	const locale = getLocale();
-	const source = useTable(() => card.data);
+	const query = $derived(isQuery(card.data) ? card.data : undefined);
+	const sheetSource = useTable(() => (card.data && !isQuery(card.data) ? card.data : undefined));
+	const answer = useAnswer(() => (query ? { dashboard, card: card.id, query } : undefined));
+	// A query's answer, or a sheet's range (or rows a card kept before it read only data).
+	const source = $derived(query ? answer : sheetSource);
+	let retrying = $state(false);
+	async function retry() {
+		retrying = true;
+		await answer.refresh();
+		retrying = false;
+	}
+	/**
+	 * Where a failed query is put right, by its code: the query itself (Edit), the connection in
+	 * Settings, or nothing but another try (the server was away or slow). The way that fixes it
+	 * leads; Try again is always there.
+	 */
+	const fixedIn = $derived.by((): 'edit' | 'settings' | 'retry' => {
+		const code = answer.code ?? '';
+		if (
+			[
+				'query_failed',
+				'query_invalid',
+				'query_not_read_only',
+				'query_result_too_large',
+				'query_result_unreadable',
+				'connection_not_found',
+				'card_not_found'
+			].includes(code)
+		) {
+			return 'edit';
+		}
+		if (['connection_token_refused', 'connection_not_mcp', 'query_tool_missing'].includes(code)) {
+			return 'settings';
+		}
+		return 'retry';
+	});
+	// „ran 5 minutes ago“ stays true as the minutes pass.
+	let now = $state(Date.now());
+	$effect(() => {
+		const timer = setInterval(() => (now = Date.now()), 30_000);
+		return () => clearInterval(timer);
+	});
+	const ran = $derived(answer.ranAt === undefined ? undefined : ago(answer.ranAt, now));
 	/** The numbers as a table instead of the chart: this person's view, not kept. */
 	let asTable = $state(false);
 
@@ -102,11 +156,13 @@
 			? String(value)
 			: formatValue(value, locale);
 	const failure = $derived(
-		source.code === 'artifact_not_found'
-			? m.dash_source_gone()
-			: source.code === 'kind_mismatch'
-				? m.dash_source_no_table()
-				: errorText(source.code)
+		query
+			? errorText(source.code)
+			: source.code === 'artifact_not_found'
+				? m.dash_source_gone()
+				: source.code === 'kind_mismatch'
+					? m.dash_source_no_table()
+					: errorText(source.code)
 	);
 </script>
 
@@ -140,6 +196,11 @@
 				<DropdownMenuItem onSelect={onedit}>
 					<PencilSimple aria-hidden="true" />{m.action_edit()}
 				</DropdownMenuItem>
+				{#if query}
+					<DropdownMenuItem onSelect={() => void answer.refresh()} disabled={answer.running}>
+						<ArrowClockwise aria-hidden="true" />{m.dash_query_rerun()}
+					</DropdownMenuItem>
+				{/if}
 				{#if charted}
 					<DropdownMenuItem onSelect={() => (asTable = !asTable)}>
 						{#if asTable}
@@ -186,8 +247,35 @@
 			<p class="hint">{m.dash_text_empty()}</p>
 		{/if}
 	{:else if source.state === 'loading'}
-		<!-- loading: the sheet it reads is on its way; the body keeps its height -->
+		<!-- loading: the sheet it reads or its query's first answer is on its way; the body keeps its height -->
 		<div class="body" aria-hidden="true"><Skeleton class="size-full" /></div>
+		{#if query}<p class="sr-only" role="status">{m.dash_query_running()}</p>{/if}
+	{:else if source.state === 'failed' && query}
+		<!-- failed: the query did not run or its answer could not be read; said here, with a retry -->
+		<div class="body note" role="alert">
+			<p>{failure}</p>
+			{#if answer.code === 'query_failed' && answer.detail}
+				<p class="says">{m.dash_query_says({ words: answer.detail })}</p>
+			{/if}
+			<div class="flex flex-wrap gap-2">
+				{#if fixedIn === 'edit'}
+					<Button size="xs" variant="secondary" onclick={onedit}>{m.action_edit()}</Button>
+				{:else if fixedIn === 'settings'}
+					<Button size="xs" variant="secondary" onclick={() => openSettings('connections')}
+						>{m.query_open_settings()}</Button
+					>
+				{/if}
+				<Button
+					size="xs"
+					variant={fixedIn === 'retry' ? 'secondary' : 'quiet'}
+					loading={retrying}
+					onclick={retry}>{m.dash_query_retry()}</Button
+				>
+				{#if fixedIn === 'retry'}
+					<Button size="xs" variant="quiet" onclick={onedit}>{m.action_edit()}</Button>
+				{/if}
+			</div>
+		</div>
 	{:else if source.state === 'failed'}
 		<!-- failed: the sheet could not be read; said here, with the way to point it elsewhere -->
 		<div class="body note" role="alert">
@@ -197,7 +285,13 @@
 	{:else if sheet.body.length === 0}
 		<!-- empty: a table with no rows under its column names -->
 		<div class="body note">
-			<p>{card.data && isLinked(card.data) ? m.dash_range_empty() : m.dash_rows_empty()}</p>
+			<p>
+				{query
+					? m.dash_query_empty()
+					: isLinked(card.data)
+						? m.dash_range_empty()
+						: m.dash_rows_empty()}
+			</p>
 		</div>
 	{:else if showTable}
 		<!-- data, as a table -->
@@ -269,19 +363,38 @@
 		<BarChart label={title} labels={reading.labels} {series} />
 	{/if}
 
-	{#if source.from && source.state !== 'failed'}
+	{#if query && connections.has(query.connection)}
+		<!-- Where a query's numbers come from, and when they were asked for (also when it failed). -->
 		<p class="from">
 			{m.dash_from()}
-			<a href={resolve('/(member)/a/[id]', { id: source.from.id })}>{source.from.title}</a
-			>{#if card.data && isLinked(card.data) && card.data.range}<span>, {card.data.range}</span
-				>{/if}
+			{connections.get(query.connection)}{#if answer.running}<span
+					>, {m.dash_query_running_now()}</span
+				>{:else if ran}<span>, {m.dash_query_ran({ when: ran })}</span>{/if}
 		</p>
-		{#if source.cut > 0}
-			<!-- A sheet longer than a card reads: which of its rows these are, and how to choose. -->
+		{#if answer.cut > 0 && source.state === 'ready'}
 			<p class="cut">
 				{m.table_rows_cut({
 					shown: formatValue(source.table.length - 1, locale),
-					total: formatValue(source.table.length - 1 + source.cut, locale)
+					total: formatValue(source.table.length - 1 + answer.cut, locale)
+				})}
+			</p>
+		{/if}
+	{:else if sheetSource.from && source.state !== 'failed'}
+		<p class="from">
+			{m.dash_from()}
+			<a href={resolve('/(member)/a/[id]', { id: sheetSource.from.id })}>{sheetSource.from.title}</a
+			>{#if isLinked(card.data) && card.data.range}<span>, {card.data.range}</span>{/if}
+		</p>
+		{#if isLinked(card.data) && card.data.aggregate}
+			<!-- What the numbers are when the sheet's rows are summed up. -->
+			<p class="cut">{aggregateLine(card.data.aggregate)}</p>
+		{/if}
+		{#if sheetSource.cut > 0}
+			<!-- A sheet longer than a card reads: which of its rows these are, and how to choose. -->
+			<p class="cut">
+				{m.table_rows_cut({
+					shown: formatValue(sheetSource.table.length - 1, locale),
+					total: formatValue(sheetSource.table.length - 1 + sheetSource.cut, locale)
 				})}
 			</p>
 		{/if}
@@ -365,6 +478,18 @@
 	.hint {
 		margin: 0;
 		max-width: 34rem;
+	}
+	/* The database's own words: quieter than what the card says, and cut at the card's edge. */
+	.note .says {
+		color: var(--cream-ink3);
+		font-family: var(--font-mono);
+		font-size: var(--text-caption);
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	.hint {
 		color: var(--cream-ink3);

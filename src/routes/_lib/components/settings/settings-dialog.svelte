@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { useQuery } from 'convex-svelte';
 	import type { Component } from 'svelte';
+	import Database from 'phosphor-svelte/lib/Database';
 	import Keyboard from 'phosphor-svelte/lib/Keyboard';
 	import Robot from 'phosphor-svelte/lib/Robot';
 	import SlidersHorizontal from 'phosphor-svelte/lib/SlidersHorizontal';
@@ -23,6 +24,7 @@
 	import { userOf, type Viewer } from '#lib/viewer.js';
 	import { closeSettings, openSettings, takeReopen, type SettingsSection } from '../../settings.js';
 	import AgentTokens from './agent-tokens.svelte';
+	import Connections from './connections.svelte';
 	import Members from './members.svelte';
 	import Preferences from './preferences.svelte';
 
@@ -51,7 +53,9 @@
 
 	const section = $derived(page.state.settings);
 	// The sections that need the workspace (its members, its agents) wait for the account.
-	const workspaceSection = $derived(section === 'members' || section === 'agents');
+	const workspaceSection = $derived(
+		section === 'members' || section === 'agents' || section === 'connections'
+	);
 	// Back after a reload Settings asked for (a new language): open where the person was.
 	onMount(() => {
 		const again = takeReopen();
@@ -79,7 +83,8 @@
 			label: () => workspaceName ?? m.settings_group_workspace(),
 			items: [
 				{ id: 'members', label: () => m.members_title(), icon: UsersThree },
-				{ id: 'agents', label: () => m.tokens_title(), icon: Robot }
+				{ id: 'agents', label: () => m.tokens_title(), icon: Robot },
+				{ id: 'connections', label: () => m.conn_title(), icon: Database }
 			]
 		}
 	];
@@ -154,12 +159,15 @@
 						<Skeleton class="h-11 w-full" />
 					</div>
 				{:else}
-					<!-- data: who is in this workspace, and its agents -->
+					<!-- data: who is in this workspace, its agents and its databases -->
 					<div hidden={section !== 'members'}>
 						<Members workspaceId={account.state.workspaceId} {invites} />
 					</div>
 					<div hidden={section !== 'agents'}>
 						<AgentTokens workspaceId={account.state.workspaceId} />
+					</div>
+					<div hidden={section !== 'connections'}>
+						<Connections workspaceId={account.state.workspaceId} />
 					</div>
 				{/if}
 			</div>

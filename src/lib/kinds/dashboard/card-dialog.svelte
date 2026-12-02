@@ -24,6 +24,7 @@
 	} from '#lib/registry/ui/field/index.js';
 	import { Input } from '#lib/registry/ui/input/index.js';
 	import { Textarea } from '#lib/registry/ui/textarea/index.js';
+	import type { QuerySource } from '#lib/queries/sql.js';
 	import TableSourceFields from '../table-source-fields.svelte';
 	import type { TableSource } from '../tables.js';
 	import { CARD_ICONS, CARD_LABELS, CARD_SHORT } from './labels.js';
@@ -40,8 +41,9 @@
 	/**
 	 * The dialog a card is made and changed in: what it shows (its kind), its title, and where
 	 * its numbers come from (the shared table fields: a sheet of this workspace, followed live,
-	 * or rows typed or pasted right here). A text card has its words instead. What is wrong is
-	 * said under the field it is about, and nothing is saved until it is right.
+	 * or a query run through one of the workspace's connections). A card keeps no numbers of its
+	 * own. A text card has its words instead. What is wrong is said under the field it is about,
+	 * and nothing is saved until it is right.
 	 */
 	let {
 		open = $bindable(false),
@@ -67,7 +69,7 @@
 	let title = $state('');
 	let text = $state('');
 	let problem = $state<string | null>(null);
-	let fields = $state<{ read: () => TableSource | undefined }>();
+	let fields = $state<{ read: () => TableSource | QuerySource | undefined }>();
 
 	// Every opening starts from the card as it is (or a new one), with no old error. Only the
 	// opening does: a card that changes under the open dialog leaves what is typed alone.
@@ -84,7 +86,7 @@
 	function save(event: SubmitEvent) {
 		event.preventDefault();
 		problem = null;
-		let data: TableSource | undefined;
+		let data: TableSource | QuerySource | undefined;
 		if (readsTable(kind)) {
 			data = fields?.read();
 			if (!data) return;
@@ -136,10 +138,19 @@
 					/>
 					{#if problem}<FieldError>{problem}</FieldError>{/if}
 				</Field>
-				<!-- The table fields stay while the kind is Text, hidden: going to Text and back keeps
-				     the rows that were typed. -->
+				<!-- The source fields stay while the kind is Text, hidden: going to Text and back keeps
+				     the sheet chosen or the SQL written. -->
 				<div class="contents" hidden={!readsTable(kind)}>
-					<TableSourceFields bind:this={fields} {id} {workspaceId} {self} source={card?.data} />
+					<TableSourceFields
+						bind:this={fields}
+						{id}
+						{workspaceId}
+						{self}
+						sources={['sheet', 'query']}
+						sumUp
+						name={title}
+						source={card?.data}
+					/>
 				</div>
 				{#if !readsTable(kind)}
 					<Field>

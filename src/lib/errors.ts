@@ -57,9 +57,28 @@ export const ERROR_CODES = [
 	// a table a card or a slide shows (its own rows, or a range of a sheet)
 	'table_invalid',
 	'table_too_large',
+	// a sheet's rows summed up before they are shown
+	'aggregate_invalid',
+	'aggregate_column_missing',
 	// dashboards
 	'card_invalid',
 	'card_not_found',
+	'card_rows_not_allowed',
+	// a workspace's connections to a database's MCP server, and the queries cards run through them
+	'connection_not_found',
+	'connection_url_invalid',
+	'connections_full',
+	'connection_unreachable',
+	'connection_not_mcp',
+	'connection_token_refused',
+	'connection_no_query_tool',
+	'query_invalid',
+	'query_not_read_only',
+	'query_tool_missing',
+	'query_failed',
+	'query_timeout',
+	'query_result_too_large',
+	'query_result_unreadable',
 	// slides
 	'slide_invalid',
 	'slide_not_found',
@@ -111,5 +130,12 @@ export const LIMITS = {
 	/** How many tiles one person keeps pinned in a workspace's rail. */
 	pins: 30,
 	/** A file opened as a new tile (Import), in bytes. */
-	importBytes: 5_000_000
+	importBytes: 5_000_000,
+	/** How many connections (to a database's MCP server) one workspace keeps. */
+	connections: 20,
+	/** A connection's name in Settings. */
+	connectionName: 60,
+	/** A connection's address and its token, in characters. */
+	connectionUrl: 2000,
+	connectionToken: 4000
 } as const;
