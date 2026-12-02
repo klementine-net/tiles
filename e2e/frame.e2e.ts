@@ -306,6 +306,9 @@ for (const kind of ['document', 'sheet', 'slides'] as const) {
 	test(`version history, ${kind}: a version comes back with Restore, holds, and Undo takes it back`, async ({
 		page
 	}) => {
+		// Long by design: three reloads, a version kept by a command of its own and five
+		// seconds of waiting for saves; half the default limit on a quiet machine.
+		test.setTimeout(90_000);
 		const title = name(`History ${kind}`);
 		const id = await startTile(page, kind, title);
 		const { read, write } = content[kind];
