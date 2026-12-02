@@ -114,16 +114,40 @@ fn log_file(handle: &AppHandle) -> PathBuf {
     data_dir(handle).join("server.log")
 }
 
-/// `node server/start.ts` in the repo (the launcher: the database, its functions, then the
-/// built app; `pnpm build` makes the app). Node comes from `TILES_NODE`, else the asdf install
-/// (its shims fail outside an interactive shell), else `node` on the PATH. What the server says
-/// goes to `server.log` beside the data.
-fn start_server(data: &Path, log: &Path) -> std::io::Result<Child> {
+/// Where the server is and which Node runs it. An installed app carries both
+/// (src-tauri/tauri.bundle.conf.json, scripts/desktop-app.mjs): the app in its resources, Node
+/// beside its own program. Run from a checkout (`pnpm desktop`), it is the checkout, and Node
+/// is the asdf install (its shims fail outside an interactive shell), else `node` on the PATH.
+/// `TILES_NODE` names another Node either way.
+fn server_place(handle: &AppHandle) -> (PathBuf, String) {
+    let carried = handle
+        .path()
+        .resource_dir()
+        .map(|dir| dir.join("app"))
+        .ok()
+        .filter(|dir| dir.join("server").join("start.ts").exists());
+    let node = std::env::var("TILES_NODE").ok().filter(|node| !node.is_empty());
+    if let Some(app_dir) = carried {
+        let own = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(Path::to_path_buf))
+            .map(|dir| dir.join(if cfg!(windows) { "tiles-node.exe" } else { "tiles-node" }));
+        let node = node
+            .or_else(|| own.filter(|path| path.exists()).map(|path| path.display().to_string()))
+            .unwrap_or_else(|| "node".into());
+        return (app_dir, node);
+    }
     let app_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-    let node = std::env::var("TILES_NODE").unwrap_or_else(|_| {
+    let node = node.unwrap_or_else(|| {
         let asdf = home().join(".local/share/asdf/installs/nodejs/24.13.0/bin/node");
         if asdf.exists() { asdf.display().to_string() } else { "node".into() }
     });
+    (app_dir, node)
+}
+
+/// `node server/start.ts` in the app's folder (the launcher: the database, its functions, then
+/// the built app). What the server says goes to `server.log` beside the data.
+fn start_server(app_dir: &Path, node: &str, data: &Path, log: &Path) -> std::io::Result<Child> {
     std::fs::create_dir_all(data)?;
     let out = File::create(log)?;
     let err = out.try_clone()?;
@@ -156,6 +180,12 @@ fn start_server(data: &Path, log: &Path) -> std::io::Result<Child> {
             });
         }
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // No console window beside the app's own (CREATE_NO_WINDOW).
+        cmd.creation_flags(0x0800_0000);
+    }
     cmd.spawn()
 }
 
@@ -176,6 +206,15 @@ fn stop_server(mut child: Child) {
     #[cfg(unix)]
     unsafe {
         libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    // Windows has no signal to ask with: the server and the database it started end together.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill")
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .creation_flags(0x0800_0000)
+            .status();
     }
     let _ = child.kill();
 }
@@ -198,8 +237,9 @@ enum Started {
 fn start_on_main(handle: &AppHandle) -> Started {
     let (tx, rx) = std::sync::mpsc::channel();
     let (data, log) = (data_dir(handle), log_file(handle));
+    let (app_dir, node) = server_place(handle);
     let _ = handle.run_on_main_thread(move || {
-        let _ = tx.send(start_server(&data, &log));
+        let _ = tx.send(start_server(&app_dir, &node, &data, &log));
     });
     match rx.recv() {
         Ok(Ok(child)) => {

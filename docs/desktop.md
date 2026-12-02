@@ -1,7 +1,8 @@
 # The desktop app
 
 A window around the one server, with a row of tabs and one page of the app per tab. Proven on
-Linux only, and not a thing to hand to someone else yet.
+Linux only. It is packaged for macOS, Windows and Linux as installers that carry everything
+they need (Packages, below); the Linux package has been run, the others not yet.
 
 ## Run it
 
@@ -98,6 +99,44 @@ an agent was given stay valid.
     which the row of tabs has since replaced.
   - Moving and resizing the window by its own row could not be tried on the virtual display.
   - macOS and Windows (the title bar's code for them is written and never run).
-- **Not a thing to hand to someone else yet:** the shell runs this checkout (`pnpm build`
-  first) with the Node found on this machine. A package that carries Node, the built app, the
-  functions with the Convex CLI and the database program is its own piece.
+
+## Packages
+
+An installed app needs nothing else on the computer: the package carries Node and the built
+app, and the database program is fetched on the first start as `pnpm start` does it
+([server.md](server.md)).
+
+```sh
+pnpm desktop:package                    # every installer this system makes
+pnpm desktop:package --bundles deb      # one kind
+```
+
+`desktop:package` is `tauri build` with `src-tauri/tauri.bundle.conf.json` merged in, which
+first runs `pnpm build` and `scripts/desktop-app.mjs`. That script stages what the package
+carries: the build, the server, the database's functions and the part of `src/lib` they read,
+and the packages they need at run time, installed for this system as plain folders (no links,
+no install scripts; esbuild's program, which the push of the functions uses, comes as a
+package of its own); and a copy of the Node that runs it, named `tiles-node`, with Node's
+licence. So a package is for the system it was built on. `pnpm desktop` from a checkout reads
+none of it.
+
+At run time the shell finds the app in its resources and `tiles-node` beside its own program
+(`server_place` in `src-tauri/src/lib.rs`); `TILES_NODE` names another Node. The app's folder
+may be read-only: the server writes only to the data folder. On Windows the shell stops the
+server and its database together (`taskkill /T`), and the server reads a process's command line
+through PowerShell, where other systems use `ps`.
+
+The installers are made by `.github/workflows/release.yml` on GitHub's runners, one per system
+(Linux x64: `.deb` and AppImage; macOS on Apple silicon and on Intel: `.dmg`; Windows x64: an
+NSIS installer). A tag `v*` makes a draft release with them, which the maintainer publishes; a
+run started by hand keeps them on the run.
+
+- **Proven:** the Linux `.deb` (108 MB, 335 MB installed): unpacked, made read-only and
+  started on a virtual display with its own data folder, it pushed the functions from inside
+  the package, answered on its port with the app's page and with the agent door's 20 tools, and
+  took its server and database with it when it was stopped. The run used this machine's Node
+  through `TILES_NODE`; the packaged `tiles-node` was run for its version only.
+- **Not yet:** the macOS and Windows packages have not been built or run, and the workflow has
+  not run. The packages are not signed: macOS asks for the app to be opened from Privacy &
+  Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
+  developer account for each system. No updates: a new version is a new download.

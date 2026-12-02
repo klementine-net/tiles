@@ -139,7 +139,10 @@ you work on, then this.
   `pnpm build` is the Node build; `pnpm build:worker` the Cloudflare one, so server code under
   `src/` uses no Node-only API, and where the database is comes from `convexUrl()` /
   `serverConvexUrl()`, never from `PUBLIC_CONVEX_URL` directly.
-- **Desktop app:** `pnpm desktop` (`src-tauri/`, Tauri 2; it needs cargo on the PATH). The
+- **Desktop app:** `pnpm desktop` (`src-tauri/`, Tauri 2; it needs cargo on the PATH);
+  `pnpm desktop:package` makes the installers, which carry Node and the built app
+  (`scripts/desktop-app.mjs`), so a package is built on the system it is for, as
+  `.github/workflows/release.yml` does on GitHub's runners (docs/desktop.md, Packages). The
   shell gives the pages no Tauri permission and opens no address but the app's own: keep it
   so, because a page tile runs HTML an agent wrote. The window's tabs are web code
   (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep

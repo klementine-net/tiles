@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"build": {
+		"beforeBuildCommand": "pnpm build && node scripts/desktop-app.mjs"
+	},
+	"bundle": {
+		"targets": "all",
+		"externalBin": ["binaries/tiles-node"],
+		"resources": {
+			"target/tiles-app/": "app/"
+		}
+	}
+}

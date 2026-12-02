@@ -90,8 +90,8 @@ pnpm desktop       # builds the shell with cargo and opens the window
 ```
 
 A Tauri window around the one server, with tabs: one page of the app per tab. It needs Rust.
-Tried on Linux only; it runs this checkout and is not packaged yet.
-[docs/desktop.md](docs/desktop.md)
+`pnpm desktop:package` makes the installers for the system it runs on; only the Linux package
+has been run so far. [docs/desktop.md](docs/desktop.md)
 
 ## Connect an agent
 

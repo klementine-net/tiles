@@ -1,0 +1,78 @@
+name: Release
+
+# The desktop app as one-step installers for every system (docs/desktop.md). Each system is
+# built on a runner of its own: a package carries the Node that built it
+# (scripts/desktop-app.mjs). A tag `v*` makes a draft release with the installers attached,
+# which the maintainer reads and publishes; a run started by hand builds them and keeps them on
+# the run only.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # As in ci.yml: the app reads its variables at run time; the server sets the real one.
+  PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (x64)
+            runner: ubuntu-22.04
+            bundles: deb,appimage
+          - name: macOS (Apple silicon)
+            runner: macos-15
+            bundles: dmg
+          - name: macOS (Intel)
+            runner: macos-15-intel
+            bundles: dmg
+          - name: Windows (x64)
+            runner: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm's version comes from `packageManager` in package.json
+      - uses: pnpm/action-setup@v6
+
+      # The Node that every package carries: the version in .tool-versions
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: What the window needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Builds the app, stages what the package carries, builds the window and the installers.
+      # Without a tag nothing is released: the installers stay on the run.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: ${{ github.ref_type == 'tag' && format('Tiles {0}', github.ref_name) || '' }}
+          releaseBody: 'The desktop app for macOS, Windows and Linux. Download the file for your system and open it.'
+          releaseDraft: true
+          args: --config src-tauri/tauri.bundle.conf.json --bundles ${{ matrix.bundles }}
+          uploadWorkflowArtifacts: true

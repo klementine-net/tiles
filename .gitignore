@@ -13,6 +13,8 @@ node_modules
 /data
 # The desktop shell's build (src-tauri/)
 /src-tauri/target
+# The Node a desktop package carries (scripts/desktop-app.mjs)
+/src-tauri/binaries
 /src-tauri/gen/schemas
 
 # Playwright (e2e/): what a failed run leaves behind

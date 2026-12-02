@@ -61,7 +61,17 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The command line of a running process, or null when there is no such process. */
 async function commandOf(pid: number): Promise<string | null> {
 	try {
-		return (await run('ps', ['-ww', '-p', String(pid), '-o', 'command='])).stdout.trim() || null;
+		// Windows has no `ps`: the same line comes from its own list of processes.
+		const asked =
+			process.platform === 'win32'
+				? await run('powershell.exe', [
+						'-NoProfile',
+						'-NonInteractive',
+						'-Command',
+						`(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`
+					])
+				: await run('ps', ['-ww', '-p', String(pid), '-o', 'command=']);
+		return asked.stdout.trim() || null;
 	} catch {
 		return null;
 	}
