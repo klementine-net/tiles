@@ -6,12 +6,12 @@ everyone sees the others live: who is here, and where their caret, their cell or
 is, each person in a colour of their own.
 
 > [!WARNING]
-> **Early development.** Tiles works, and it is young. It has never been deployed for a team.
-> What it keeps and the tools agents call will change without notice. Sign-in and teams are
-> written from the sign-in provider's documentation and have never run against it. A page
-> tile runs HTML that an agent wrote in every viewer's browser, and what its sandbox does not
-> hold is [written down](docs/pages.md): do not open pages to agents for a real team yet.
-> Each page under [docs/](docs/) says what is built, what is not, and what was checked.
+> **Early development.** Tiles is young and growing fast: what it keeps and the tools agents
+> call may change between versions. It is 100% self-hosted and runs on one computer today;
+> teams are the next step ([sign-in](docs/sign-in.md)). A page tile runs HTML that an agent
+> wrote in every viewer's browser: read [what its sandbox holds](docs/pages.md) before you
+> open pages to agents on a shared server. Each page under [docs/](docs/) says what is built
+> and what was checked.
 
 ## What is in it
 
