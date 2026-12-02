@@ -8,8 +8,8 @@ import schema from './schema';
 
 /*
  * A tile's history: a version at the end of each editing session, restoring one (and undoing
- * that), the clean-up after 30 days that keeps each tile's newest, deleting for good, and the
- * wall between workspaces.
+ * that), versions kept for good and read page by page, deleting for good, and the wall between
+ * workspaces.
  */
 
 const modules = import.meta.glob(['./**/*.ts', './**/*.js', '!./**/*.test.ts', '!./**/*.d.ts']);
@@ -52,7 +52,13 @@ async function world() {
 				JSON.parse(r.json).input
 			])
 		);
-	const versions = async () => (await alice.query(api.history.list, { artifactId: id })).versions;
+	const versions = async () =>
+		(
+			await alice.query(api.history.listPage, {
+				artifactId: id,
+				paginationOpts: { numItems: 100, cursor: null }
+			})
+		).page;
 	return { t, alice, bob, a, id, write, settle, cells, versions };
 }
 
@@ -178,14 +184,22 @@ describe('restoring', () => {
 		const [version] = await versions();
 		await write([cell('A1', 'Rent, new')]);
 		await alice.mutation(api.history.restore, { versionId: version.id });
+		expect(await alice.query(api.history.restoring, { artifactId: id })).toBe(true);
 		expect(await code(alice.mutation(api.history.restore, { versionId: version.id }))).toBe(
 			'restore_running'
 		);
 		await settle();
+		expect(await alice.query(api.history.restoring, { artifactId: id })).toBe(false);
 		expect(await code(bob.mutation(api.history.restore, { versionId: version.id }))).toBe(
 			'version_not_found'
 		);
-		expect(await code(bob.query(api.history.list, { artifactId: id }))).toBe('artifact_not_found');
+		const firstPage = { numItems: 10, cursor: null };
+		expect(
+			await code(bob.query(api.history.listPage, { artifactId: id, paginationOpts: firstPage }))
+		).toBe('artifact_not_found');
+		expect(await code(bob.query(api.history.restoring, { artifactId: id }))).toBe(
+			'artifact_not_found'
+		);
 		expect(await code(alice.mutation(api.history.restore, { versionId: 'nope' }))).toBe(
 			'version_not_found'
 		);
@@ -203,23 +217,27 @@ describe('restoring', () => {
 });
 
 describe('keeping', () => {
-	test('versions older than 30 days go, a tile’s newest stays', async () => {
-		const { t, write, settle, versions } = await world();
-		await write([cell('A1', 'One')]);
-		await settle();
-		vi.advanceTimersByTime(10 * DAY);
-		await write([cell('A1', 'Two')]);
-		await settle();
-		vi.advanceTimersByTime(25 * DAY);
-		await t.mutation(internal.history.expired, {});
-		await settle();
-		expect((await versions()).length).toBe(1);
-		vi.advanceTimersByTime(40 * DAY);
-		await t.mutation(internal.history.expired, {});
-		await settle();
-		expect((await versions()).length).toBe(1);
-		const parts = await t.run((ctx) => ctx.db.query('snapshotParts').collect());
-		expect(parts.length).toBe(1);
+	test('versions are kept for good, newest first, a page at a time', async () => {
+		const { alice, id, write, settle } = await world();
+		for (const input of ['One', 'Two', 'Three']) {
+			await write([cell('A1', input)]);
+			await settle();
+			vi.advanceTimersByTime(200 * DAY);
+		}
+		const page = (cursor: string | null) =>
+			alice.query(api.history.listPage, {
+				artifactId: id,
+				paginationOpts: { numItems: 2, cursor }
+			});
+		const first = await page(null);
+		expect(first.isDone).toBe(false);
+		expect(first.page.map((v) => v.current)).toEqual([true, false]);
+		const second = await page(first.continueCursor);
+		expect(second.isDone).toBe(true);
+		expect(second.page.map((v) => v.current)).toEqual([false]);
+		const all = [...first.page, ...second.page].map((v) => v.takenAt);
+		expect(all).toEqual([...all].sort((x, y) => y - x));
+		expect(all[0] - all[2]).toBeGreaterThanOrEqual(400 * DAY);
 	});
 
 	test('deleting a tile for good takes its versions', async () => {

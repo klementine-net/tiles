@@ -99,14 +99,16 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 ## Version history
 
-- **History** (`convex/history.ts`, the tile menu's „Version history“; kept 30 days). Tiles are
-  changed in place, so versions are kept as they go: one at the end of each editing session
+- **History** (`convex/history.ts`, the tile menu's „Version history“; kept for good). Tiles
+  are changed in place, so versions are kept as they go: one at the end of each editing session
   (5 minutes without a change, or every hour of changes without a pause;
   `convex/lib/history.ts`), its records copied in parts (`snapshots`, `snapshotParts`, well
-  under a row's size). Versions older than `LIMITS.historyDays` go (a cron every 6 hours,
-  `crons.ts`), except a tile's newest, so what it held before its next change can always come
-  back. Restore keeps what is there now as a version first, then writes the version back
-  through the normal live writes (removals first), so open screens follow it as they follow
+  under a row's size). A version goes only with its tile, when that is deleted for good, so
+  what a tile held before any change can come back; each version is a whole copy of the tile,
+  and the data folder grows with them. The panel reads them newest first, 50 at a time, with
+  „Show more“ under the list (`history.listPage`), as Home reads the tiles. Restore keeps
+  what is there now as a version first, then writes the version back through the normal
+  live writes (removals first), so open screens follow it as they follow
   anyone's change; the toast's Undo restores that version again. One restore at a time per
   tile (`restore_running`); a version from an older format of its kind is refused
   (`version_outdated`). No preview yet: a version shows when and by whom, and Restore is undone

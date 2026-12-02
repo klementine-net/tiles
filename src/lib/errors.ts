@@ -111,7 +111,5 @@ export const LIMITS = {
 	/** How many tiles one person keeps pinned in a workspace's rail. */
 	pins: 30,
 	/** A file opened as a new tile (Import), in bytes. */
-	importBytes: 5_000_000,
-	/** How many days a tile's versions are kept (its newest one is kept for good). */
-	historyDays: 30
+	importBytes: 5_000_000
 } as const;

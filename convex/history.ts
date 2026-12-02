@@ -1,3 +1,4 @@
+import { paginationOptsValidator, paginationResultValidator } from 'convex/server';
 import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
@@ -17,9 +18,9 @@ import { actor } from './schema';
 
 /**
  * A tile's history: a version is kept at the end of each editing session (lib/history.ts says
- * when) and for `LIMITS.historyDays` days; a tile's newest version is kept for good, so what
- * was there before its next change can always be restored. Restoring first keeps what is there
- * now as a version, so a restore can be undone by restoring that one.
+ * when), for good: versions go only with their tile, when it is deleted for good (purge.ts).
+ * Restoring first keeps what is there now as a version, so a restore can be undone by
+ * restoring that one.
  *
  * A version's records are copied in parts, step by step (a big tile does not fit one step).
  * One that takes several steps while the tile is being changed holds the records as they were
@@ -27,18 +28,12 @@ import { actor } from './schema';
  * session, so the version after it holds them all.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A part holds at most this many records (one write's worth) … */
 const PART_ROWS = LIMITS.liveWrite;
 /** … and about this many bytes, well under the size of one row. */
 const PART_BYTES = 600_000;
-/** Versions listed at once; past them the list says there are more. */
-const SHOWN = 200;
 /** A restore that has not finished after this long is taken as failed. */
 const RESTORE_STALE_MS = 10 * 60_000;
-/** Versions dropped per step of the clean-up, and parts per step of dropping one. */
-const DROP_STEP = 50;
-const PART_STEP = 4;
 /** Artifacts per step of the backfill. */
 const BACKFILL_STEP = 50;
 
@@ -333,44 +328,59 @@ const versionRow = v.object({
 	current: v.boolean()
 });
 
-/** A tile's versions, newest first, for a member of its workspace. */
-export const list = query({
-	args: { artifactId: v.string() },
-	returns: v.object({ versions: v.array(versionRow), more: v.boolean(), restoring: v.boolean() }),
-	handler: async (ctx, { artifactId }) => {
+/**
+ * A tile's versions, newest first, page by page, for a member of its workspace. Versions are
+ * kept for good, so the history panel reads them a page at a time („Show more“), as Home reads
+ * the tiles.
+ */
+export const listPage = query({
+	args: { artifactId: v.string(), paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(versionRow),
+	handler: async (ctx, { artifactId, paginationOpts }) => {
 		const { artifact } = await memberArtifact(ctx, artifactId);
-		const { head } = await liveOf(ctx, artifact);
-		const rows = await ctx.db
+		// Only the first page can hold what the tile holds now; the others need not follow its head.
+		const first = paginationOpts.cursor === null;
+		const head = first ? (await liveOf(ctx, artifact)).head : undefined;
+		const result = await ctx.db
 			.query('snapshots')
 			.withIndex('by_artifact_and_state_and_taken_at', (q) =>
 				q.eq('artifactId', artifact._id).eq('state', 'ready')
 			)
 			.order('desc')
-			.take(SHOWN + 1);
+			.paginate(paginationOpts);
 		const names = new Map<string, { kind: 'agent' | 'person'; name: string } | undefined>();
 		const nameOf = async (by: Actor) => {
 			const key = actorKey(by);
 			if (!names.has(key)) names.set(key, await actorName(ctx, by));
 			return names.get(key);
 		};
-		const versions = [];
-		for (const [n, row] of rows.slice(0, SHOWN).entries()) {
+		const page = [];
+		for (const [n, row] of result.page.entries()) {
 			const by = [];
 			for (const who of row.by) {
 				const name = await nameOf(who);
 				if (name) by.push(name);
 			}
-			versions.push({
+			page.push({
 				id: row._id,
 				takenAt: row.takenAt,
 				cause: row.cause,
 				by,
-				current: n === 0 && row.rev === head.rev
+				current: n === 0 && head !== undefined && row.rev === head.rev
 			});
 		}
-		const restoring =
-			head.restoring !== undefined && Date.now() - head.restoring.since < RESTORE_STALE_MS;
-		return { versions, more: rows.length > SHOWN, restoring };
+		return { ...result, page };
+	}
+});
+
+/** Whether a restore of the tile is running, for a member of its workspace (its versions wait). */
+export const restoring = query({
+	args: { artifactId: v.string() },
+	returns: v.boolean(),
+	handler: async (ctx, { artifactId }) => {
+		const { artifact } = await memberArtifact(ctx, artifactId);
+		const { head } = await liveOf(ctx, artifact);
+		return head.restoring !== undefined && Date.now() - head.restoring.since < RESTORE_STALE_MS;
 	}
 });
 
@@ -413,44 +423,6 @@ export const restore = mutation({
 		}
 		const before = await startSnapshot(ctx, head, 'restore', { restore: version._id, by });
 		return { before };
-	}
-});
-
-/** Deletes a version: its row now (so it leaves the list), its parts step by step. */
-async function dropSnapshot(ctx: MutationCtx, snapshot: Doc<'snapshots'>) {
-	await ctx.db.delete('snapshots', snapshot._id);
-	await ctx.scheduler.runAfter(0, internal.history.dropParts, { snapshotId: snapshot._id });
-}
-
-export const dropParts = internalMutation({
-	args: { snapshotId: v.id('snapshots') },
-	returns: v.null(),
-	handler: async (ctx, { snapshotId }) => {
-		const parts = await ctx.db
-			.query('snapshotParts')
-			.withIndex('by_snapshot_and_i', (q) => q.eq('snapshotId', snapshotId))
-			.take(PART_STEP);
-		for (const part of parts) await ctx.db.delete('snapshotParts', part._id);
-		if (parts.length === PART_STEP) {
-			await ctx.scheduler.runAfter(0, internal.history.dropParts, { snapshotId });
-		}
-		return null;
-	}
-});
-
-/** Drops versions older than `LIMITS.historyDays` days, except each tile's newest (crons.ts). */
-export const expired = internalMutation({
-	args: {},
-	returns: v.null(),
-	handler: async (ctx) => {
-		const before = Date.now() - LIMITS.historyDays * DAY_MS;
-		const rows = await ctx.db
-			.query('snapshots')
-			.withIndex('by_latest_and_taken_at', (q) => q.eq('latest', false).lt('takenAt', before))
-			.take(DROP_STEP);
-		for (const row of rows) await dropSnapshot(ctx, row);
-		if (rows.length === DROP_STEP) await ctx.scheduler.runAfter(0, internal.history.expired, {});
-		return null;
 	}
 });
 

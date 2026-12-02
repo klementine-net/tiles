@@ -242,9 +242,9 @@ export default defineSchema({
 
 	/**
 	 * History: a live artifact as it was at the end of an editing session (or just before a
-	 * restore), kept `LIMITS.historyDays` days; an artifact's newest one is kept for good, so the
-	 * state before its next change can always be restored (history.ts). Its records are in
-	 * `snapshotParts`, written step by step; until the last one is in it is `taking`, unlisted.
+	 * restore), kept for good: versions go only with their artifact (history.ts, purge.ts). Its
+	 * records are in `snapshotParts`, written step by step; until the last one is in it is
+	 * `taking`, unlisted.
 	 */
 	snapshots: defineTable({
 		artifactId: v.id('artifacts'),
@@ -259,13 +259,11 @@ export default defineSchema({
 		state: v.union(v.literal('taking'), v.literal('ready')),
 		/** How many parts hold its records (set when ready). */
 		parts: v.number(),
-		/** The artifact's newest ready version: never cleaned up. */
+		/** The artifact's newest ready version. */
 		latest: v.boolean(),
 		/** A restore waits for this copy (of what was there before it): the version to restore, by whom. */
 		then: v.optional(v.object({ restore: v.id('snapshots'), by: actor }))
-	})
-		.index('by_artifact_and_state_and_taken_at', ['artifactId', 'state', 'takenAt'])
-		.index('by_latest_and_taken_at', ['latest', 'takenAt']),
+	}).index('by_artifact_and_state_and_taken_at', ['artifactId', 'state', 'takenAt']),
 
 	/**
 	 * One part of a version's records, in record-id order. Part `i` holds the ids after `after`
