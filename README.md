@@ -7,11 +7,10 @@ is, each person in a colour of their own.
 
 > [!WARNING]
 > **Early development.** Tiles is young and growing fast: what it keeps and the tools agents
-> call may change between versions. It is 100% self-hosted and runs on one computer today;
-> teams are the next step ([sign-in](docs/sign-in.md)). A page tile runs HTML that an agent
-> wrote in every viewer's browser: read [what its sandbox holds](docs/pages.md) before you
-> open pages to agents on a shared server. Each page under [docs/](docs/) says what is built
-> and what was checked.
+> call may change between versions. It runs on one computer today; teams are the next step
+> ([sign-in](docs/sign-in.md)). A page tile runs HTML that an agent wrote in every viewer's
+> browser: read [what its sandbox holds](docs/pages.md) before you open pages to agents on a
+> shared server. Each page under [docs/](docs/) says what is built and what was checked.
 
 ## What is in it
 
