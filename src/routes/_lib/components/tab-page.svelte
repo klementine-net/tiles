@@ -85,28 +85,28 @@
 	createShortcuts(() =>
 		tab
 			? [
-					{ keys: 'mod+t', label: m.tabs_new(), group: m.tabs_group(), run: key('new') },
-					{ keys: 'mod+w', label: m.tabs_close(), group: m.tabs_group(), run: key('close') },
+					{ keys: 'Mod+T', label: m.tabs_new(), group: m.tabs_group(), run: key('new') },
+					{ keys: 'Mod+W', label: m.tabs_close(), group: m.tabs_group(), run: key('close') },
 					{
-						keys: mac ? 'mod+shift+]' : 'mod+tab',
+						keys: mac ? 'Mod+Shift+]' : 'Mod+Tab',
 						label: m.tabs_next(),
 						group: m.tabs_group(),
 						run: key('next')
 					},
 					{
-						keys: mac ? 'mod+shift+[' : 'mod+shift+tab',
+						keys: mac ? 'Mod+Shift+[' : 'Mod+Shift+Tab',
 						label: m.tabs_previous(),
 						group: m.tabs_group(),
 						run: key('previous')
 					},
 					{
-						keys: 'mod+shift+pageup',
+						keys: 'Mod+Shift+PageUp',
 						label: m.tabs_move_earlier(),
 						group: m.tabs_group(),
 						run: key('earlier')
 					},
 					{
-						keys: 'mod+shift+pagedown',
+						keys: 'Mod+Shift+PageDown',
 						label: m.tabs_move_later(),
 						group: m.tabs_group(),
 						run: key('later')

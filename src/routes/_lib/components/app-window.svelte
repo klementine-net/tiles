@@ -73,31 +73,31 @@
 
 	createShortcuts(() => [
 		{
-			keys: 'mod+k',
+			keys: 'Mod+K',
 			label: m.shortcut_find(),
 			group: m.shortcuts_navigation(),
 			run: () => (overlays.find = !overlays.find)
 		},
 		{
-			keys: 'g h',
+			keys: ['G', 'H'],
 			label: m.shortcut_go_home(),
 			group: m.shortcuts_navigation(),
 			run: () => void goto(resolve('/'))
 		},
 		{
-			keys: 'g t',
+			keys: ['G', 'T'],
 			label: m.shortcut_go_trash(),
 			group: m.shortcuts_navigation(),
 			run: () => void goto(resolve('/(member)/trash'))
 		},
 		{
-			keys: 'g s',
+			keys: ['G', 'S'],
 			label: m.shortcut_go_settings(),
 			group: m.shortcuts_navigation(),
 			run: () => openSettings()
 		},
 		{
-			keys: 'mod+\\',
+			keys: 'Mod+\\',
 			label: m.shortcut_toggle_rail(),
 			group: m.shortcuts_navigation(),
 			run: () => (tab ? tell({ type: 'key', key: 'rail' }) : rail.toggle())
@@ -123,7 +123,7 @@
 		{#if rail.hidden && !tab}
 			<!-- the rail is hidden: the key that brings it back, where its own key was -->
 			<div class="show-rail">
-				<ToolHint label={m.rail_show()} shortcut={keyCaps('mod+\\')[0].join(' ')}>
+				<ToolHint label={m.rail_show()} shortcut={keyCaps('Mod+\\')[0].join(' ')}>
 					{#snippet control(props)}
 						<Button
 							{...props}

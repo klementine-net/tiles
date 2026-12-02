@@ -4,7 +4,6 @@
 	import { convexUrl } from '#lib/convex-url.js';
 	import { provideAccount } from '#lib/account.svelte.js';
 	import { installFocusModality } from '#lib/focus-modality.js';
-	import { provideShortcuts } from '#lib/shell/shortcuts.svelte.js';
 	import type { Snippet } from 'svelte';
 	import type { Viewer } from '#lib/viewer.js';
 	import { startWelcome } from '../welcome.js';
@@ -34,8 +33,6 @@
 	// svelte-ignore state_referenced_locally
 	const viewer = data.viewer;
 	const account = provideAccount(viewer.kind !== 'signed-out', startWelcome);
-	// One registry for the app's keys; the `?` sheet lists it.
-	provideShortcuts();
 
 	if (viewer.kind === 'signed-in') {
 		setupAuth(() => ({

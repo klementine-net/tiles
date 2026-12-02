@@ -35,6 +35,12 @@ importers:
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
+      '@tanstack/hotkeys':
+        specifier: 0.33.1
+        version: 0.33.1
+      '@tanstack/svelte-hotkeys':
+        specifier: 0.25.3
+        version: 0.25.3(svelte@5.57.2(@typescript-eslint/types@8.71.2))
       '@tiptap/core':
         specifier: ^3.34.0
         version: 3.34.0(@tiptap/pm@3.34.0)
@@ -1396,6 +1402,16 @@ packages:
     resolution: {integrity: sha512-yYU8cogLeSh/ms2jh8Fj7jaba/EWa7Ja6GoUqYZaraEuCI5YS6ms6ObZgjjedm+jm6XZjdNRWBpPP6Z86oOxcw==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/hotkeys@0.33.1':
+    resolution: {integrity: sha512-8lTyzrwAKIQm/8Ml938RXMSDBy/6wsIlavczmjDec4hsXkSPys0SbQ59kYboC6cBOfR2T1jFBQ1P0J3A06szsA==}
+    engines: {node: '>=20'}
+
+  '@tanstack/svelte-hotkeys@0.25.3':
+    resolution: {integrity: sha512-VeKlR01jSLFwDONUMd4nC18eQ5Y3+mXDaJaqG7O40H50199+pE9zXfb7rl1SJhVPQ2bTtm+nT4HYnn4dvFb8GA==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      svelte: ^5.40.0
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     resolution: {integrity: sha512-xqWG7E1j6HEcU0ZMXIxNP5MqtR3LKfvb+6iH5bvG6e3QgpaEP1Syz/j1fnX7M55Raqi6Rs4FJGTHlsG8C65Mtg==}
@@ -3776,6 +3792,13 @@ snapshots:
       '@tailwindcss/oxide': 4.3.3
       tailwindcss: 4.3.3
       vite: 8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)
+
+  '@tanstack/hotkeys@0.33.1': {}
+
+  '@tanstack/svelte-hotkeys@0.25.3(svelte@5.57.2(@typescript-eslint/types@8.71.2))':
+    dependencies:
+      '@tanstack/hotkeys': 0.33.1
+      svelte: 5.57.2(@typescript-eslint/types@8.71.2)
 
   '@tauri-apps/cli-darwin-arm64@2.13.0':
     optional: true

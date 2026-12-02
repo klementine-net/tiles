@@ -78,8 +78,8 @@
 		const tab = event.button === 1 || event.ctrlKey || event.metaKey;
 		acts.go(link.pathname + link.search + link.hash, { tab, background: tab && !event.shiftKey });
 	}
-	const findCaps = $derived(keyCaps('mod+k')[0]);
-	const hideCaps = $derived(keyCaps('mod+\\')[0].join(' '));
+	const findCaps = $derived(keyCaps('Mod+K')[0]);
+	const hideCaps = $derived(keyCaps('Mod+\\')[0].join(' '));
 
 	async function createProject(projectName: string) {
 		if (!workspaceId) return;

@@ -9,13 +9,12 @@
 	import { cn } from '#lib/utils.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import ShortcutsList from './shortcuts-list.svelte';
-	import { useShortcuts } from './shortcuts.svelte.js';
+	import { createShortcuts } from './shortcuts.svelte.js';
 
 	/**
 	 * The „Keyboard shortcuts“ sheet: everything the app registered (`createShortcuts`), grouped
 	 * under its headings, each with its key caps. `?` opens it (the sheet registers that itself and
-	 * lists it); Escape, the ×, or a press outside closes it. Mount it once, in the window, after
-	 * `provideShortcuts()`.
+	 * lists it); Escape, the ×, or a press outside closes it. Mount it once, in the window.
 	 */
 	let {
 		open = $bindable(false),
@@ -27,11 +26,8 @@
 		class?: string;
 	} = $props();
 
-	const registry = useShortcuts();
 	// Its own key, listed like any other.
-	$effect(() =>
-		registry.add([{ keys: '?', label: m.shortcuts_open(), run: () => (open = !open) }])
-	);
+	createShortcuts(() => [{ keys: '?', label: m.shortcuts_open(), run: () => (open = !open) }]);
 </script>
 
 <Dialog bind:open>

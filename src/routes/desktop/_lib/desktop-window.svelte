@@ -279,7 +279,7 @@
 		};
 	});
 
-	const showCaps = keyCaps('mod+\\')[0].join(' ');
+	const showCaps = keyCaps('Mod+\\')[0].join(' ');
 	const failed = $derived(page.status >= 400);
 </script>
 

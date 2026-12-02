@@ -38,7 +38,8 @@
 	import { toast } from '#lib/registry/ui/toast/index.js';
 	import { useScreenActions } from '#lib/screen-actions.svelte.js';
 	import { findItems, narrowedTo, type FindItem } from '#lib/screen-actions.ts';
-	import { keyCaps } from '#lib/shell/key-caps.js';
+	import type { RegisterableHotkey } from '@tanstack/svelte-hotkeys';
+	import { ariaKeys, keyCaps } from '#lib/shell/key-caps.js';
 	import { overlays } from '../overlays.svelte.js';
 	import { openSettings } from '../settings.js';
 	import { chooseFile, IMPORT_ACCEPT, importErrorText, importTile } from '../import-tile.js';
@@ -262,7 +263,7 @@
 		id: string;
 		label: string;
 		icon: Component<{ 'aria-hidden'?: 'true' | true }>;
-		keys?: string;
+		keys?: RegisterableHotkey;
 		run: () => void;
 	};
 	const places = $derived<Action[]>([
@@ -270,21 +271,21 @@
 			id: 'go-home',
 			label: m.home_title(),
 			icon: House,
-			keys: 'g h',
+			keys: ['G', 'H'],
 			run: () => void go(resolve('/'))
 		},
 		{
 			id: 'go-trash',
 			label: m.trash_title(),
 			icon: Trash,
-			keys: 'g t',
+			keys: ['G', 'T'],
 			run: () => void go(resolve('/(member)/trash'))
 		},
 		{
 			id: 'go-settings',
 			label: m.nav_settings(),
 			icon: GearSix,
-			keys: 'g s',
+			keys: ['G', 'S'],
 			run: () => handOff(() => openSettings())
 		},
 		{
@@ -317,7 +318,7 @@
 	);
 </script>
 
-{#snippet caps(keys: string)}
+{#snippet caps(keys: RegisterableHotkey)}
 	<CommandShortcut>
 		{#each keyCaps(keys) as step, i (i)}
 			{#each step as cap, j (j)}<Kbd>{cap}</Kbd>{/each}
@@ -329,7 +330,7 @@
 	<CommandItem
 		value={action.id}
 		onSelect={action.run}
-		aria-keyshortcuts={action.keys}
+		aria-keyshortcuts={action.keys && ariaKeys(action.keys)}
 		disabled={busy !== null}
 	>
 		<action.icon aria-hidden="true" />{action.label}

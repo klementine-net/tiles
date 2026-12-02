@@ -70,10 +70,10 @@
 	} = $props();
 
 	const name = (tab: Tab) => tabTitle(tab.title, m.brand()) || m.tabs_untitled();
-	const closeCaps = keyCaps('mod+w')
+	const closeCaps = keyCaps('Mod+W')
 		.map((step) => step.join(' '))
 		.join(' ');
-	const newCaps = keyCaps('mod+t')
+	const newCaps = keyCaps('Mod+T')
 		.map((step) => step.join(' '))
 		.join(' ');
 

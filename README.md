@@ -198,7 +198,8 @@ of the desktop window's tabs are [Hyades](https://www.npmjs.com/package/@klement
 three libraries by the same author. The data lives in [Convex](https://www.convex.dev),
 people's presence runs on its presence component, a document's editor is
 [TipTap](https://tiptap.dev), the desktop window is [Tauri](https://tauri.app), the controls
-are built on [bits-ui](https://bits-ui.com) and the icons are
+are built on [bits-ui](https://bits-ui.com), the keyboard shortcuts run on
+[TanStack Hotkeys](https://tanstack.com/hotkeys) and the icons are
 [Phosphor](https://phosphoricons.com).
 
 The notes in a document's margin follow the review room of

@@ -240,11 +240,11 @@
 	// ⌘⌥M starts a note on the selection; Esc lets go of the selected thread.
 	createShortcuts(() => [
 		{
-			keys: 'mod+alt+m',
+			keys: 'Mod+Alt+M',
 			label: m.shortcut_add_note(),
 			run: addNote
 		},
-		{ keys: 'escape', label: m.shortcut_deselect(), hidden: true, run: () => room.select(null) }
+		{ keys: 'Escape', label: m.shortcut_deselect(), hidden: true, run: () => room.select(null) }
 	]);
 
 	// A press on nothing in particular lets go of the selected thread.
