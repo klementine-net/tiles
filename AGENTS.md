@@ -49,8 +49,8 @@ you work on, then this.
 - **Orange is Klementine's alone.** Tiles is a Klementine product: orange appears only as
   her, never as a colour of the app's own controls. She is on Home, before the greeting
   (`src/lib/components/klementine-face.svelte`: her circle, two ink eyes, a small smile;
-  never whites, highlights, blush, texture or a leaf), and in the app's icon, where the tile
-  being laid is hers. She is always called Klementine. The icon's two drawings are
+  never whites, highlights, blush, texture or a leaf), and in the app's icon, where the top
+  right of its four tiles is hers. She is always called Klementine. The icon's two drawings are
   `src-tauri/icons/icon.svg` (48 px and up) and `icon-small.svg` (16 to 32 px);
   `node scripts/icons.mjs` makes every other icon file from them (the PNGs a Linux package
   installs, `icon.ico` for Windows, `icon.icns` for macOS, the favicon), so change a drawing

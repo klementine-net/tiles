@@ -1,14 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-	<!-- Tiles' icon from 48 px up. Three tiles are set, the fourth is being laid: turned 12
-	     degrees and lifted out of its place. That one is Klementine's: her orange, and her
-	     face (two ink eyes and a mouth) turned with the tile. Every other icon file is made
+	<!-- Tiles' icon from 48 px up: four tiles set square, and the top right one is Klementine's:
+	     her orange, and her face (two ink eyes and a mouth). Every other icon file is made
 	     from this drawing and icon-small.svg: node scripts/icons.mjs -->
 	<rect x="64" y="64" width="896" height="896" rx="208" fill="#1b1916" />
 	<rect x="216" y="216" width="276" height="276" rx="56" fill="#f2efe7" />
+	<rect x="532" y="216" width="276" height="276" rx="56" fill="#f26b1d" />
 	<rect x="216" y="532" width="276" height="276" rx="56" fill="#f2efe7" />
 	<rect x="532" y="532" width="276" height="276" rx="56" fill="#f2efe7" />
-	<path d="M570.1 227.1 C576.5 196.8 606.2 177.5 636.5 184.0 L796.9 218.1 C827.2 224.5 846.5 254.2 840.0 284.5 L805.9 444.9 C799.5 475.2 769.8 494.5 739.5 488.0 L579.1 453.9 C548.8 447.5 529.5 417.8 536.0 387.5Z" fill="#f26b1d" />
-	<path d="M653.7 271 L661.3 272.7 Q679 276.4 675.2 294.2 L669.7 320.1 Q668 328.1 662 317 Q651.1 301.9 634.9 311.3 Q624.9 318.9 626.6 310.9 L632.1 285 Q635.9 267.3 653.7 271 Z" fill="#24231d" />
-	<path d="M738.2 289 L745.8 290.6 Q763.5 294.4 759.8 312.1 L754.3 338.1 Q752.6 346 746.6 335 Q735.6 319.8 719.4 329.2 Q709.5 336.9 711.2 328.9 L716.7 303 Q720.4 285.2 738.2 289 Z" fill="#24231d" />
-	<path d="M665 361.8 Q678.9 378.8 698.5 368.9" fill="none" stroke="#24231d" stroke-width="10.8" stroke-linecap="round" />
+	<!-- Her face as it was drawn on the turned tile, set straight and moved to the tile's middle. -->
+	<g transform="translate(670 354) rotate(-12) translate(-688 -336)">
+		<path d="M653.7 271 L661.3 272.7 Q679 276.4 675.2 294.2 L669.7 320.1 Q668 328.1 662 317 Q651.1 301.9 634.9 311.3 Q624.9 318.9 626.6 310.9 L632.1 285 Q635.9 267.3 653.7 271 Z" fill="#24231d" />
+		<path d="M738.2 289 L745.8 290.6 Q763.5 294.4 759.8 312.1 L754.3 338.1 Q752.6 346 746.6 335 Q735.6 319.8 719.4 329.2 Q709.5 336.9 711.2 328.9 L716.7 303 Q720.4 285.2 738.2 289 Z" fill="#24231d" />
+		<path d="M665 361.8 Q678.9 378.8 698.5 368.9" fill="none" stroke="#24231d" stroke-width="10.8" stroke-linecap="round" />
+	</g>
 </svg>

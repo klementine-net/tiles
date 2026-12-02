@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 	<!-- Tiles' icon at 16 to 32 px, on a 16-pixel grid with the plate to the edge: tiles of
-	     5 px, joints of 2 px. A tile that small shows neither a turn nor a mouth, so hers is
-	     told by her orange and her two eyes, one pixel each at 16 px. The browser tab's
+	     5 px, joints of 2 px. Four tiles, the top right one in Klementine's orange; her face
+	     is left to the larger drawing (icon.svg), where it can be seen. The browser tab's
 	     icon is a copy of this file (node scripts/icons.mjs writes it). -->
 	<rect x="0" y="0" width="1024" height="1024" rx="240" fill="#1b1916" />
 	<rect x="128" y="128" width="320" height="320" rx="64" fill="#f2efe7" />
 	<rect x="576" y="128" width="320" height="320" rx="64" fill="#f26b1d" />
 	<rect x="128" y="576" width="320" height="320" rx="64" fill="#f2efe7" />
 	<rect x="576" y="576" width="320" height="320" rx="64" fill="#f2efe7" />
-	<rect x="640" y="256" width="64" height="64" rx="12" fill="#24231d" />
-	<rect x="768" y="256" width="64" height="64" rx="12" fill="#24231d" />
 </svg>

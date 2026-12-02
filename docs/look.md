@@ -79,9 +79,10 @@ orange in the app and says nothing to a screen reader. The icon carries her too 
 
 ## The icon
 
-Three tiles are set and a fourth is being laid; that one is Klementine's, in her orange with
-her face. Two drawings are the source, in `src-tauri/icons/`: `icon.svg` from 48 px up, and
-`icon-small.svg` for 16 to 32 px, drawn on a 16-pixel grid (her tile keeps two eyes there).
+Four tiles set square; the top right one is Klementine's, in her orange, with her face from
+48 px up. Two drawings are the source, in `src-tauri/icons/`: `icon.svg` from 48 px up, and
+`icon-small.svg` for 16 to 32 px, drawn on a 16-pixel grid (her tile is plain orange there:
+a face that small cannot be seen).
 
 ```sh
 node scripts/icons.mjs   # Chrome draws every size straight from the vector
