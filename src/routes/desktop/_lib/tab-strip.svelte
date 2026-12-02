@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import CornersIn from 'phosphor-svelte/lib/CornersIn';
 	import House from 'phosphor-svelte/lib/House';
 	import Minus from 'phosphor-svelte/lib/Minus';
@@ -12,6 +13,7 @@
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { keyCaps } from '#lib/shell/key-caps.js';
+	import { motionEase, motionMs } from '#lib/utils.js';
 
 	/**
 	 * The desktop window's row of tabs. One of a set, so a tab is flat: its name on the window's
@@ -127,6 +129,10 @@
 	function down(event: PointerEvent, tab: Tab) {
 		skipClick = false;
 		if (event.button !== 0 || !row || tabs.length < 2) return;
+		// A tab still gliding into its place is there now: what is measured is where tabs stand.
+		for (const el of row.querySelectorAll('.tab')) {
+			for (const glide of el.getAnimations()) glide.finish();
+		}
 		const edge = row.getBoundingClientRect().left - row.scrollLeft;
 		const boxes = [...row.querySelectorAll<HTMLElement>('.tab')].map((el, i) => {
 			const box = el.getBoundingClientRect();
@@ -170,12 +176,27 @@
 	function up(event: PointerEvent) {
 		if (!drag || !held || event.pointerId !== held.pointer) return;
 		const done = drag;
+		const el = held.tab.closest<HTMLElement>('.tab');
+		const from = el?.getBoundingClientRect().left ?? 0;
 		settle();
 		// A press that never moved: the click that follows brings the tab to the front.
 		if (!done.moving) return;
 		skipClick = true;
 		onmove(done.id, done.index);
 		onenter();
+		if (el) void tick().then(() => land(el, from));
+	}
+	/** A tab let go glides the rest of the way from the pointer to its place, above the others. */
+	function land(el: HTMLElement, from: number) {
+		const by = from - el.getBoundingClientRect().left;
+		if (!by || prefersReducedMotion.current) return;
+		el.animate(
+			[
+				{ transform: `translateX(${by}px)`, zIndex: 1 },
+				{ transform: 'none', zIndex: 1 }
+			],
+			{ duration: motionMs(el, '--dur-quick', 140), easing: motionEase(el, '--ease-settle') }
+		);
 	}
 	// Escape puts a dragged tab back where it was.
 	const dragging = $derived(drag?.moving ?? false);
@@ -429,7 +450,8 @@
 		color: var(--cream-ink);
 	}
 	/* While a tab is dragged the others step aside with a short move; the dragged one is at
-	   the pointer at once, above them. Let go, every tab is in its place without a move. */
+	   the pointer at once, above them. Let go, it glides into its place (`land`); put back with
+	   Escape, every tab is in its place at once. */
 	.tabs[data-reordering] .tab {
 		transition: transform var(--dur-quick) cubic-bezier(0.2, 0, 0, 1);
 	}

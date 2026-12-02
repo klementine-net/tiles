@@ -5,6 +5,7 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import LoadError from '#lib/components/load-error.svelte';
 	import { codeOf, errorText } from '#lib/i18n.js';
+	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import {
@@ -23,7 +24,7 @@
 	/**
 	 * The artifacts of a workspace, most recently changed first: all of them (Home), or with
 	 * `projectId` the ones filed in that project. A page at a time: „Show more“ under the list
-	 * reads the next.
+	 * reads the next. A tile that arrives or leaves, by anyone's hand, has the others make room.
 	 */
 	let { workspaceId, projectId }: { workspaceId: Id<'workspaces'>; projectId?: Id<'projects'> } =
 		$props();
@@ -75,11 +76,13 @@
 		<!-- data: most recently changed first -->
 		<ItemGroup class="-mx-3">
 			{#each artifacts.results as artifact (artifact.id)}
-				<ArtifactRow
-					{artifact}
-					{workspaceId}
-					project={artifact.projectId && projectName.get(artifact.projectId)}
-				/>
+				<div animate:glide in:arrive out:leave>
+					<ArtifactRow
+						{artifact}
+						{workspaceId}
+						project={artifact.projectId && projectName.get(artifact.projectId)}
+					/>
+				</div>
 			{/each}
 		</ItemGroup>
 		{#if artifacts.status !== 'Exhausted'}

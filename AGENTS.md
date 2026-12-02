@@ -123,6 +123,9 @@ you work on, then this.
   of that kind goes to Hyades with its tests; the Svelte file measures, feeds it and draws.
   Logic about what this app holds (a sheet's rows summed up, `src/lib/kinds/aggregate.ts`)
   stays here, plain and with a node test.
+- **Motion** says where something came from or went, in at most 220 ms, with transforms and
+  opacity only, from the theme's tokens, and never for what a key did (docs/look.md, What
+  moves). A list that others change uses `src/lib/list-motion.ts`.
 - **Pages are thin:** a page renders a Bar and one content component (or, for a document, the
   paper and the thread column); the content component resolves its states (loading, error,
   empty, no-results, data) with one comment each. Errors are the Empty part with

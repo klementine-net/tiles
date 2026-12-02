@@ -45,6 +45,7 @@
 	import { isLinked } from '../tables.js';
 	import { changeOf, foldSeries, readStat, readTable, splitTable } from './data.js';
 	import { cardName } from './labels.js';
+	import { renew } from '#lib/list-motion.js';
 	import { readsTable, type CardRecord, type CardWidth } from './model.js';
 	import { useAnswer } from './use-answer.svelte.js';
 
@@ -172,7 +173,6 @@
 	data-card={card.id}
 	data-drop={drag?.drop}
 	data-dragging={drag?.dragging || undefined}
-	style:--span={card.width}
 	aria-labelledby="{id}-title"
 	{...drag?.target}
 >
@@ -334,7 +334,9 @@
 		<!-- data: the latest value, where it came from, and the line that led to it -->
 		<div class="stat">
 			<div class="figure">
-				<p class="value">{formatFigure(stat.value, locale)}</p>
+				{#key stat.value}
+					<p class="value" in:renew>{formatFigure(stat.value, locale)}</p>
+				{/key}
 				<p class="meta">
 					{#if change !== undefined && stat.previous}
 						<span class="change">
@@ -405,7 +407,6 @@
 	.card {
 		--chart-surface: var(--surface);
 		position: relative;
-		grid-column: span var(--span);
 		display: flex;
 		flex-direction: column;
 		min-width: 0;

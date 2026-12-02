@@ -264,12 +264,14 @@ test('a tab is dragged to another place and keeps its page; the keys move it too
 	).toBe('still here');
 	// Said for whoever does not see the row.
 	await expect(page.locator('p[aria-live]').filter({ hasText: 'tab 3 of 3' })).toHaveCount(1);
-	// No tab is left standing aside.
-	expect(
-		await tabs(page).evaluateAll((all) =>
-			all.map((el) => getComputedStyle(el.parentElement!).transform)
+	// No tab is left standing aside, once the dropped one has glided into its place.
+	await expect
+		.poll(() =>
+			tabs(page).evaluateAll((all) =>
+				all.map((el) => getComputedStyle(el.parentElement!).transform)
+			)
 		)
-	).toEqual(['none', 'none', 'none']);
+		.toEqual(['none', 'none', 'none']);
 
 	// A press that does not move is still a press: the tab comes to the front, nothing moves.
 	await tab(b).click();

@@ -10,6 +10,7 @@
 	import LoadError from '#lib/components/load-error.svelte';
 	import { LIMITS } from '#lib/errors.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
+	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import {
@@ -91,8 +92,10 @@
 		<!-- data: newest first; each row restores or deletes for good on its own -->
 		<div class="flex flex-col gap-3">
 			<p class="text-caption text-cream-ink-2">{m.trash_body({ days: LIMITS.trashDays })}</p>
-			<ItemGroup>
-				{#each trashed.data.tiles as tile (tile.id)}<TrashRow {tile} />{/each}
+			<ItemGroup class="-mx-3">
+				{#each trashed.data.tiles as tile (tile.id)}
+					<div animate:glide in:arrive out:leave><TrashRow {tile} /></div>
+				{/each}
 			</ItemGroup>
 			{#if more}
 				<!-- past what is shown: the rest is older, and Empty trash takes it too -->

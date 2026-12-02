@@ -46,10 +46,10 @@ an agent was given stay valid.
   scrolled.
 - **A tab moves to another place** by dragging it: it comes to the front and follows the
   pointer, the others step aside once it covers more than half of them, and near an end of a
-  scrolling row the row is carried along. The tab holds the pointer, so the drag goes on over
-  the pages under the row; Escape puts it back. The same from the keyboard, for the tab in
-  front: Ctrl (⌘) Shift Page Up and Page Down, in the row and from inside a page (listed in
-  the `?` sheet). A moved tab keeps its page: frames never change their order. Built on
+  scrolling row the row is carried along. Let go, it glides the rest of the way into its
+  place. The tab holds the pointer, so the drag goes on over the pages under the row; Escape
+  puts it back. The same from the keyboard, for the tab in front: Ctrl (⌘) Shift Page Up and
+  Page Down, in the row and from inside a page (listed in the `?` sheet). A moved tab keeps its page: frames never change their order. Built on
   pointer events, not on the browser's drag and drop: on Windows that one does not reach a
   page in a Tauri window while the shell's own handler for dropped files is on, which is
   Tauri's default and what this shell leaves (Tauri's note on `dragDropEnabled`). Not built:

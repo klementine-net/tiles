@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import X from 'phosphor-svelte/lib/X';
 	import { Button } from '#lib/registry/ui/button/index.js';
+	import { useSidePanel } from '#lib/side-panel.svelte.js';
 
 	/**
 	 * The panel beside a tile, around what it shows (Info, History): a header as tall as the
@@ -14,9 +15,16 @@
 		onclose,
 		children
 	}: { title: string; closeLabel: string; onclose: () => void; children: Snippet } = $props();
+
+	const panel = useSidePanel();
 </script>
 
-<aside id="side-panel" class="panel" aria-labelledby="side-panel-title">
+<aside
+	id="side-panel"
+	class="panel"
+	data-arrives={panel?.arrives || undefined}
+	aria-labelledby="side-panel-title"
+>
 	<header class="head">
 		<h2 id="side-panel-title">{title}</h2>
 		<Button variant="quiet" size="icon-sm" aria-label={closeLabel} onclick={onclose}>
@@ -35,6 +43,21 @@
 		min-height: 0;
 		border-left: 1px solid var(--cream-edge);
 		background: var(--canvas-ground);
+	}
+	/* Opened with the pointer: in from its own side, as a page arrives (ViewChange). */
+	.panel[data-arrives] {
+		transition:
+			opacity var(--dur-base) var(--ease-settle),
+			translate var(--dur-base) var(--ease-settle);
+		@starting-style {
+			opacity: 0;
+			translate: 8px 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.panel[data-arrives] {
+			transition-property: opacity;
+		}
 	}
 	.head {
 		display: flex;

@@ -30,7 +30,7 @@
 		title={people.map((p) => p.name).join(', ')}
 	>
 		{#each shown as person (person.userId)}
-			<Avatar size="xs" style={faceStyle(person.hue)} aria-hidden="true">
+			<Avatar size="xs" class="face" style={faceStyle(person.hue)} aria-hidden="true">
 				{#if person.picture}<AvatarImage src={person.picture} alt="" />{/if}
 				<AvatarFallback>{avatarInitials(person.name)}</AvatarFallback>
 			</Avatar>
@@ -38,3 +38,21 @@
 		{#if more > 0}<AvatarGroupCount size="xs" aria-hidden="true">+{more}</AvatarGroupCount>{/if}
 	</AvatarGroup>
 {/if}
+
+<style>
+	/* Someone who comes in is noticed, and no more than that. Who leaves is gone. */
+	:global(.face) {
+		transition:
+			opacity var(--dur-base) var(--ease-settle),
+			scale var(--dur-base) var(--ease-settle);
+		@starting-style {
+			opacity: 0;
+			scale: 0.8;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		:global(.face) {
+			transition-property: opacity;
+		}
+	}
+</style>

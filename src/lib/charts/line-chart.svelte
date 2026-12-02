@@ -2,6 +2,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import ChartLegend from './chart-legend.svelte';
 	import ChartTooltip from './chart-tooltip.svelte';
+	import { marksMove } from './marks-move.svelte.js';
 	import {
 		along,
 		axisFormat,
@@ -43,6 +44,10 @@
 	const locale = getLocale();
 	let width = $state(0);
 	let at = $state<number | null>(null);
+	const moves = marksMove(
+		() => series.map((one) => one.values),
+		() => width
+	);
 
 	const scale = $derived(niceScale(series.flatMap((one) => one.values)));
 	const tick = $derived(axisFormat(scale, locale));
@@ -98,6 +103,7 @@
 			{height}
 			role="img"
 			aria-label={label}
+			data-moves={moves.current || undefined}
 			onpointermove={point}
 			onpointerleave={() => (at = null)}
 		>
@@ -200,6 +206,18 @@
 		fill: var(--cream-ink3);
 		font-size: var(--chart-text, var(--text-caption));
 		font-variant-numeric: tabular-nums;
+	}
+	/* With as many points as before, a line goes over into its next self, its dots with it. */
+	svg[data-moves] :is(.line, .dot) {
+		transition:
+			d var(--dur-base) var(--ease-settle),
+			cx var(--dur-base) var(--ease-settle),
+			cy var(--dur-base) var(--ease-settle);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		svg[data-moves] :is(.line, .dot) {
+			transition: none;
+		}
 	}
 	.line {
 		fill: none;

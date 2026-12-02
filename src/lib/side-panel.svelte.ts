@@ -22,6 +22,11 @@ export function showOnArrival(view: PanelView) {
  */
 export class SidePanel {
 	view = $state<PanelView | null>(null);
+	/**
+	 * It was opened here with the pointer, so it comes in from its side. Kept open from the last
+	 * visit, changed to its other view, or opened with a key, it is simply there.
+	 */
+	arrives = $state(false);
 
 	get open() {
 		return this.view !== null;
@@ -51,6 +56,8 @@ export class SidePanel {
 
 	/** Shows this view; null closes the panel. */
 	show(view: PanelView | null) {
+		this.arrives =
+			!this.open && view !== null && document.documentElement.dataset.modality !== 'keyboard';
 		this.view = view;
 		try {
 			if (matchMedia('(min-width: 861px)').matches) localStorage.setItem(STORE, view ?? '');

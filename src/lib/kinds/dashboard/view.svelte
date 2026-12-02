@@ -42,6 +42,7 @@
 		type CardKind,
 		type CardRecord
 	} from './model.js';
+	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { moveCard, type CardInput } from './ops.js';
 	import { dashboardSync } from './sync-rules.js';
 
@@ -238,23 +239,25 @@
 			<!-- data: the cards in their order, three columns on a desk, fewer where it is narrow -->
 			<div class="cards">
 				{#each cards as card, i (card.id)}
-					<Card
-						{card}
-						dashboard={id}
-						{connections}
-						first={i === 0}
-						last={i === cards.length - 1}
-						onedit={() => edit(card)}
-						onmove={(by) => move(card, by)}
-						onwidth={(width) => store.put([{ ...card, width }], 'user')}
-						onremove={() => remove(card)}
-						drag={{
-							handle: reorder.source(card.id),
-							target: reorder.target(card.id),
-							dragging: reorder.dragging === card.id,
-							drop: reorder.over?.id === card.id ? reorder.over.side : undefined
-						}}
-					/>
+					<div class="place" style:--span={card.width} animate:glide in:arrive out:leave>
+						<Card
+							{card}
+							dashboard={id}
+							{connections}
+							first={i === 0}
+							last={i === cards.length - 1}
+							onedit={() => edit(card)}
+							onmove={(by) => move(card, by)}
+							onwidth={(width) => store.put([{ ...card, width }], 'user')}
+							onremove={() => remove(card)}
+							drag={{
+								handle: reorder.source(card.id),
+								target: reorder.target(card.id),
+								dragging: reorder.dragging === card.id,
+								drop: reorder.over?.id === card.id ? reorder.over.side : undefined
+							}}
+						/>
+					</div>
 				{/each}
 			</div>
 		{/if}
@@ -287,12 +290,18 @@
 		max-width: 76rem;
 		margin: 0 auto;
 	}
+	/* A card's place in the grid: what slides when the order changes. The card fills it. */
+	.place {
+		grid-column: span var(--span);
+		display: grid;
+		min-width: 0;
+	}
 	/* Two columns where three get tight: a card three wide takes both. */
 	@container dashboard (width < 56rem) {
 		.cards {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
-		.cards > :global(.card) {
+		.place {
 			grid-column: span min(var(--span), 2);
 		}
 	}
@@ -301,7 +310,7 @@
 		.cards {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		.cards > :global(.card) {
+		.place {
 			grid-column: auto;
 		}
 	}

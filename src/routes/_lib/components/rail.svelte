@@ -21,6 +21,7 @@
 	import WorkspaceSwitch from '#lib/components/workspace-switch.svelte';
 	import { LIMITS } from '#lib/errors.js';
 	import { KIND } from '#lib/kinds/index.js';
+	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Avatar, AvatarFallback, AvatarImage } from '#lib/registry/ui/avatar/index.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
@@ -206,7 +207,7 @@
 					{#each pins.data as tile (tile.id)}
 						{@const Icon = KIND[tile.kind].icon}
 						{@const href = resolve('/(member)/a/[id]', { id: tile.id })}
-						<li>
+						<li animate:glide in:arrive out:leave>
 							<a class="nav-item sub" {href} aria-current={current(href)}>
 								<Icon size={16} aria-hidden="true" /><span class="truncate">{tile.title}</span>
 							</a>
@@ -242,7 +243,7 @@
 				<ul aria-labelledby="rail-projects">
 					{#each projects.data as project (project.id)}
 						{@const href = resolve('/(member)/p/[id]', { id: project.id })}
-						<li>
+						<li animate:glide in:arrive out:leave>
 							<RailDrop target={{ kind: 'project', id: project.id, name: project.name }}>
 								<a class="nav-item sub" {href} aria-current={current(href)}>
 									<FolderSimple size={16} aria-hidden="true" /><span class="truncate"
@@ -384,6 +385,9 @@
 	}
 	.nav-item:hover {
 		color: var(--cream-ink);
+	}
+	.nav-item:active {
+		background: color-mix(in oklab, var(--surface) 55%, transparent);
 	}
 	.nav-item[aria-current='page'] {
 		background: var(--surface);

@@ -68,6 +68,26 @@ the keys pressed on it still reach the canvas and the style panel finds the engi
 `board/view.svelte` lays the canvas's root out in two rows (the one place that styles the
 engine's classes; `e2e/shape.e2e.ts` holds it).
 
+## What moves
+
+Little does, and only to answer a question the eye has.
+
+- **A list other people and agents change** (the tiles on Home, in a project and in the Trash, the
+  rail's pins and projects, a dashboard's cards, a deck's strip): what arrives rises into its
+  place, what leaves fades, the others glide to where they belong now (`src/lib/list-motion.ts`,
+  220 ms, transforms only).
+- **A chart that follows a sheet** takes its bars and lines to their new values, and a number
+  comes out of a short blur, so a change made elsewhere is seen. A window being resized drags
+  nothing along (`src/lib/charts/marks-move.svelte.ts`). WebKit (the
+  desktop app on Linux and on a Mac) does not animate a path, so the marks should simply be in
+  their new place there; not checked yet.
+- **Someone who comes into a tile:** their face in the bar fades in.
+- **A note** stands beside its passage from its first frame on; the notes around it slide aside.
+- **A dropped tab** glides from the pointer into its place; **the panel beside a tile** (Info,
+  History) comes in from its own side when it is opened there.
+- **What a key does is there at once**, never animated: `data-modality` on the page says which
+  was used last (`src/lib/focus-modality.ts`). With reduced motion nothing travels.
+
 ## Klementine's face
 
 Tiles is a Klementine product, and her face is its mark: her orange circle with two ink eyes

@@ -20,6 +20,7 @@
 	import LiveFrame from '#lib/live/frame.svelte';
 	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
+	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { watchClose } from '#lib/registry/ui/close-watcher/index.js';
@@ -383,6 +384,9 @@
 				<ol>
 					{#each slides as one, i (one.id)}
 						<li
+							animate:glide
+							in:arrive
+							out:leave
 							data-drop={reorder.over?.id === one.id ? reorder.over.side : undefined}
 							{...reorder.target(one.id)}
 						>
@@ -649,6 +653,12 @@
 		border-radius: 8px;
 		box-shadow: var(--shadow-line);
 		overflow: hidden;
+		transition: scale var(--dur-quick) var(--ease-settle);
+	}
+	/* Pressed, it gives a little, as every key does. */
+	.thumb:has(.pick:active) {
+		scale: 0.98;
+		transition-duration: var(--dur-press);
 	}
 	.pick {
 		all: unset;

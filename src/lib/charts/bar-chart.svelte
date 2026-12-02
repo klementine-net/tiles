@@ -2,6 +2,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import ChartLegend from './chart-legend.svelte';
 	import ChartTooltip from './chart-tooltip.svelte';
+	import { marksMove } from './marks-move.svelte.js';
 	import {
 		along,
 		axisFormat,
@@ -41,6 +42,10 @@
 	const locale = getLocale();
 	let width = $state(0);
 	let at = $state<number | null>(null);
+	const moves = marksMove(
+		() => series.map((one) => one.values),
+		() => width
+	);
 
 	const scale = $derived(
 		niceScale(
@@ -135,6 +140,7 @@
 			{height}
 			role="img"
 			aria-label={label}
+			data-moves={moves.current || undefined}
 			onpointermove={point}
 			onpointerleave={() => (at = null)}
 		>
@@ -205,6 +211,15 @@
 		display: block;
 		overflow: visible;
 		touch-action: pan-y;
+	}
+	/* Every bar is drawn with the same strokes, so one goes over into its next self. */
+	svg[data-moves] path {
+		transition: d var(--dur-base) var(--ease-settle);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		svg[data-moves] path {
+			transition: none;
+		}
 	}
 	.rule {
 		stroke: var(--cream-edge);

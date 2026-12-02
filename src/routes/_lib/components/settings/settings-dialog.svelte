@@ -230,6 +230,9 @@
 	.item:hover {
 		color: var(--cream-ink);
 	}
+	.item:active {
+		background: color-mix(in oklab, var(--surface) 55%, transparent);
+	}
 	.item[aria-current='page'] {
 		background: var(--surface);
 		color: var(--cream-ink);
