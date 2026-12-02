@@ -17,6 +17,12 @@ export type FakeTool = {
 		required?: string[];
 	};
 	annotations?: { readOnlyHint?: boolean };
+	/** What the tool says its answer's data (`structuredContent`) looks like. */
+	outputSchema?: {
+		type: 'object';
+		properties: Record<string, { type: string }>;
+		required?: string[];
+	};
 };
 
 export type FakeAnswer =
@@ -89,6 +95,8 @@ export type FakeMcp = {
 	calls: string[];
 	/** The headers of every request, in order. */
 	headers: Record<string, string | string[] | undefined>[];
+	/** The method (GET, POST, DELETE) of every request, in order. */
+	methods: string[];
 	close: () => Promise<void>;
 };
 
@@ -105,6 +113,7 @@ export async function startFakeMcp(path = '/mcp'): Promise<FakeMcp> {
 	const live = new Set<string>();
 	const calls: string[] = [];
 	const headers: Record<string, string | string[] | undefined>[] = [];
+	const methods: string[] = [];
 
 	const reply = (
 		res: ServerResponse,
@@ -128,6 +137,7 @@ export async function startFakeMcp(path = '/mcp'): Promise<FakeMcp> {
 
 	const server = createServer(async (req, res) => {
 		headers.push({ ...req.headers });
+		methods.push(req.method ?? '');
 		if (o.status !== undefined) {
 			res.writeHead(o.status, { 'content-type': 'text/html' });
 			res.end('<html><body>Not here</body></html>');
@@ -225,6 +235,7 @@ export async function startFakeMcp(path = '/mcp'): Promise<FakeMcp> {
 		reset: () => (o = defaults()),
 		calls,
 		headers,
+		methods,
 		close: () =>
 			new Promise<void>((done) => {
 				server.closeAllConnections();

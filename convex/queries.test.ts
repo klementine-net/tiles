@@ -40,9 +40,9 @@ type Server = {
 /** A database MCP server as `fetch` sees it: JSON-RPC in, JSON out. */
 function serve(server: Server) {
 	return async (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
-		const headers = (init?.headers ?? {}) as Record<string, string>;
+		const headers = new Headers(init?.headers);
 		if (server.status) return new Response('<html></html>', { status: server.status });
-		if (headers.authorization !== `Bearer ${server.token}`) {
+		if (headers.get('authorization') !== `Bearer ${server.token}`) {
 			return new Response('{}', { status: 401 });
 		}
 		if (init?.method === 'DELETE') return new Response(null, { status: 204 });
@@ -57,7 +57,11 @@ function serve(server: Server) {
 				headers: { 'content-type': 'application/json' }
 			});
 		if (message.method === 'initialize') {
-			return reply({ protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 'db' } });
+			return reply({
+				protocolVersion: '2025-06-18',
+				capabilities: { tools: {} },
+				serverInfo: { name: 'db', version: '1.0.0' }
+			});
 		}
 		if (message.method === 'tools/list') {
 			return reply({

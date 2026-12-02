@@ -257,6 +257,7 @@ beforeEach(() => {
 	server.reset();
 	server.calls.length = 0;
 	server.headers.length = 0;
+	server.methods.length = 0;
 });
 
 const connection = (): Connection => ({
@@ -288,6 +289,107 @@ test('a server that answers as a stream of events is read the same', async () =>
 	server.set({ stream: true });
 	const read = await runQuery(connection(), 'select sum(visits) as total from traffic');
 	assert.deepEqual(read.rows, [['total'], [4450]]);
+});
+
+test('a run asks the server for nothing but its query: no stream of its own messages', async () => {
+	await runQuery(connection(), 'select * from traffic');
+	// Initialize, the note that it went well, the tool list, the call, the end of the session.
+	assert.ok(server.methods.length >= 4);
+	assert.ok(server.methods.every((method) => method === 'POST' || method === 'DELETE'));
+});
+
+test('a redirect is not followed: the token goes where it was given and nowhere else', async () => {
+	const { createServer } = await import('node:http');
+	// A server that sends every request on to another path of its own (307 keeps method and body).
+	let followed = 0;
+	const redirecting = createServer((req, res) => {
+		if (req.url === '/mcp') {
+			res.writeHead(307, { location: '/elsewhere' });
+		} else {
+			followed++;
+			res.writeHead(404);
+		}
+		res.end();
+	});
+	await new Promise<void>((done) => redirecting.listen(0, '127.0.0.1', done));
+	const port = (redirecting.address() as { port: number }).port;
+	const url = `http://127.0.0.1:${port}/mcp`;
+	assert.equal(
+		await code(() => runQuery({ ...connection(), url }, 'select * from traffic')),
+		'connection_unreachable'
+	);
+	assert.equal(followed, 0);
+	redirecting.closeAllConnections();
+	await new Promise<void>((done) => redirecting.close(() => done()));
+});
+
+test('an answer that does not match the output schema its tool lists is refused, with its code', async () => {
+	const typed = {
+		...QUERY_TOOL,
+		outputSchema: {
+			type: 'object' as const,
+			properties: { rows: { type: 'array' } },
+			required: ['rows']
+		}
+	};
+	const answers = (structuredContent: unknown) => () => ({
+		content: [{ type: 'text' as const, text: JSON.stringify(structuredContent) }],
+		structuredContent
+	});
+	// Data of the shape the tool lists is read as it always was.
+	server.set({ tools: [typed], answer: answers({ rows: [{ total: 3 }] }) });
+	const read = await runQuery(connection(), 'select 3 as total');
+	assert.deepEqual(read.rows, [['total'], [3]]);
+	// Data that is not: no table is made of it, and the way the two differ is said.
+	server.set({ tools: [typed], answer: answers({ rows: 'many' }) });
+	assert.equal(
+		await code(() => runQuery(connection(), 'select 3 as total')),
+		'query_result_unreadable'
+	);
+	assert.match(
+		await detail(() => runQuery(connection(), 'select 3 as total')),
+		/does not match the tool’s own description/
+	);
+});
+
+test('a request that has been answered is never ended afterwards', async () => {
+	// The data layer's runtime fails the whole run when it is asked to end a request whose answer
+	// has come, so the library's ending of the session must not reach one.
+	const answered: AbortSignal[] = [];
+	const watched: typeof fetch = async (input, init) => {
+		const res = await fetch(input, init);
+		answered.push(init!.signal!);
+		return res;
+	};
+	await runQuery(connection(), 'select * from traffic', { fetch: watched });
+	assert.ok(answered.length >= 4);
+	assert.ok(answered.every((signal) => !signal.aborted));
+});
+
+test('a run that times out leaves no request open behind it', async () => {
+	let started = 0;
+	let answered = 0;
+	// The server is slow, and it is slow to take the note that the call was given up.
+	const watched: typeof fetch = async (input, init) => {
+		started++;
+		try {
+			if (String(init?.body).includes('notifications/cancelled')) {
+				await new Promise((done) => setTimeout(done, 300));
+			}
+			return await fetch(input, init);
+		} finally {
+			answered++;
+		}
+	};
+	server.set({ delayMs: 3000 });
+	assert.equal(
+		await code(() =>
+			runQuery(connection(), 'select * from traffic', { timeoutMs: 500, fetch: watched })
+		),
+		'query_timeout'
+	);
+	assert.ok(started >= 4);
+	assert.equal(answered, started);
 });
 
 test('every way a connection or a query fails has its own code', async () => {

@@ -1,24 +1,36 @@
+import {
+	Client,
+	ProtocolError,
+	SdkError,
+	SdkErrorCode,
+	SdkHttpError,
+	StreamableHTTPClientTransport,
+	UnauthorizedError,
+	type FetchLike
+} from '@modelcontextprotocol/client';
 import { ArtifactError } from '../live/error.ts';
 
 /*
- * A small client for an MCP server over Streamable HTTP: what Tiles needs of a database's MCP
+ * A client for an MCP server over Streamable HTTP: what Tiles needs of a database's MCP
  * server, and nothing more. It starts a session (initialize), lists the tools and calls one.
- * Web APIs only (fetch, streams, AbortController), so the data layer's actions and a node test
- * run the same code. A server may answer as JSON or as a stream of events; a session id it
- * hands out is sent back on every later request.
+ * The protocol itself (the handshake, the session id, JSON or a stream of events, pages of
+ * tools) is the official MCP client library's (`@modelcontextprotocol/client`); this file adds
+ * what is Tiles' own: a token as a bearer header, a limit on time and on the length of an
+ * answer, no redirect, no request but the ones a query needs, and the codes below. The library
+ * runs in the data layer's default runtime and in a node test alike (web APIs only).
  *
  * Every way a server can fail answers with its own code:
  * - `connection_unreachable`: nothing answered in time, or it answered with a server error (5xx);
  * - `connection_token_refused`: it answered 401 or 403;
- * - `connection_not_mcp`: something answered, but not as an MCP server;
+ * - `connection_not_mcp`: something answered, but not as an MCP server (this includes a server
+ *   that names a protocol version the library does not speak, and one with far too many tools);
  * - `query_tool_missing`: the tool that was called is not there;
  * - `query_failed`: the tool ran and said it failed (its words are the detail);
  * - `query_timeout`: the tool did not answer in time;
- * - `query_result_too_large`: its answer is longer than `maxBytes`.
+ * - `query_result_too_large`: its answer is longer than `maxBytes`;
+ * - `query_result_unreadable`: its answer does not hold what the tool said it would (the output
+ *   schema the tool lists is checked against the data it gives).
  */
-
-/** The protocol version Tiles speaks; the server may answer with its own. */
-export const MCP_PROTOCOL = '2025-06-18';
 
 /** One tool as a server lists it. */
 export type McpTool = {
@@ -54,16 +66,68 @@ export type McpOptions = {
 /** Starting the session and listing tools (`connect`), or running the query (`call`). */
 type Phase = 'connect' | 'call';
 
+/** A server may hand its tools out a page at a time; this many pages are more than any has. */
+const MAX_TOOL_PAGES = 10;
+
 const fail = (code: ConstructorParameters<typeof ArtifactError>[0], detail: string): never => {
 	throw new ArtifactError(code, detail);
 };
 
+/** Text a server wrote, cut to a length a card or an agent can show. */
+export const cut = (text: string, max = 500) =>
+	text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+/** What ends an answer that grows past the limit. */
+class TooLong extends Error {}
+
+/**
+ * The same response, but its body ends with an error once it is longer than `max` bytes. The
+ * body is read by hand, one chunk at a time, and not piped through a transform: a reader that
+ * gives up early (the library does, for an answer it has no use for) would leave a pipe to fail
+ * later, in the data layer's runtime, as an error nobody catches.
+ */
+function capped(res: Response, max: number): Response {
+	if (!res.body) return res;
+	const reader = res.body.getReader();
+	let seen = 0;
+	const body = new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			try {
+				const chunk = await reader.read();
+				if (chunk.done) {
+					controller.close();
+					return;
+				}
+				seen += chunk.value.byteLength;
+				if (seen > max) {
+					controller.error(new TooLong());
+					await reader.cancel().catch(() => undefined);
+				} else {
+					controller.enqueue(chunk.value);
+				}
+			} catch (e) {
+				// The reader gave up while this was waiting (or the answer broke off): nothing to tell.
+				controller.error(e);
+			}
+		},
+		cancel: (reason) => reader.cancel(reason)
+	});
+	return new Response(body, {
+		status: res.status,
+		statusText: res.statusText,
+		headers: res.headers
+	});
+}
+
 /** A session with one server: open it, then list its tools or call one. */
 export class McpSession {
 	#o: Required<Omit<McpOptions, 'token'>> & { token?: string };
-	#session: string | undefined;
-	#version = MCP_PROTOCOL;
-	#id = 0;
+	#client = new Client({ name: 'tiles', version: '0.0.1' }, { listMaxPages: MAX_TOOL_PAGES });
+	#transport: StreamableHTTPClientTransport;
+	/** Every request that has not answered yet, with what ends it. */
+	#inFlight = new Map<Promise<void>, () => void>();
+	/** Set when a request of this session was given up for being slow. */
+	#slow = false;
 
 	constructor(o: McpOptions) {
 		this.#o = {
@@ -72,122 +136,160 @@ export class McpSession {
 			fetch: globalThis.fetch.bind(globalThis),
 			...o
 		};
+		this.#transport = new StreamableHTTPClientTransport(new URL(this.#o.url), {
+			// A redirect is an answer from somewhere else, with the token in the request: never followed.
+			requestInit: {
+				headers: this.#o.token ? { authorization: `Bearer ${this.#o.token}` } : {},
+				redirect: 'error'
+			},
+			fetch: this.#fetch
+		});
 	}
 
 	/** Starts the session: the server says who it is and which version it speaks. */
 	async open(): Promise<void> {
-		const result = (await this.#request(
-			'initialize',
-			{
-				protocolVersion: MCP_PROTOCOL,
-				capabilities: {},
-				clientInfo: { name: 'tiles', version: '0.0.1' }
-			},
-			'connect'
-		)) as { protocolVersion?: unknown } | null;
-		if (typeof result !== 'object' || result === null) {
-			fail('connection_not_mcp', 'The server answered `initialize` without a result.');
-		}
-		if (typeof result!.protocolVersion === 'string') this.#version = result!.protocolVersion;
-		await this.#notify('notifications/initialized');
+		await this.#run('connect', () =>
+			this.#client.connect(this.#transport, { timeout: this.#o.timeoutMs })
+		);
 	}
 
-	/** Every tool the server has (it may hand them out a page at a time). */
+	/** Every tool the server has. */
 	async tools(): Promise<McpTool[]> {
-		const tools: McpTool[] = [];
-		let cursor: string | undefined;
-		for (let page = 0; page < 10; page++) {
-			const result = (await this.#request('tools/list', cursor ? { cursor } : {}, 'connect')) as {
-				tools?: unknown;
-				nextCursor?: unknown;
-			} | null;
-			if (!result || !Array.isArray(result.tools)) {
-				fail('connection_not_mcp', 'The server’s list of tools is not a list.');
-			}
-			for (const tool of result!.tools as unknown[]) {
-				const t = tool as McpTool | null;
-				if (t && typeof t.name === 'string') tools.push(t);
-			}
-			if (typeof result!.nextCursor !== 'string' || !result!.nextCursor) break;
-			cursor = result!.nextCursor;
-		}
-		return tools;
+		const list = await this.#run('connect', () =>
+			this.#client.listTools(undefined, { timeout: this.#o.timeoutMs })
+		);
+		return list.tools as McpTool[];
 	}
 
 	/** Calls a tool and answers what it gave; a tool that says it failed is `query_failed`. */
 	async call(name: string, args: Record<string, unknown>): Promise<McpAnswer> {
-		const result = (await this.#request(
-			'tools/call',
-			{ name, arguments: args },
-			'call'
-		)) as McpAnswer | null;
-		if (typeof result !== 'object' || result === null) {
-			fail('connection_not_mcp', 'The server answered the call without a result.');
+		const result = (await this.#run('call', () =>
+			this.#client.callTool({ name, arguments: args }, { timeout: this.#o.timeoutMs })
+		)) as McpAnswer;
+		if (result.isError === true) {
+			fail('query_failed', textOf(result) || 'The tool said it failed, without saying why.');
 		}
-		if (result!.isError === true) {
-			fail('query_failed', textOf(result!) || 'The tool said it failed, without saying why.');
-		}
-		return result!;
+		return result;
 	}
 
-	/** Ends the session on the server, if it keeps one. Nothing fails here. */
+	/**
+	 * Ends the session on the server, if it keeps one, and every request still open: the run is
+	 * over when this returns, with nothing left asking. Nothing fails here, and it never takes
+	 * longer than one request may.
+	 */
 	async close(): Promise<void> {
-		if (!this.#session) return;
+		const timer = setTimeout(() => this.#endRequests(), this.#o.timeoutMs);
 		try {
-			const { res, done } = await this.#fetch('DELETE', undefined, 'connect');
-			await res.body?.cancel().catch(() => undefined);
-			done();
+			await this.#transport.terminateSession();
 		} catch {
 			// A session the server could not end runs out on its own.
 		}
+		await this.#client.close().catch(() => undefined);
+		// A library that gives up on a call tells the server so, without waiting for its answer:
+		// that request, and a call nobody reads any more, are ended and waited for here.
+		this.#endRequests();
+		await Promise.allSettled([...this.#inFlight.keys()]);
+		clearTimeout(timer);
 	}
 
-	async #notify(method: string) {
-		const { res, done } = await this.#fetch('POST', { jsonrpc: '2.0', method }, 'connect');
-		await res.body?.cancel().catch(() => undefined);
-		done();
-		if (res.status >= 400) this.#status(res.status);
+	#endRequests() {
+		for (const end of this.#inFlight.values()) end();
 	}
 
-	async #request(method: string, params: unknown, phase: Phase): Promise<unknown> {
-		const id = ++this.#id;
-		const { res, done } = await this.#fetch('POST', { jsonrpc: '2.0', id, method, params }, phase);
-		let message: unknown;
+	/**
+	 * The fetch the library sends its requests through: the one handed in, with its time and its
+	 * answers' length limited and every request counted until it is answered. It makes no request
+	 * for the stream of server-sent messages the library would otherwise open beside the session:
+	 * a query needs none, and a server answers 405 to it as a server that has none.
+	 */
+	#fetch: FetchLike = (input, init) => {
+		if (init?.method === 'GET') return Promise.resolve(new Response(null, { status: 405 }));
+		const own = new AbortController();
+		let answered = false;
+		// Only a request still waiting for its answer is ever ended: the data layer's runtime fails
+		// the whole run when it is asked to end one whose answer has come (it closes a body that
+		// is closed already). An answer's body is ended by whoever reads it, through its cancel.
+		const end = (reason?: unknown) => {
+			if (!answered) own.abort(reason);
+		};
+		const theirs = init?.signal;
+		if (theirs?.aborted) end(theirs.reason);
+		else theirs?.addEventListener('abort', () => end(theirs.reason), { once: true });
+		// The wait for an answer to begin is limited here; how long the answer itself takes is the
+		// library's request time.
+		const timer = setTimeout(() => {
+			this.#slow = true;
+			end();
+		}, this.#o.timeoutMs);
+		const request = this.#o
+			.fetch(input, { ...init, signal: own.signal })
+			.then((res) => capped(res, this.#o.maxBytes));
+		const settle = () => {
+			answered = true;
+			clearTimeout(timer);
+		};
+		const settled = request.then(settle, settle);
+		this.#inFlight.set(settled, end);
+		void settled.then(() => this.#inFlight.delete(settled));
+		return request;
+	};
+
+	/** Every way the library can fail, as Tiles' own codes. */
+	async #run<T>(phase: Phase, work: () => Promise<T>): Promise<T> {
 		try {
-			const session = res.headers.get('mcp-session-id');
-			if (session) this.#session = session;
-			if (res.status >= 400) {
-				await res.body?.cancel().catch(() => undefined);
-				this.#status(res.status);
-			}
-			const type = res.headers.get('content-type') ?? '';
-			message = type.includes('text/event-stream')
-				? await this.#fromEvents(res, id, phase)
-				: await this.#fromJson(res, phase);
-		} finally {
-			done();
-		}
-		const reply = message as { id?: unknown; result?: unknown; error?: unknown } | null;
-		if (typeof reply !== 'object' || reply === null || reply.id !== id) {
-			fail('connection_not_mcp', `The server did not answer \`${method}\` as MCP does.`);
-		}
-		if (reply!.error !== undefined) {
-			const error = reply!.error as { code?: unknown; message?: unknown } | null;
-			const words = typeof error?.message === 'string' ? error.message : 'no reason given';
-			if (method === 'tools/call') {
-				// -32602 is what a server answers for a tool it does not have (and for wrong arguments).
-				if (
-					error?.code === -32602 &&
-					/tool/i.test(words) &&
-					/unknown|not found|no such/i.test(words)
-				) {
-					fail('query_tool_missing', `The server has no such tool: ${cut(words)}`);
+			return await work();
+		} catch (e) {
+			if (e instanceof ArtifactError) throw e;
+			const cause = (e as { cause?: unknown } | null)?.cause;
+			if (e instanceof TooLong || cause instanceof TooLong) {
+				if (phase === 'call') {
+					fail(
+						'query_result_too_large',
+						`The answer is longer than ${this.#o.maxBytes} bytes. Add a LIMIT, or sum it up in the query.`
+					);
 				}
-				fail('query_failed', cut(words));
+				fail('connection_not_mcp', 'The server’s answer is far longer than an MCP answer.');
 			}
-			fail('connection_not_mcp', `The server refused \`${method}\`: ${cut(words)}`);
+			if (e instanceof SdkHttpError) this.#status(e.status);
+			if (e instanceof UnauthorizedError) this.#status(401);
+			if (this.#slow || (e instanceof SdkError && e.code === SdkErrorCode.RequestTimeout)) {
+				this.#late(phase);
+			}
+			if (e instanceof SdkError && e.code === SdkErrorCode.ListPaginationExceeded) {
+				fail('connection_not_mcp', 'The server lists far more tools than an MCP server has.');
+			}
+			if (e instanceof ProtocolError) {
+				const words = cut(e.message);
+				if (phase === 'call') {
+					// A tool whose answer does not hold what its own output schema says: the library
+					// refuses it, and the answer is no use as given.
+					if (/output schema/i.test(words)) {
+						fail(
+							'query_result_unreadable',
+							`The answer does not match the tool’s own description of it: ${words}`
+						);
+					}
+					// -32602 is what a server answers for a tool it does not have (and for wrong arguments).
+					if (
+						e.code === -32602 &&
+						/tool/i.test(words) &&
+						/unknown|not found|no such/i.test(words)
+					) {
+						fail('query_tool_missing', `The server has no such tool: ${words}`);
+					}
+					fail('query_failed', words);
+				}
+				fail('connection_not_mcp', `The server refused the request: ${words}`);
+			}
+			// A request that never reached anything (refused, no route, a redirect that was not followed).
+			if (e instanceof TypeError)
+				fail('connection_unreachable', 'Nothing answered at this address.');
+			// Whatever else the library says (not JSON, a version it does not speak, …): not MCP.
+			return fail(
+				'connection_not_mcp',
+				`The address did not answer as an MCP server: ${cut(String((e as Error | null)?.message ?? e))}`
+			);
 		}
-		return reply!.result;
 	}
 
 	#status(status: number): never {
@@ -203,114 +305,6 @@ export class McpSession {
 		if (phase === 'call') fail('query_timeout', `The query did not answer within ${seconds} s.`);
 		return fail('connection_unreachable', `The server did not answer within ${seconds} s.`);
 	}
-
-	/**
-	 * One request. Its time runs until `done` is called, so reading the answer counts too: a
-	 * server that sends its head and then nothing is given up as one that sends nothing.
-	 */
-	async #fetch(method: 'POST' | 'DELETE', body: unknown, phase: Phase) {
-		const headers: Record<string, string> = {
-			accept: 'application/json, text/event-stream',
-			'mcp-protocol-version': this.#version
-		};
-		if (body !== undefined) headers['content-type'] = 'application/json';
-		if (this.#o.token) headers.authorization = `Bearer ${this.#o.token}`;
-		if (this.#session) headers['mcp-session-id'] = this.#session;
-		const abort = new AbortController();
-		const timer = setTimeout(() => abort.abort(), this.#o.timeoutMs);
-		const done = () => clearTimeout(timer);
-		this.#abort = abort;
-		try {
-			const res = await this.#o.fetch(this.#o.url, {
-				method,
-				headers,
-				body: body === undefined ? undefined : JSON.stringify(body),
-				signal: abort.signal,
-				redirect: 'error'
-			});
-			return { res, done };
-		} catch {
-			done();
-			if (abort.signal.aborted) this.#late(phase);
-			return fail('connection_unreachable', 'Nothing answered at this address.');
-		}
-	}
-
-	#abort: AbortController | undefined;
-
-	/** Reads the answer's bytes as they come, up to `maxBytes`; `each` may stop early (true). */
-	async #read(res: Response, phase: Phase, each?: (text: string) => boolean) {
-		const reader = res.body?.getReader();
-		if (!reader) return '';
-		let text = '';
-		let bytes = 0;
-		const decoder = new TextDecoder();
-		for (;;) {
-			let chunk: ReadableStreamReadResult<Uint8Array>;
-			try {
-				chunk = await reader.read();
-			} catch {
-				if (this.#abort?.signal.aborted) this.#late(phase);
-				return fail('connection_unreachable', 'The answer broke off.');
-			}
-			if (chunk.done) break;
-			bytes += chunk.value.byteLength;
-			if (bytes > this.#o.maxBytes) {
-				await reader.cancel().catch(() => undefined);
-				if (phase === 'call') {
-					fail(
-						'query_result_too_large',
-						`The answer is longer than ${this.#o.maxBytes} bytes. Add a LIMIT, or sum it up in the query.`
-					);
-				}
-				fail('connection_not_mcp', 'The server’s answer is far longer than an MCP answer.');
-			}
-			text += decoder.decode(chunk.value, { stream: true });
-			if (each?.(text)) {
-				await reader.cancel().catch(() => undefined);
-				return text;
-			}
-		}
-		return text + decoder.decode();
-	}
-
-	async #fromJson(res: Response, phase: Phase): Promise<unknown> {
-		const text = await this.#read(res, phase);
-		try {
-			return JSON.parse(text);
-		} catch {
-			return fail('connection_not_mcp', 'The address answered, but not with JSON.');
-		}
-	}
-
-	/** A stream of events: the one that answers request `id` (others are the server's own notes). */
-	async #fromEvents(res: Response, id: number, phase: Phase): Promise<unknown> {
-		let found: unknown;
-		const scan = (text: string) => {
-			for (const event of text.split(/\r?\n\r?\n/).slice(0, -1)) {
-				const data = event
-					.split(/\r?\n/)
-					.filter((line) => line.startsWith('data:'))
-					.map((line) => line.slice(5).replace(/^ /, ''))
-					.join('\n');
-				if (!data) continue;
-				try {
-					const message = JSON.parse(data) as { id?: unknown };
-					if (message?.id === id) {
-						found = message;
-						return true;
-					}
-				} catch {
-					// Not a message of the protocol: left aside.
-				}
-			}
-			return false;
-		};
-		const text = await this.#read(res, phase, scan);
-		if (found === undefined) scan(`${text}\n\n`);
-		if (found === undefined) fail('connection_not_mcp', 'The stream of events held no answer.');
-		return found;
-	}
 }
 
 /** The words of an answer's text content, joined. */
@@ -321,7 +315,3 @@ export function textOf(answer: McpAnswer): string {
 		.join('\n')
 		.trim();
 }
-
-/** Text a server wrote, cut to a length a card or an agent can show. */
-export const cut = (text: string, max = 500) =>
-	text.length > max ? `${text.slice(0, max - 1)}…` : text;

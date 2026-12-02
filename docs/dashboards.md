@@ -95,22 +95,29 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   objects, a list of lists (the first names the columns), or an object holding one of those
   (`rows`, `data`, `results`, …, with `columns` or `fields`). Text that is a plain number is a
   number (databases send large and exact numbers as text), unless it starts with a zero or has
-  more digits than a number holds exactly. The protocol client (`src/lib/queries/mcp.ts`)
-  speaks Streamable HTTP: JSON or a stream of events, and a session id handed out is sent back.
+  more digits than a number holds exactly. The protocol client (`src/lib/queries/mcp.ts`) is
+  the official MCP client library (`@modelcontextprotocol/client`) over Streamable HTTP, with
+  the 2025 handshake: JSON or a stream of events, and a session id handed out is sent back.
+  What is Tiles' own: the token as a bearer header, a limit on the time a request may take and
+  on an answer's length, no redirect, and the codes below. A run asks the server for its query
+  and nothing else; the library's stream of the server's own messages is not opened.
 - **Every failure has its code**, said on the card with what to do and a retry, never as a
   banner; the key that fixes it leads (Edit for the query, Settings for the connection, Try
   again when the server was away). A connection: `connection_unreachable` (nothing answered,
   or a server error), `connection_token_refused` (401, 403), `connection_not_mcp` (something
-  answered, not as an MCP server), `connection_no_query_tool` (when it is added),
+  answered, not as an MCP server, or one that names a protocol version the library does not
+  speak), `connection_no_query_tool` (when it is added),
   `connection_not_found` (removed, or not this workspace's: removing one says so on its cards
   at once). A query: `query_not_read_only`, `query_invalid`, `query_tool_missing` (the server no
   longer has the tool), `query_failed` (the database refused it; its own words are shown, cut to
   500 characters), `query_timeout` (30 seconds), `query_result_too_large` (an answer over
-  2,000,000 bytes), `query_result_unreadable`. Words for each in English and German
+  2,000,000 bytes), `query_result_unreadable` (the answer holds no table, or its data does
+  not match the output schema its tool lists). Words for each in English and German
   (`messages/`).
 - **Tested** with node tests against a made-up database MCP server on this machine
   (`tests/fake-mcp.ts`, `tests/queries.test.ts`: every refusal, JSON and streamed answers, the
-  session, the token), the data layer's rules with `convex-test` (`convex/queries.test.ts`),
+  session, the token, a redirect that is not followed, a run that times out leaving no request
+  open), the data layer's rules with `convex-test` (`convex/queries.test.ts`),
   and a browser test that adds a connection to that made-up server in Settings and runs a
   card's query through it (`e2e/kinds.e2e.ts`). Not run against a real database's MCP server
   yet.
