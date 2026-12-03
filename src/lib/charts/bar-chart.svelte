@@ -9,6 +9,7 @@
 		formatValue,
 		fitLabel,
 		labelRoom,
+		labelSpan,
 		niceScale,
 		pickLabels,
 		type Series
@@ -77,12 +78,15 @@
 		)
 	);
 	const group = $derived(thick * series.length + GAP * (series.length - 1));
-	const shown = $derived(
-		pickLabels(labels.length, Math.max(1, Math.floor((plot.right - plot.left) / room)))
-	);
+	const shown = $derived(pickLabels(labels.length, band, room));
 
-	// The room one written label has: the plot shared among the labels that are written.
-	const span = $derived((plot.right - plot.left) / Math.max(1, shown.length));
+	// The room one written label has, so that none reaches into the next.
+	const span = $derived(
+		Math.min(
+			labelSpan(shown, band, plot.right - plot.left),
+			(plot.right - plot.left) / Math.max(1, shown.length)
+		)
+	);
 
 	/**
 	 * Where each written label stands. Under its bars; where labels were left out, the first and

@@ -124,16 +124,44 @@ export function formatChange(share: number, locale: string): string {
 }
 
 /**
- * Which of `count` labels are written when only `room` fit: evenly spread, always the first and
- * the last. All of them when they fit.
+ * Which of `count` labels are written, standing `gap` px apart, when each needs `room` px: the
+ * most that are clear of each other, as evenly spread as whole steps allow, always the first
+ * and the last. `ends` is what the first two and the last two need between them, more than
+ * `room` where the outer ones are written inwards from the chart's ends. Only the first where
+ * two do not fit.
  */
-export function pickLabels(count: number, room: number): number[] {
+export function pickLabels(count: number, gap: number, room: number, ends = room): number[] {
 	if (count <= 0) return [];
-	if (room >= count) return Array.from({ length: count }, (_, i) => i);
-	if (room <= 1) return [0];
-	const picked = new Set<number>();
-	for (let i = 0; i < room; i++) picked.add(Math.round((i * (count - 1)) / (room - 1)));
-	return [...picked].sort((a, b) => a - b);
+	const whole = (count - 1) * gap;
+	for (let n = Math.min(count, Math.floor(whole / room) + 1); n > 2; n--) {
+		const picked = Array.from({ length: n }, (_, i) => Math.round((i * (count - 1)) / (n - 1)));
+		const clear = picked.every(
+			(at, i) =>
+				i === 0 || (at - picked[i - 1]) * gap >= (i === 1 || i === n - 1 ? ends : room) - 1e-6
+		);
+		if (clear) return picked;
+	}
+	return count > 1 && whole >= (count === 2 ? room : 2 * room) ? [0, count - 1] : [0];
+}
+
+/**
+ * The room each of the picked labels has, in px of the `whole` width they share, so that none
+ * reaches into the next. `inwards`: the first and the last are written inwards from the two
+ * ends and not around their place, so there one and a half labels share a gap (two, where
+ * they are the only ones).
+ */
+export function labelSpan(
+	picked: readonly number[],
+	gap: number,
+	whole: number,
+	inwards = false
+): number {
+	const n = picked.length;
+	return picked.reduce((least, at, i) => {
+		if (i === 0) return least;
+		const share = !inwards ? 1 : n === 2 ? 2 : i === 1 || i === n - 1 ? 1.5 : 1;
+		return Math.min(least, ((at - picked[i - 1]) * gap) / share);
+	}, whole);
 }
 
 /**
@@ -145,6 +173,16 @@ export function labelRoom(labels: readonly string[], most: number, size?: number
 	const letter = size ? size * 0.56 : 6.5;
 	const longest = labels.reduce((max, label) => Math.max(max, label.length), 0);
 	return Math.min(most, Math.max(letter * 4, longest * letter + letter * 3));
+}
+
+/**
+ * What the first two labels and the last two need between them where the outer ones are written
+ * inwards from the ends (a line's), in px: one and a half of the longest label and a space.
+ */
+export function endRoom(labels: readonly string[], room: number, size?: number): number {
+	const letter = size ? size * 0.56 : 6.5;
+	const longest = labels.reduce((max, label) => Math.max(max, label.length), 0);
+	return Math.max(room, 1.5 * Math.min(longest * letter, room - letter) + 2 * letter);
 }
 
 /**

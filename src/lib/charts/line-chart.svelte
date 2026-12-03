@@ -10,8 +10,10 @@
 		linePath,
 		loneValues,
 		niceScale,
+		endRoom,
 		fitLabel,
 		labelRoom,
+		labelSpan,
 		pickLabels,
 		type Series
 	} from './scale.js';
@@ -69,11 +71,10 @@
 			? (plot.left + plot.right) / 2
 			: plot.left + (i * (plot.right - plot.left)) / (labels.length - 1);
 	const y = (value: number) => plot.bottom - along(scale, value) * (plot.bottom - plot.top);
-	const shown = $derived(
-		pickLabels(labels.length, Math.max(2, Math.floor((plot.right - plot.left) / room)))
-	);
-	// The room one written label has: the plot shared among the labels that are written.
-	const span = $derived((plot.right - plot.left) / Math.max(1, shown.length - 1 || 1));
+	const step = $derived((plot.right - plot.left) / Math.max(1, labels.length - 1));
+	// The first and the last are written inwards from the plot's ends, so they need more.
+	const shown = $derived(pickLabels(labels.length, step, room, endRoom(labels, room, text)));
+	const span = $derived(labelSpan(shown, step, plot.right - plot.left, true));
 	const lines = $derived(
 		series.map((one) => ({
 			path: linePath(one.values.map((v, i) => (v === null ? null : { x: x(i), y: y(v) }))),

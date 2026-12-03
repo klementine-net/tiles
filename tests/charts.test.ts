@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
 	along,
 	axisFormat,
+	endRoom,
 	fitLabel,
 	labelRoom,
+	labelSpan,
 	formatChange,
 	formatFigure,
 	formatValue,
@@ -129,12 +131,49 @@ test('short labels stand closer, long ones get the most there is', () => {
 	assert.equal(labelRoom([], 72), 26);
 });
 
-test('when labels do not all fit, the first and the last stay', () => {
-	assert.deepEqual(pickLabels(4, 10), [0, 1, 2, 3]);
-	assert.deepEqual(pickLabels(12, 4), [0, 4, 7, 11]);
-	assert.deepEqual(pickLabels(12, 2), [0, 11]);
-	assert.deepEqual(pickLabels(12, 1), [0]);
-	assert.deepEqual(pickLabels(0, 4), []);
+test('when labels do not all fit, the first and the last stay, and none stands in another', () => {
+	// Twelve labels, each 70 px wide.
+	assert.deepEqual(pickLabels(4, 100, 70), [0, 1, 2, 3]);
+	assert.deepEqual(pickLabels(12, 25, 70), [0, 4, 7, 11]);
+	assert.deepEqual(pickLabels(12, 13, 70), [0, 11]);
+	assert.deepEqual(pickLabels(12, 10, 70), [0]);
+	assert.deepEqual(pickLabels(1, 0, 70), [0]);
+	assert.deepEqual(pickLabels(0, 0, 70), []);
+	// Eleven months as dates under a line 595 px long: eight would fit side by side, but not
+	// spread over whole months; every second one does.
+	const months = Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}-01`);
+	const room = labelRoom(months, 72);
+	assert.deepEqual(pickLabels(11, 59.5, room, endRoom(months, room)), [0, 2, 4, 6, 8, 10]);
+	// Short names of all twelve months stay.
+	const names = Array.from({ length: 12 }, () => 'Jan');
+	const short = labelRoom(names, 72);
+	assert.equal(pickLabels(12, 54, short, endRoom(names, short)).length, 12);
+});
+
+test('labels under a line never reach into each other, whatever their number, length and width', () => {
+	const letter = 6.5;
+	for (const length of [1, 3, 7, 10, 24]) {
+		for (const count of [2, 3, 5, 11, 12, 31, 90, 499]) {
+			for (let width = 160; width <= 1200; width += 37) {
+				const labels = Array.from({ length: count }, () => 'x'.repeat(length));
+				const gap = width / (count - 1);
+				const room = labelRoom(labels, 72);
+				const picked = pickLabels(count, gap, room, endRoom(labels, room));
+				const span = labelSpan(picked, gap, width, true);
+				const wide = fitLabel(labels[0], span).length * letter;
+				// Where each stands: the first from the left end, the last up to the right one.
+				const at = picked.map((i) =>
+					i === 0 ? 0 : i === count - 1 ? width - wide : i * gap - wide / 2
+				);
+				const said = `${count} labels of ${length} on ${width}px`;
+				assert.equal(picked[0], 0, said);
+				if (picked.length > 1) assert.equal(picked.at(-1), count - 1, said);
+				for (let i = 1; i < at.length; i++) assert.ok(at[i] >= at[i - 1] + wide + 2, said);
+				// A label short enough for its room is never cut.
+				if (length <= 10 && count > 2) assert.equal(wide, length * letter, said);
+			}
+		}
+	}
 });
 
 test('a value with no neighbour is named, so the chart can draw its dot', () => {
