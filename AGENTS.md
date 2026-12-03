@@ -159,7 +159,9 @@ you work on, then this.
   a person, run it on a virtual display with the Wayland session taken out of its environment
   (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11`), or it opens on the real screen.
 - Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with
-  `pnpm exec wrangler deploy --dry-run` (CI runs all of them). `pnpm e2e` (Playwright, `e2e/`)
+  `pnpm exec wrangler deploy --dry-run` (CI runs all of them). `pnpm test:database` runs a
+  card's query against a real Postgres (Docker; CI too): a change to `src/lib/queries/` runs it,
+  since the made-up server there only answers as it was written to. `pnpm e2e` (Playwright, `e2e/`)
   runs the frame's paths against the local app (`pnpm convex` and `pnpm dev` running) and
   puts every screen of the frame through axe (`a11y.e2e.ts`); a change to the frame (rail, ⌘K,
   Trash, Settings, a tile's bar or panel) runs it too, and a new screen of the frame gets its

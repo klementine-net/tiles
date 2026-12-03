@@ -20,16 +20,29 @@ export type QueryTool = { name: string; argument: string; description?: string }
 
 const SQL_ARGUMENTS = ['sql', 'query', 'statement', 'sql_query', 'query_sql', 'command'];
 
+/** Words in the name of a tool that takes SQL and says something about it instead of running it. */
+const ABOUT_A_QUERY =
+	/^(explain|plan|plans|analyze|analyse|validate|check|optimize|optimise|format|lint|estimate|cost)$/;
+
+/** A tool's name as its words: `get_query_plan`, `explain-query` and `runQuery` alike. */
+const wordsOf = (name: string) =>
+	name
+		.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+		.toLowerCase()
+		.split(/[^a-z0-9]+/);
+
 /**
- * The tools that take SQL: a text argument named like SQL, or the one text argument a tool
- * about SQL or queries needs; and nothing else it needs. A tool whose server says it changes things
- * (`readOnlyHint: false`) still counts: many servers run every statement through one tool, and
- * what Tiles sends is checked (sql.ts). The likeliest come first: a name about reading or
- * querying, then one about SQL.
+ * The tools that run SQL: a text argument named like SQL, or the one text argument a tool needs
+ * when that argument is said to be SQL or a query; and nothing else it needs. A tool that takes
+ * SQL and answers with something about it (its plan) is none. A tool whose server says it
+ * changes things (`readOnlyHint: false`) still counts: many servers run every statement through
+ * one tool, and what Tiles sends is checked (sql.ts). The likeliest come first: a name about
+ * reading or querying, then one about SQL.
  */
 export function queryTools(tools: McpTool[]): QueryTool[] {
 	const found: (QueryTool & { score: number })[] = [];
 	for (const tool of tools) {
+		if (wordsOf(tool.name).some((word) => ABOUT_A_QUERY.test(word))) continue;
 		const properties = tool.inputSchema?.properties ?? {};
 		const required = Array.isArray(tool.inputSchema?.required)
 			? (tool.inputSchema!.required as unknown[]).filter((r) => typeof r === 'string')
@@ -38,11 +51,15 @@ export function queryTools(tools: McpTool[]): QueryTool[] {
 			.filter(([, schema]) => schema?.type === 'string' || schema?.type === undefined)
 			.map(([name]) => name);
 		const named = SQL_ARGUMENTS.find((name) => texts.includes(name));
-		// One text argument it needs, on a tool that says it is about SQL or queries.
-		const about = `${tool.name} ${typeof tool.description === 'string' ? tool.description : ''}`;
+		// One text argument it needs, said to be SQL or a query (by the tool's name, when the server
+		// says nothing about the argument). Not by the tool's own description: on a database's
+		// server nearly every tool speaks of SQL there, also one that takes a table's name.
+		const needed = required.length === 1 ? (required[0] as string) : undefined;
+		const said = needed === undefined ? undefined : properties[needed]?.description;
+		const about = typeof said === 'string' && said.trim() ? said : tool.name;
 		const only =
-			required.length === 1 && texts.includes(required[0] as string) && /sql|query/i.test(about)
-				? (required[0] as string)
+			needed !== undefined && texts.includes(needed) && /sql|query/i.test(`${needed} ${about}`)
+				? needed
 				: undefined;
 		const argument = named ?? only;
 		// Another argument it needs could not be given: a query passes only its SQL.
@@ -52,7 +69,7 @@ export function queryTools(tools: McpTool[]): QueryTool[] {
 			(/read|select|query/.test(name) ? 4 : 0) +
 			(/sql/.test(name) ? 2 : 0) +
 			(tool.annotations?.readOnlyHint === true ? 1 : 0) -
-			(/write|insert|update|delete|create|drop|alter|exec/.test(name) ? 3 : 0);
+			(/write|insert|update|delete|create|drop|alter/.test(name) ? 3 : 0);
 		found.push({
 			name: tool.name,
 			argument,

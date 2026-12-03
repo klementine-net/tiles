@@ -157,6 +157,57 @@ test('the tools that take SQL are found, the likeliest first', () => {
 			['write_query', 'query']
 		]
 	);
+
+	// What Google's MCP Toolbox lists for Postgres: a plan is not the query's rows, and a table's
+	// name is not SQL though the tool speaks of PostgreSQL.
+	const toolbox = queryTools([
+		{
+			name: 'get_column_cardinality',
+			description:
+				'Estimates the number of unique values in a PostgreSQL table, for the query planner.',
+			inputSchema: {
+				properties: { table_name: { type: 'string', description: 'The table name.' } },
+				required: ['table_name']
+			}
+		},
+		{
+			name: 'get_query_plan',
+			description: 'Generate a PostgreSQL EXPLAIN plan for a single SQL statement.',
+			inputSchema: {
+				properties: { query: { type: 'string', description: 'The SQL statement.' } },
+				required: ['query']
+			}
+		},
+		{
+			name: 'execute_sql',
+			description: 'Use this tool to execute a single SQL statement.',
+			inputSchema: {
+				properties: { sql: { type: 'string', description: 'The sql to execute.' } },
+				required: ['sql']
+			},
+			annotations: { readOnlyHint: false }
+		}
+	]);
+	assert.deepEqual(
+		toolbox.map(({ name, argument }) => [name, argument]),
+		[['execute_sql', 'sql']]
+	);
+	// Names of tools that say something about a query, however they are written; one that runs it
+	// with an argument of its own name, said to be SQL.
+	assert.deepEqual(
+		queryTools([
+			tool('explain-query', { sql: 'string' }, ['sql'], true),
+			tool('validateSql', { sql: 'string' }, ['sql'], true),
+			{
+				name: 'ask',
+				inputSchema: {
+					properties: { text: { type: 'string', description: 'The SQL to run.' } },
+					required: ['text']
+				}
+			}
+		]).map(({ name, argument }) => [name, argument]),
+		[['ask', 'text']]
+	);
 });
 
 test('answers in the shapes database servers give are read as a table', () => {
@@ -227,8 +278,46 @@ test('answers in the shapes database servers give are read as a table', () => {
 		}).rows,
 		[['a'], [1], [2]]
 	);
-	// No rows is a table with nothing in it, not a failure.
+	// One row with a nested value is a row, not an answer nobody can read.
+	assert.deepEqual(readAnswer(text('{"id": 1, "meta": {"a": 1}, "tags": ["x"]}')).rows, [
+		['id', 'meta', 'tags'],
+		[1, '{"a":1}', '["x"]']
+	]);
+	// No rows is a table with nothing in it, not a failure; so is an answer of no parts, from a
+	// server that gives a part per row.
 	assert.deepEqual(readAnswer(text('[]')), { rows: [], cut: 0 });
+	assert.deepEqual(readAnswer({ content: [] }), { rows: [], cut: 0 });
+	// A whole number a number does not hold exactly stays as it is written; an average's many
+	// places behind the point do not make it text.
+	assert.deepEqual(
+		readAnswer(
+			text('[{"id": 9007199254740993, "n": 9007199254740991, "avg": "1.5000000000000000"}]')
+		).rows,
+		[
+			['id', 'n', 'avg'],
+			['9007199254740993', 9007199254740991, 1.5]
+		]
+	);
+	// A column of midnights is a column of days; one with any other time keeps its times.
+	assert.deepEqual(
+		readAnswer(
+			text(
+				JSON.stringify([
+					{
+						day: '2026-01-01T00:00:00Z',
+						local: '2026-07-01 00:00:00+02',
+						at: '2026-01-01T00:00:00Z'
+					},
+					{ day: null, local: '2026-08-01 00:00:00+02', at: '2026-01-01T09:30:00Z' }
+				])
+			)
+		).rows,
+		[
+			['day', 'local', 'at'],
+			['2026-01-01', '2026-07-01', '2026-01-01T00:00:00Z'],
+			[null, '2026-08-01', '2026-01-01T09:30:00Z']
+		]
+	);
 	// Words that hold no rows are not a table.
 	assert.throws(
 		() => readAnswer(text('Query ran fine.')),

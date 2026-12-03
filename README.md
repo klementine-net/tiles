@@ -140,6 +140,7 @@ described in [docs/deploy.md](docs/deploy.md); nothing has been deployed that wa
 ```sh
 pnpm lint          # prettier, eslint
 pnpm test          # node --test over tests/, then vitest over convex/*.test.ts
+pnpm test:database # a dashboard card's query against a real Postgres (needs Docker)
 pnpm check         # svelte-check
 pnpm build         # for Node
 pnpm build:worker && pnpm exec wrangler deploy --dry-run   # for a Worker; uploads nothing

@@ -8,13 +8,17 @@ import { textOf, type McpAnswer } from './mcp.ts';
  * else JSON in its text. Rows are a list of objects (one key per column), a list of lists (the
  * first names the columns), or an object holding one of those (under `rows`, `data`,
  * `results`, `result`, `records` or `items`, with the columns' names under `columns` or
- * `fields` when the rows are lists). One object is one row; one value is one cell. What holds
- * no rows anywhere is `query_result_unreadable`.
+ * `fields` when the rows are lists). Some servers give a part of their answer per row, each an
+ * object: one part is one row, and no part at all is a query that found nothing. One value is
+ * one cell. What holds no rows anywhere is `query_result_unreadable`.
  *
  * Values: numbers stay numbers, and so does text that is a plain decimal number (databases
  * send large and exact numbers as text), unless it starts with a zero (a code like „007“) or
- * has more digits than a number holds exactly. True and false become TRUE and FALSE, nested
- * values their JSON. The table is cut as every table is (`cutRows`).
+ * has more whole digits than a number holds exactly; a whole number in JSON text that a number
+ * does not hold exactly (a long id) stays as it is written, as text. A column that holds only
+ * midnights holds days: databases send a date as one („2026-01-15T00:00:00Z“), and it is read as
+ * the day („2026-01-15“). True and false become TRUE and FALSE, nested values their JSON. The
+ * table is cut as every table is (`cutRows`).
  */
 
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d{1,3})?$/;
@@ -32,11 +36,10 @@ export function cellOf(value: unknown): Cell {
 function toNumber(text: string): Cell {
 	if (text === '') return null;
 	if (!NUMBER.test(text)) return text;
-	const digits = text
-		.replace(/[eE].*$/, '')
-		.replace(/[-.]/g, '')
-		.replace(/^0+/, '');
-	if (digits.length > 15) return text;
+	// The whole digits only: an average comes with sixteen places behind the point, and what is
+	// rounded there is nothing anyone reads.
+	const whole = text.replace(/^-/, '').replace(/[.eE].*$/, '');
+	if (whole.length > 15) return text;
 	const value = Number(text);
 	return Number.isFinite(value) ? value : text;
 }
@@ -98,10 +101,24 @@ function rowsOf(value: unknown, depth = 0): Cell[][] | undefined {
 	return undefined;
 }
 
+/**
+ * JSON read with its whole numbers as they are written: one too large for a number to hold
+ * exactly (a long id) is given as its text, not as another number close to it. Where the
+ * runtime does not say how a number was written, it is read as JSON always was.
+ */
+const parse = (text: string): unknown =>
+	JSON.parse(text, ((_key: string, value: unknown, context?: { source?: string }) =>
+		typeof value === 'number' &&
+		!Number.isSafeInteger(value) &&
+		context?.source !== undefined &&
+		/^-?\d+$/.test(context.source)
+			? context.source
+			: value) as (key: string, value: unknown) => unknown);
+
 /** JSON in a text: the whole text, else the widest part that is a list or an object. */
 function jsonIn(text: string): unknown {
 	try {
-		return JSON.parse(text);
+		return parse(text);
 	} catch {
 		// Servers wrap rows in words of their own (a note that the data is not instructions).
 	}
@@ -113,7 +130,7 @@ function jsonIn(text: string): unknown {
 		const to = text.lastIndexOf(close);
 		if (from === -1 || to <= from) continue;
 		try {
-			return JSON.parse(text.slice(from, to + 1));
+			return parse(text.slice(from, to + 1));
 		} catch {
 			// Not JSON after all; the next shape is tried.
 		}
@@ -121,10 +138,33 @@ function jsonIn(text: string): unknown {
 	return undefined;
 }
 
+const MIDNIGHT = /^(\d{4}-\d{2}-\d{2})[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?$/;
+
+/** The rows with every column that holds nothing but midnights as days; the first names them. */
+function withDays(rows: Cell[][]): Cell[][] {
+	const [header, ...body] = rows;
+	if (!header || body.length === 0) return rows;
+	const days = header.map((_, c) => {
+		const cells = body.map((row) => row[c] ?? null).filter((cell) => cell !== null);
+		return cells.length > 0 && cells.every((v) => typeof v === 'string' && MIDNIGHT.test(v));
+	});
+	if (!days.includes(true)) return rows;
+	return [
+		header,
+		...body.map((row) =>
+			row.map((cell, c) =>
+				days[c] && typeof cell === 'string' ? cell.replace(MIDNIGHT, '$1') : cell
+			)
+		)
+	];
+}
+
 /** A tool's answer as a table, cut to what a table holds. Throws `query_result_unreadable`. */
 export function readAnswer(answer: McpAnswer): TableRead {
 	const given = answer.structuredContent;
 	let rows = given === undefined ? undefined : rowsOf(given);
+	// A server that gives a part per row gives none for a query that found nothing.
+	if (given === undefined && answer.content?.length === 0) rows = [];
 	if (!rows) {
 		const texts = (answer.content ?? [])
 			.filter((part) => part?.type === 'text' && typeof part.text === 'string')
@@ -135,6 +175,8 @@ export function readAnswer(answer: McpAnswer): TableRead {
 		else {
 			const json = jsonIn(textOf(answer));
 			if (json !== undefined) rows = rowsOf(json);
+			// One row with a nested value (a JSON column, a list) is a row as any other.
+			if (!rows && isRecord(json) && Object.keys(json).length > 0) rows = fromObjects([json]);
 		}
 	}
 	if (!rows) {
@@ -143,5 +185,5 @@ export function readAnswer(answer: McpAnswer): TableRead {
 			'The answer holds no rows Tiles can read: neither a list of rows nor JSON that holds one.'
 		);
 	}
-	return cutRows(rows);
+	return cutRows(withDays(rows));
 }

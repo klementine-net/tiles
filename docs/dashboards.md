@@ -55,8 +55,9 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   SQL. Database servers name that tool and its argument differently (`query` with `sql`,
   `read_query` with `query`, `run_sql`, `execute_sql`); Tiles picks the likeliest
   (`queryTools`, `src/lib/queries/run.ts`), and when the server listed more than one, the
-  connection's row offers the others. A tool that needs another argument besides the SQL (a
-  project's id) is not offered: not built. The address is HTTPS, or HTTP for a server on the
+  connection's row offers the others. A tool that takes SQL and answers with something about it
+  (its plan) is not offered, nor one that needs another argument besides the SQL (a project's
+  id): the second is not built. The address is HTTPS, or HTTP for a server on the
   same machine; a name or password in it is refused (the token field is for that), and the
   workspace sees it without its query string. Changing a connection's address or token means
   removing it and adding it again; Remove asks first, since the token is kept nowhere else.
@@ -93,9 +94,13 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
 - **An answer** is read as a table (`src/lib/queries/answer.ts`): from what the tool gave as
   data, else from JSON in its text (also wrapped in words of the server's own): a list of
   objects, a list of lists (the first names the columns), or an object holding one of those
-  (`rows`, `data`, `results`, …, with `columns` or `fields`). Text that is a plain number is a
+  (`rows`, `data`, `results`, …, with `columns` or `fields`). A server may also give a part per
+  row: one part is one row, none is a query that found nothing. Text that is a plain number is a
   number (databases send large and exact numbers as text), unless it starts with a zero or has
-  more digits than a number holds exactly. The protocol client (`src/lib/queries/mcp.ts`) is
+  more whole digits than a number holds exactly; a long id in JSON text stays as it is written.
+  A column of nothing but midnights is a column of days („2026-01-15“), since that is how a date
+  arrives. Two columns of one name are one where the server sends rows as objects: name them
+  apart (`as`). The protocol client (`src/lib/queries/mcp.ts`) is
   the official MCP client library (`@modelcontextprotocol/client`) over Streamable HTTP, with
   the 2025 handshake: JSON or a stream of events, and a session id handed out is sent back.
   What is Tiles' own: the token as a bearer header, a limit on the time a request may take and
@@ -119,8 +124,23 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   session, the token, a redirect that is not followed, a run that times out leaving no request
   open), the data layer's rules with `convex-test` (`convex/queries.test.ts`),
   and a browser test that adds a connection to that made-up server in Settings and runs a
-  card's query through it (`e2e/kinds.e2e.ts`). Not run against a real database's MCP server
-  yet.
+  card's query through it (`e2e/kinds.e2e.ts`).
+- **Tested against a real database** (`pnpm test:database`, `tests/database/`): Postgres 17
+  behind Google's [MCP Toolbox for Databases](https://github.com/googleapis/mcp-toolbox) 1.18,
+  signed in as a role that can only read. Which of its 29 tools is taken, what each kind of
+  column comes back as, a query that finds nothing, one that is too slow or answers too much, the
+  database's own words for a mistake, and a function that writes, which passes the check on the
+  words and is stopped by the role. It needs Docker, and installs the Toolbox (a 340 MB program)
+  beside the test the first time, so it is a command of its own; CI runs it on every push. No
+  other database and no other server has been run against.
+- **With the Toolbox:** start it beside Tiles with a role that can only read, and add
+  `http://127.0.0.1:5000/mcp` in Settings, Connections. It asks for no token by itself, so the
+  field stays empty, and it should answer on this machine only, as it does unless told otherwise.
+
+  ```sh
+  POSTGRES_HOST=127.0.0.1 POSTGRES_DATABASE=shop POSTGRES_USER=reader POSTGRES_PASSWORD=… \
+    npx @toolbox-sdk/server@1.18.0 --prebuilt postgres
+  ```
 
 ## The rest
 

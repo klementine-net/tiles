@@ -1,0 +1,13 @@
+{
+	"name": "tiles-database-tests",
+	"private": true,
+	"description": "What the tests against a real database need and the app does not: kept apart, since it is large.",
+	"type": "module",
+	"optionalDependencies": {
+		"@toolbox-sdk/server-darwin-arm64": "1.18.0",
+		"@toolbox-sdk/server-darwin-x64": "1.18.0",
+		"@toolbox-sdk/server-linux-x64": "1.18.0",
+		"@toolbox-sdk/server-win32-arm64": "1.18.0",
+		"@toolbox-sdk/server-win32-x64": "1.18.0"
+	}
+}

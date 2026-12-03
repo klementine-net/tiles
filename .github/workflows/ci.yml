@@ -54,3 +54,26 @@ jobs:
 
       - name: Build the Worker and check its bundle (uploads nothing)
         run: pnpm build:worker && pnpm exec wrangler deploy --dry-run
+
+  database:
+    name: Queries against a real database
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            tests/database/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Postgres in the runner's Docker, behind Google's MCP Toolbox (tests/database)
+      - name: Tests (a dashboard card's query)
+        run: pnpm test:database
