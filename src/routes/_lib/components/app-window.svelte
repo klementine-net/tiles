@@ -85,6 +85,12 @@
 			run: () => void goto(resolve('/'))
 		},
 		{
+			keys: ['G', 'A'],
+			label: m.shortcut_go_tiles(),
+			group: m.shortcuts_navigation(),
+			run: () => void goto(resolve('/(member)/tiles'))
+		},
+		{
 			keys: ['G', 'T'],
 			label: m.shortcut_go_trash(),
 			group: m.shortcuts_navigation(),

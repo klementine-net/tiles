@@ -5,6 +5,7 @@
 	import ArrowCounterClockwise from 'phosphor-svelte/lib/ArrowCounterClockwise';
 	import Check from 'phosphor-svelte/lib/Check';
 	import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
+	import Robot from 'phosphor-svelte/lib/Robot';
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import { api } from '#convex/_generated/api.js';
 	import { ago, codeOf, errorText } from '#lib/i18n.js';
@@ -23,10 +24,11 @@
 	import NoteComposer from './note-composer.svelte';
 
 	/**
-	 * One note: who wrote it and when, the words, and its actions. A thread's first note carries
-	 * Reply and Resolve (or Reopen); your own notes add Edit and Delete. Editing swaps the words for
-	 * the composer. An action that fails says so here, with Try again; nothing else on the page
-	 * changes. Deleting a thread that has replies asks first (`onconfirmdelete`).
+	 * One comment: who wrote it and when, the words, and its actions. A thread's first comment
+	 * carries its number in the tile, Reply and Resolve (or Reopen); your own add Edit and Delete.
+	 * An agent's stands under the agent's name, with its glyph for a face. Editing swaps the words
+	 * for the composer. An action that fails says so here, with Try again; nothing else on the
+	 * page changes. Deleting a thread that has replies asks first (`onconfirmdelete`).
 	 */
 	let {
 		note,
@@ -83,15 +85,33 @@
 
 <div class="note" data-root={root || undefined}>
 	<div class="head">
-		<Avatar size="xs" style={faceStyle(note.author.hue)} aria-hidden="true">
-			{#if note.author.picture}<AvatarImage src={note.author.picture} alt="" />{/if}
-			<AvatarFallback>{avatarInitials(note.author.name)}</AvatarFallback>
-		</Avatar>
-		<span class="name">{note.author.name}</span>
+		{#if note.author.agent}
+			<!-- an agent: no face of a person, and no person's hue -->
+			<Avatar size="xs" variant="cream" aria-hidden="true">
+				<AvatarFallback><Robot /></AvatarFallback>
+			</Avatar>
+		{:else}
+			<Avatar size="xs" style={faceStyle(note.author.hue)} aria-hidden="true">
+				{#if note.author.picture}<AvatarImage src={note.author.picture} alt="" />{/if}
+				<AvatarFallback>{avatarInitials(note.author.name)}</AvatarFallback>
+			</Avatar>
+		{/if}
+		<span
+			class="name"
+			title={note.author.agent ? m.comment_by_agent({ name: note.author.name }) : undefined}
+			>{note.author.name}</span
+		>
 		<time class="when" datetime={new Date(note.createdAt).toISOString()}>{ago(note.createdAt)}</time
 		>
 		{#if edited}<span class="when">· {m.note_edited()}</span>{/if}
-		{#if root && resolved}<span class="state">{m.note_resolved()}</span>{/if}
+		{#if root}
+			<span class="state">
+				{#if resolved}{m.note_resolved()}{:else if note.status === 'answered'}{m.comment_answered()}{/if}
+				{#if note.n !== undefined}
+					<span class="number" aria-label={m.comment_n({ n: note.n })}>{note.n}</span>
+				{/if}
+			</span>
+		{/if}
 	</div>
 
 	<div class="body">
@@ -177,9 +197,27 @@
 		white-space: nowrap;
 	}
 	.state {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		margin-left: auto;
 		color: var(--cream-ink3);
 		font-size: var(--text-caption);
+		white-space: nowrap;
+	}
+	/* The thread's number in the tile, so it can be named to an agent („do comment 3“). */
+	.number {
+		display: grid;
+		place-items: center;
+		min-width: 20px;
+		height: 20px;
+		padding: 0 5px;
+		border-radius: 9999px;
+		background: var(--cream-strong);
+		color: var(--cream-ink);
+		font-size: 11.5px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 	/* The words and the actions line up past the avatar (24px + the 8px gap). */
 	.body {

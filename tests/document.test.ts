@@ -10,6 +10,7 @@ import {
 	ordersBetween,
 	placedBlocks,
 	recordOf,
+	startRecords,
 	type PlacedBlock
 } from '../src/lib/kinds/document/records.ts';
 import { blockMarkdown, blocksToMarkdown } from '../src/lib/kinds/document/serialize.ts';
@@ -288,4 +289,67 @@ test('a place in a block’s plain text and in the editor agree, a line break co
 		);
 		assert.equal(textOffset(block, start, pos), offset, `back from ${pos}`);
 	}
+});
+
+test('a picture is a block of its own, with its caption as its text', () => {
+	const ref = 'picture:k1-1200x800';
+	const read = (md: string) =>
+		markdownToBlocks(md).map(({ type, text, picture }) =>
+			picture ? `${type}(${text})=${picture}` : `${type}(${text})`
+		);
+	assert.deepEqual(read(`![The counter](${ref})`), [`picture(The counter)=${ref}`]);
+	// Between words, in a list, under a heading: the words keep their block, the picture has its own.
+	assert.deepEqual(read(`Before ![a](${ref}) after`), [
+		'paragraph(Before)',
+		`picture(a)=${ref}`,
+		'paragraph(after)'
+	]);
+	assert.deepEqual(read(`- point ![a](${ref})\n- next`), [
+		'list-item(point)',
+		`picture(a)=${ref}`,
+		'list-item(next)'
+	]);
+	assert.deepEqual(read(`## Head ![](${ref})`), ['heading(Head)', `picture()=${ref}`]);
+	// One with an address elsewhere is still a link, and nothing is loaded from there.
+	assert.deepEqual(markdownToBlocks('![x](https://example.com/a.png)')[0], {
+		id: 'b1',
+		type: 'paragraph',
+		runs: [{ text: 'x', href: 'https://example.com/a.png' }],
+		text: 'x'
+	});
+	// Written and read again, whatever the caption holds.
+	for (const caption of ['', 'Plain', 'a [b] *c* _d_ `e` \\ <f> ![g](h) | ~i~']) {
+		const block = {
+			id: 'b1',
+			type: 'picture' as const,
+			picture: ref,
+			text: caption,
+			runs: caption ? [{ text: caption }] : []
+		};
+		assert.deepEqual(markdownToBlocks(blocksToMarkdown([block])), [block], caption);
+		assert.deepEqual(proseToBlocks(blocksToProse([block])), [block], caption);
+		assert.deepEqual(checkRecord(recordOf(block, 'a0')).block.picture, ref);
+	}
+	assert.throws(() =>
+		checkRecord({
+			id: 'b',
+			type: 'block',
+			order: 'a0',
+			block: { type: 'picture', runs: [], picture: 'https://x/y.png' }
+		})
+	);
+	assert.throws(() =>
+		checkRecord({
+			id: 'b',
+			type: 'block',
+			order: 'a0',
+			block: { type: 'paragraph', runs: [], picture: ref }
+		})
+	);
+	// Another picture in its place is a change of that block.
+	const [was] = startRecords([{ id: 'x', type: 'picture', picture: ref, runs: [], text: '' }]);
+	const diff = diffBlocks(placedBlocks([was]), [
+		{ id: 'y', type: 'picture', picture: 'picture:k2-5x5', runs: [], text: '' }
+	]);
+	assert.deepEqual([diff.put.length, diff.put[0].id, diff.remove.length], [1, was.id, 0]);
 });

@@ -2,6 +2,7 @@ import type { ConvexClient } from 'convex/browser';
 import { api } from '#convex/_generated/api.js';
 import type { Id } from '#convex/_generated/dataModel.js';
 import { codeOf, errorText } from '#lib/i18n.js';
+import { chooseFiles } from '#lib/choose-files.js';
 import { KIND_FILES } from '#lib/kinds/files.js';
 import { KIND, KINDS } from '#lib/kinds/index.js';
 import {
@@ -12,6 +13,7 @@ import {
 	type ImportFailure
 } from '#lib/kinds/open-file.js';
 import { m } from '#lib/paraglide/messages.js';
+import { keepPictures } from '#lib/pictures/files.js';
 
 /*
  * Import: a file a person chose becomes a new tile. The band on Home and in a project and ⌘K
@@ -21,25 +23,10 @@ import { m } from '#lib/paraglide/messages.js';
 const READERS = KINDS.map((kind) => ({ kind, ...KIND_FILES[kind] }));
 
 /** The endings of the files a kind opens, for the system's file chooser. */
-export const IMPORT_ACCEPT = [...new Set(READERS.flatMap((reader) => reader.extensions))].join(',');
+const IMPORT_ACCEPT = [...new Set(READERS.flatMap((reader) => reader.extensions))].join(',');
 
-/** Lets the person choose one file with the system's chooser; null when they close it. */
-export function chooseFile(accept: string): Promise<File | null> {
-	return new Promise((resolve) => {
-		const input = document.createElement('input');
-		input.type = 'file';
-		input.accept = accept;
-		input.hidden = true;
-		const done = (file: File | null) => {
-			input.remove();
-			resolve(file);
-		};
-		input.addEventListener('change', () => done(input.files?.[0] ?? null), { once: true });
-		input.addEventListener('cancel', () => done(null), { once: true });
-		document.body.append(input);
-		input.click();
-	});
-}
+/** Lets the person choose one file to import; null when they close the chooser. */
+export const chooseFile = async () => (await chooseFiles(IMPORT_ACCEPT))[0] ?? null;
 
 /**
  * Makes a new tile from a file and answers its id: its kind is the one that opens the file,
@@ -56,7 +43,10 @@ export async function importTile(
 	}: { workspaceId: Id<'workspaces'>; projectId?: Id<'projects'>; file: ChosenFile }
 ): Promise<Id<'artifacts'>> {
 	const opened = await openFile(file, READERS);
-	const [first = [], ...rest] = writeSlices(opened.records);
+	const records = await keepPictures(opened.records, opened.pictures, ({ buffer }) =>
+		client.action(api.pictures.add, { workspaceId, data: buffer })
+	);
+	const [first = [], ...rest] = writeSlices(records);
 	const artifactId = await client.mutation(api.artifacts.create, {
 		workspaceId,
 		projectId,

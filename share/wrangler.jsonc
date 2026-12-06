@@ -1,0 +1,46 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "tiles-share",
+	// What the adapter writes. The Worker that runs is worker/index.ts around it, which adds the
+	// daily clean-up: `wrangler deploy` is given that file (package.json).
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"compatibility_date": "2026-10-01",
+	// Paraglide keeps each request's language in AsyncLocalStorage (node:async_hooks).
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
+	// The copies. Kept in the EU; the bucket's own rule deletes whatever is older than 31 days,
+	// should the daily clean-up ever fail (docs/sharing.md).
+	"r2_buckets": [{ "binding": "COPIES", "bucket_name": "tiles-share", "jurisdiction": "eu" }],
+	// What a copy is called, how big it is and when it goes; reports; the switch that stops sharing.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "tiles-share",
+			"database_id": "dde5f574-4a2a-4674-b377-bda9a3ef17b8",
+			"migrations_dir": "migrations"
+		}
+	],
+	// A minute from one address: thirty copies or reports, and 120 uses of any kind. The address is
+	// counted, never stored.
+	"ratelimits": [
+		{ "name": "LIMIT", "namespace_id": "1010", "simple": { "limit": 30, "period": 60 } },
+		{ "name": "PER_ADDRESS", "namespace_id": "1011", "simple": { "limit": 120, "period": 60 } }
+	],
+	"vars": {
+		// Everything kept at once, in gigabytes. Full: new copies wait until something has gone.
+		"STORAGE_GB": "8",
+		// Tiles opened, saved, shared and updated in a day, all together (src/server/limit.ts).
+		"USES_A_DAY": "30000",
+		"REPORTS_TO": "hallo@klementine.net",
+		"REPORTS_FROM": "Tiles <hello@klementine.net>"
+	},
+	"triggers": { "crons": ["41 3 * * *"] },
+	// Errors are logged. Requests are not: their addresses are the links, and who opened them.
+	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
+	// The email about a report. Until the domain may send, reports are only in the database.
+	"send_email": [{ "name": "EMAIL" }],
+	"routes": [{ "pattern": "share.klementine.net", "custom_domain": true }],
+	// Its own address is the only one.
+	"workers_dev": false,
+	"preview_urls": false
+}

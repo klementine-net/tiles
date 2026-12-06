@@ -44,19 +44,26 @@ itself, and what is said about it as a whole stands under it.
   the line arrives or changes. A project and the Trash say their name. Then the lists.
 - **A tile's screen** begins with the tile. Above it stand at most the kind's own tools, flat
   on the view's ground and always there: a document's formats (`document/format-bar.svelte`:
-  block type, bold, italic, strikethrough, code, a link, the three lists, a note; no bar
+  block type, bold, italic, strikethrough, code, a link, the three lists, a comment; no bar
   floats over the selection), a sheet's tools (no capsule around them), a board's
   tools (`board/tool-bar.svelte`: the tools, undo and redo, the look of what is selected
-  behind one „Style“ key, the zoom at the row's end; nothing floats over the canvas).
-  Slides, dashboards and pages have no tools above them.
-- **The slim footer** (`src/lib/components/bar.svelte`, 40px) is on every screen but Home, in
-  one type size: where the screen sits (the trail Home › project) and its name, its state (one
-  quiet line), who else is here, and what one does with the thing as a whole (a tile's
-  Download and menu; Present, Add card, Edit HTML; a project's menu; the Trash's „Empty
-  trash“). On a phone the trail folds into a back caret. A missing or broken screen's footer
-  shows only the way back. Every such action goes through this one slot.
+  behind one „Style“ key, the zoom at the row's end; nothing floats over the canvas), a
+  deck's tools (`slides/tool-bar.svelte`: the slide's writing tools, then what is done with
+  the slide, and at the row's end, apart and always in view, „Present“, the row's one filled
+  key: what a screen is for stands with its tools, not in the footer).
+  Dashboards and pages have no tools above them.
+- **The slim footer** (`src/lib/components/bar.svelte`, 24px; 40px on a phone) is the
+  window's quiet line about the thing that is open, on every screen but Home: where the screen
+  sits (the trail Home › folder) and its name, its state (one quiet line), who else is here,
+  and what one does with the thing as a whole (a tile's Download, Share, Comments, Info and
+  menu; Add card, Edit HTML; a folder's menu; the Trash's „Empty trash“). Everything in it is
+  one type size, the smallest; the name is told by its ink and weight, and so is a state that
+  needs attention. Its keys are glyphs without a shape, each with its name as a hint; none is
+  filled, and a key with no glyph anyone would know („Empty trash“) stays a word. What a
+  screen is for (a deck's „Present“) is not in it. On a phone the trail folds into a back
+  caret. A missing or broken screen's footer shows only the way back.
 - **A document's paper** is the view's own ground: no card, no edge. It reads down in a column
-  46.5rem wide, the thread column stands to its right, and a note's passage is marked in the
+  46.5rem wide, the thread column stands to its right, and a comment's passage is marked in the
   butter wash ([documents.md](documents.md)).
 - **The rail hidden** (⌘\ in a browser): the key that shows it sits at the top left, in the
   line of a tile's tools, which leave room for it; a tile without tools keeps a row free for
@@ -82,7 +89,7 @@ Little does, and only to answer a question the eye has.
   desktop app on Linux and on a Mac) does not animate a path, so the marks should simply be in
   their new place there; not checked yet.
 - **Someone who comes into a tile:** their face in the bar fades in.
-- **A note** stands beside its passage from its first frame on; the notes around it slide aside.
+- **A comment** stands beside its passage from its first frame on; the ones around it slide aside.
 - **A dropped tab** glides from the pointer into its place; **the panel beside a tile** (Info,
   History) comes in from its own side when it is opened there.
 - **What a key does is there at once**, never animated: `data-modality` on the page says which
@@ -129,8 +136,9 @@ keys and the menu in the screen's bar, and ⌘K, where it stands first, under th
   tile has loaded, no „Edit HTML“ while the editor is open, no „Empty trash“ in an empty
   Trash). Home offers nothing.
 - **A kind's keys** are `src/lib/live/tile-action.svelte`: one part per action (Download,
-  Present, Add card, Edit HTML), put into the frame's `actions`; it draws the key and offers
-  the action. With `ways` the key opens a menu of them.
+  Add card, Edit HTML), put into the frame's `actions`; it draws the key and offers
+  the action. With `ways` the key opens a menu of them. A key that stands with a kind's own
+  tools instead (a deck's „Present“) is offered by the kind's view with `offerActions`.
 - **A tile's menu and Info, a project's menu, the Trash's „Empty trash“** offer theirs with
   `offerActions`. A tile's menu on a list's row offers nothing (`offered` is set on the
   tile's own page only).
@@ -141,5 +149,5 @@ keys and the menu in the screen's bar, and ⌘K, where it stands first, under th
   where the ways are the person's own names: a project's name finds the project, never „Move
   to“ it. How the rows are made is plain code in `src/lib/screen-actions.ts`
   (`tests/screen-actions.test.ts`).
-- `e2e/actions.e2e.ts` reads each kind's bar as a person sees it and compares it with ⌘K's
-  rows, so a key added to a bar some other way fails there.
+- `e2e/actions.e2e.ts` reads each kind's bar as a person sees it (and a deck's „Present“
+  above it) and compares it with ⌘K's rows, so a key added some other way fails there.

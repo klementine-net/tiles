@@ -1,5 +1,6 @@
 import {
 	parseSheetFile as parseFile,
+	toCsv,
 	toSheetFile as toFile,
 	type SheetFile,
 	type SheetRecord
@@ -23,3 +24,9 @@ export function toSheetFile(title: string, records: readonly SheetRecord[]): She
 export function parseSheetFile(input: unknown): { title?: string; records: SheetRecord[] } {
 	return parseFile(input, [SHEET_FORMAT]);
 }
+
+/** The byte order mark: at the start of a CSV file it tells Excel the file is UTF-8. */
+const BOM = String.fromCharCode(0xfeff);
+
+/** A sheet's values as a CSV file, for any other program. */
+export const csvFile = (sheet: Parameters<typeof toCsv>[0]): string => BOM + toCsv(sheet);

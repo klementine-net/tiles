@@ -19,11 +19,13 @@ import {
  *   frame → host   { bridge, hello: true }                       the frame is listening
  *                  { bridge, id, op: 'set', collection, key, value }
  *                  { bridge, id, op: 'remove', collection, key }
+ *                  { bridge, there: true }                       the answer to `there`
  *   host → frame   { bridge, re: id, ok: true, result }          the answer to a request
  *                  { bridge, re: id, ok: false, code, detail }
  *                  { bridge, event: 'init', me, items }          after a hello: who looks, and every item
  *                  { bridge, event: 'change', collection, key, value }   value null: the item is gone
  *                  { bridge, event: 'theme', dark, tokens }      the app's appearance changed
+ *                  { bridge, event: 'there' }                    is the page still in its frame?
  *
  * A page asks only to change things: it reads from its own copy, which `init` fills and
  * `change` keeps current (client.ts), so the host does no work for a read.
@@ -58,7 +60,8 @@ export type Push =
 			items: { collection: string; key: string; value: Json }[];
 	  }
 	| { bridge: typeof BRIDGE; event: 'change'; collection: string; key: string; value: Json | null }
-	| { bridge: typeof BRIDGE; event: 'theme'; dark: boolean; tokens: Record<string, string> };
+	| { bridge: typeof BRIDGE; event: 'theme'; dark: boolean; tokens: Record<string, string> }
+	| { bridge: typeof BRIDGE; event: 'there' };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
 	typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -82,7 +85,8 @@ export function requestId(message: unknown): number | null {
  * it away, so that request is read as `remove`.
  */
 export function readRequest(message: unknown): Request | null {
-	if (!isObject(message) || message.bridge !== BRIDGE || message.hello === true) return null;
+	if (!isObject(message) || message.bridge !== BRIDGE) return null;
+	if (message.hello === true || message.there === true) return null;
 	if (!isId(message.id)) {
 		throw new ArtifactError('argument_invalid', 'A request needs an `id`: a whole number from 0.');
 	}

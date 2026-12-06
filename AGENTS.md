@@ -61,46 +61,61 @@ you work on, then this.
   and run it, never a made file. In `tauri.conf.json` the first PNG listed is the window's own
   icon on Linux.
 - **One colour per person.** A person's face is their avatar tint (`avatarTint`). Where
-  several work at once (carets, pointers, cells, their face in the bar, their notes) each
+  several work at once (carets, pointers, cells, their face in the bar, their comments) each
   person has a hue of the theme's person palette, given when they arrive and kept for the
   visit (`presenceHues`, `convex/lib/hues.ts`), never other colours. Members in Settings show
   the hue their id asks for (`ownHue`).
 - **The rail** is 216px wide by default (its edge sets 184 to 360px, ⌘\ hides it; both kept
   per device): the wordmark, the workspace, Search (⌘K), Home and Settings, then the person's
-  pinned tiles and the workspace's projects scrolling by themselves, the Trash, and the
-  account initial with the appearance key at the foot. Columns scroll themselves. A tile's
-  page can show the side panel (Info or History) beside it (`src/lib/side-panel.svelte.ts`).
+  pinned tiles and the workspace's tiles scrolling by themselves (the way to All tiles, the
+  folders, each opening in place, then the tiles filed in none), the Trash, and the account
+  initial with the appearance key at the foot. A folder is a `project` in the data and in
+  addresses; only the word on the screen is „folder“. Columns scroll themselves. A tile's
+  page can show the side panel (Comments, Info or History) beside it
+  (`src/lib/side-panel.svelte.ts`).
   Generic shell pieces live in `src/lib/shell/` (appearance, page change, shortcuts and the
   `?` sheet).
 - **A screen's shape:** nothing stands at a screen's top but the screen itself. A list screen
-  (Home, a project, the Trash) begins with its one centred heading (`page-title.svelte`): Home
-  greets (`#lib/greeting.ts`, a line by the time of day; a line whose words carry a line
-  break, `\n` in the message, is said in two beats, and the greeting's room is two lines high
-  whatever the line, so the page under it never moves: `e2e/shape.e2e.ts` measures it for
-  every line), a project and the Trash say their name. A tile's screen begins with the tile:
-  at most the kind's own tools stand above it, **flat** on the view's ground and always there
-  (a document's formats, a sheet's tools, a board's tools with its look behind one key; never
-  a bar that floats over the content, never a capsule). With the rail hidden, the key that
+  (Home, All tiles, a folder, the Trash) begins with its one centred heading
+  (`page-title.svelte`): Home greets (`#lib/greeting.ts`, a line by the time of day; a line
+  whose words carry a line break, `\n` in the message, is said in two beats, and the
+  greeting's room is two lines high whatever the line, so the page under it never moves:
+  `e2e/shape.e2e.ts` measures it for every line), All tiles, a folder and the Trash say their
+  name. A tile's screen begins with the tile: at most the kind's own tools stand above it,
+  **flat** on the view's ground and always there (a document's formats, a sheet's tools, a
+  board's tools with its look behind one key, a deck's tools; never a bar that floats over the
+  content, never a capsule). With the rail hidden, the key that
   shows it sits at the top left: a row of tools leaves room for it (`--screen-lead`), a tile
   without one gets a row's room there (`--screen-lead-row`).
-- **The slim footer** (`src/lib/components/bar.svelte`, 40px) holds everything about the thing
-  as a whole, on every screen but Home, in one type size, the small Button's (`text-tab`):
-  the trail (Home › project, quiet links) and the name (semibold ink; not a second `h1` where
-  the content has one), then one quiet state line (not saved, waiting, saving, else who
-  changed it last) that gives way first when room runs out, the faces of who else is here
-  (each in its person hue), the actions (Download, the menu; a project's menu, the Trash's
-  „Empty trash“). On a phone the trail folds into a back caret. A missing or broken screen's
-  bar shows only the trail; its body says what happened. Every action of a screen as a whole
-  goes through this one slot, so a later move is one change.
+- **The slim footer** (`src/lib/components/bar.svelte`, 24px; 40px on a phone) is the
+  window's quiet line about the thing that is open, on every screen but Home: the trail
+  (Home › folder, quiet links) and the name (semibold ink; not a second `h1` where the content
+  has one), then one quiet state line (saving, else who changed it last) that gives way first
+  when room runs out, the faces of who else is here (each in its person hue), and what is done
+  with the thing as a whole (Download, Share, Comments, Info, the menu; a folder's menu, the
+  Trash's „Empty trash“). **Everything in it is one type size,** the smallest
+  (`text-caption`): the name is told by its ink and weight, and so is a state that needs
+  attention (not saved, waiting), never by a larger size. **Its keys have no shape and no
+  word:** a glyph alone (`variant="quiet" size="icon-sm"`) with its name as the hint over it,
+  never a filled key and never a primary one; only a key with no glyph anyone would know
+  („Empty trash“) stays a word. **What a screen is for is not in it:** a deck's „Present“
+  stands with the deck's tools at the top, as the row's one filled key. When room runs out
+  the state line goes first, then the name shortens; the keys never leave the window. On a
+  phone the trail folds into a back caret, which shortens before the name does. A missing or
+  broken screen's bar shows only the trail; its body says what happened.
+- **On a phone, words and a button never share a row** on a page or in a dialog: the words first,
+  the button under them on a row of its own (a dialog's keys stack; `e2e/sharing.e2e.ts` measures
+  it for Share). The slim footer is the one row that still holds both.
 - **What a screen offers is said once:** a kind's key in the bar is a `TileAction`
   (`src/lib/live/tile-action.svelte`), which draws the key and offers the same action to ⌘K;
-  a menu or a lone key offers with `offerActions` (`src/lib/screen-actions.svelte.ts`). Never
+  a menu or a lone key offers with `offerActions` (`src/lib/screen-actions.svelte.ts`), and
+  so does a key that stands with a kind's own tools (a deck's „Present“, from its view). Never
   put a bare Button into a bar's actions: ⌘K would not know it, and `e2e/actions.e2e.ts`
   compares every kind's bar with ⌘K's rows. An action that opens a layer or an editor says
-  `takesFocus`; ways that are the person's own names (projects) say `named`.
+  `takesFocus`; ways that are the person's own names (folders) say `named`.
 - **A document** is the paper and, beside it, the margin of threads at the height of their
   passages, in one scroll area. The paper is the view's own ground, not a card, and it is the
-  editor (no Edit mode); a note on the selected words starts from the document's format row.
+  editor (no Edit mode); a comment on the selected words starts from the document's format row.
   A selected thread is the card (never a float shadow), passages are the butter wash, resolved
   ones a dotted underline.
 - **The board's tools** are this app's own row (`kinds/board/tool-bar.svelte`), given to the
@@ -108,7 +123,8 @@ you work on, then this.
   lays the canvas's root out in two rows, which is the one place that styles the engine's
   classes.
 - **Kinds:** a kind of artifact lives in `src/lib/kinds/<kind>/` and is named only in the
-  registries there (five, and `tables.ts` for a kind others read a table out of; `contract.ts`
+  registries there (five, `tables.ts` for a kind others read a table out of, and `shared.ts` with
+  `shared-views.ts` for one that can be shared by link; `contract.ts`
   says what a kind brings). A new kind touches its own folder and one line in each registry;
   pages and the agent door never switch on a kind, and a kind never imports another kind's
   folder. Charts are the shared parts in `src/lib/charts/` (the theme's four chart colours,
@@ -148,12 +164,40 @@ you work on, then this.
   `pnpm build` is the Node build; `pnpm build:worker` the Cloudflare one, so server code under
   `src/` uses no Node-only API, and where the database is comes from `convexUrl()` /
   `serverConvexUrl()`, never from `PUBLIC_CONVEX_URL` directly.
+- **Pictures** (`docs/pictures.md`): a record names a picture by its reference (`picture:…`,
+  `src/lib/pictures/ref.ts`) and never holds a file or an address; a screen turns it into one with
+  `usePictureSrc()`, which a shared copy answers from what it brought. A new kind that shows pictures
+  does the same, says `pictures: true` on its tools, and gives `KindFile.pictures` out and in. Anything
+  that writes records goes through `convex/lib/live.ts`, or its pictures are deleted after a day.
+- **The drawing library is ours** (`@klementine/svelte-draw`): what a board lacks is built there, with
+  its tests, and carried here as a patch until it is released; never beside it.
+- **Comments** (`docs/comments.md`) are one system for every kind, in `src/lib/comments/` and
+  `convex/notes.ts` (in code a comment is a `note`; the codes `note_…` are never renamed). A
+  kind's screen never builds its own: it tells the room what it points at (`room.point`: what
+  is picked, how a thing is shown, whether it is still there), asks for a comment with
+  `room.ask`, and marks a thing with `CommentPin`. The panel and the pages never ask which kind
+  a tile is. Comments are kept apart from a tile's records, so they are in no file, copy,
+  version or search. An agent answers (`comment_answer`); only a person resolves. Nothing about
+  an agent is orange: orange is Klementine's.
+- **A slide is its own editor** (`docs/slides.md`): what is kept stays Markdown, converted in
+  `kinds/slides/prose.ts`. Looking at a deck writes nothing, and a slide the editor cannot
+  hold (`held`) is changed as text and never rewritten; a change to the editor or the
+  converter keeps both true (`tests/slides-prose.test.ts`, `e2e/kinds.e2e.ts`).
+- **Sharing by link** (`docs/sharing.md`): a copy of a tile leaves only on a person's press, and
+  holds what the tile shows and nothing else. What a copy of a kind is stands in its `shared.ts`
+  (plain code: Convex writes it, the service checks it) and its read-only screen in
+  `shared.svelte`, which needs no Convex, no place and no frame; a new field on a record is
+  decided there too (does it leave?). `share/` is the service, a second SvelteKit app built from
+  its own folder that uses `#lib`; it compiles the words once more without the language cookie,
+  because it sets none. A stranger can send it anything: what reads a copy checks it.
 - **Desktop app:** `pnpm desktop` (`src-tauri/`, Tauri 2; it needs cargo on the PATH);
   `pnpm desktop:package` makes the installers, which carry Node and the built app
   (`scripts/desktop-app.mjs`), so a package is built on the system it is for, as
   `.github/workflows/release.yml` does on GitHub's runners (docs/desktop.md, Packages). The
   shell gives the pages no Tauri permission and opens no address but the app's own: keep it
-  so, because a page tile runs HTML an agent wrote. The window's tabs are web code
+  so, because a page tile runs HTML an agent wrote. Closing the window hides it
+  (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal` there, and
+  it never hides where no tray icon could bring it back. The window's tabs are web code
   (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep
   working inside a frame of this app (`frame-ancestors 'self'`). To look at the window without
   a person, run it on a virtual display with the Wayland session taken out of its environment

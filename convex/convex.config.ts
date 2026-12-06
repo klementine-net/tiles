@@ -8,12 +8,14 @@ import { v } from 'convex/values';
 // KINDE_UNMAPPED_ORGS names the Kinde organisations (codes, comma-separated) that never become
 // a workspace: Kinde's default organisation above all, which takes every sign-up it cannot
 // place, so mapping it would put strangers in one workspace. Until this is set, no organisation
-// becomes a workspace at all (lib/auth.ts).
+// becomes a workspace at all (lib/auth.ts). SHARE_URL is the sharing service tiles are shared
+// to by link (sharing.ts); without it no tile leaves this deployment that way.
 const app = defineApp({
 	env: {
 		DEV_USER_ID: v.optional(v.string()),
 		DEV_USER_NAME: v.optional(v.string()),
-		KINDE_UNMAPPED_ORGS: v.optional(v.string())
+		KINDE_UNMAPPED_ORGS: v.optional(v.string()),
+		SHARE_URL: v.optional(v.string())
 	}
 });
 // Who is in an artifact right now (convex/presence.ts wraps it; clients never call it).

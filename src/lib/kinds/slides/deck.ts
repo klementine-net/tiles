@@ -1,4 +1,5 @@
 import { ArtifactError } from '../../live/error.ts';
+import { putPictures } from '../../pictures/markdown.ts';
 import { fenceTracker } from './markdown.ts';
 import { checkData, type SlideData } from './model.ts';
 
@@ -84,8 +85,15 @@ function guardText(text: string): string {
 	return lines.join('\n');
 }
 
-/** A deck as a Markdown file. */
-export function toDeckFile(title: string, slides: SlideInput[]): string {
+/**
+ * A deck as a Markdown file. `pictures` are the files of the pictures it names, by name, as
+ * `data:` addresses: the file then holds them itself, at its end.
+ */
+export function toDeckFile(
+	title: string,
+	slides: SlideInput[],
+	pictures: ReadonlyMap<string, string> = new Map()
+): string {
 	const head = ['---', ...(title ? [titleLine(title)] : []), 'tiles: slides', '---'];
 	const parts = slides.map((slide) => {
 		const text = guardText(trimBlankLines(slide.text.replace(/\r\n?/g, '\n')));
@@ -102,7 +110,7 @@ export function toDeckFile(title: string, slides: SlideInput[]): string {
 		}
 		return part.filter((piece) => piece !== '').join('\n\n');
 	});
-	return `${head.join('\n')}\n\n${parts.join('\n\n---\n\n')}\n`;
+	return putPictures(`${head.join('\n')}\n\n${parts.join('\n\n---\n\n')}\n`, pictures);
 }
 
 /**

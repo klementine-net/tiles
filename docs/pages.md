@@ -31,6 +31,8 @@ writes only the screen. `src/lib/kinds/page/`.
   and the stylesheet's classes), `page_read`, `page_edit` (`html`, `set`, `remove`; `baseRev`).
 - **File:** `<title>.page.json` (`format: "tiles-page"`: the HTML and the data), or the
   HTML alone. Import opens both; an `.html` file becomes a page named after its `<title>`.
+- **Shared by link** a page runs in a stricter frame, with what it kept at that moment
+  ([sharing.md](sharing.md)).
 - **Search** finds a page by the words on it and in what it keeps.
 
 ## What the frame holds and what it does not

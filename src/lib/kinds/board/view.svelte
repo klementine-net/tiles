@@ -1,8 +1,11 @@
 <script lang="ts">
-	import '@fontsource/caveat/600.css';
 	import { untrack } from 'svelte';
+	import { useQuery } from 'convex-svelte';
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
-	import { Canvas, Editor } from '@klementine/svelte-draw';
+	import { Editor } from '@klementine/svelte-draw';
+	import { api } from '#convex/_generated/api.js';
+	import { useRoom } from '#lib/comments/room.svelte.js';
+	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import {
 		ContextMenu,
 		ContextMenuContent,
@@ -12,10 +15,15 @@
 	import { boardSync } from './sync-rules.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { toTheme } from '#lib/shell/appearance.js';
+	import { bringPictures } from '#lib/pictures/files.js';
+	import { usePictureSrc } from '#lib/pictures/src.js';
+	import { usePictures } from '#lib/pictures/use-pictures.js';
+	import BoardCanvas from './canvas.svelte';
 	import CanvasMenu from './canvas-menu.svelte';
 	import { boardLabels, boardPlugins } from './labels.js';
 	import { glidingPeers } from './peers.ts';
+	import BoardPins from './pins.svelte';
+	import { boardText } from './text.ts';
 	import { POINTER_SELECTION } from '../../live/presence.ts';
 	import { hueOf } from '../../live/presence.svelte.js';
 	import { useLive } from '../../live/use-live.svelte.js';
@@ -28,52 +36,96 @@
 	 * a row at the top (tool-bar.svelte) and the canvas fills the screen under them; what a
 	 * person draws is saved as they go, and what anyone else changes (a colleague, an agent)
 	 * shows up without a reload. The frame around it (live-frame.svelte) holds the bar at the
-	 * foot and the states; this adds the tools, the canvas, its right-click menu and Download.
+	 * foot and the states; this adds the tools, the canvas, its right-click menu, the pins of
+	 * the comments on its shapes, and Download.
 	 * The engine (svelte-draw) brings the canvas alone; every control here is the board's own.
 	 */
 	let { id }: { id: string } = $props();
 
 	// The plugins are fixed for an editor's life; their names are read once, in the viewer's language.
 	const plugins = boardPlugins();
-	const editor = new Editor({ plugins });
+	const pictures = usePictures(() => live.head?.workspaceId);
+	const src = usePictureSrc();
+	/** How many pictures are on their way. */
+	let picturing = $state(0);
+	const editor = new Editor({
+		plugins,
+		assets: {
+			// A file that was not kept is said; the engine then adds nothing.
+			async upload(file) {
+				picturing++;
+				try {
+					return await pictures.add(file);
+				} catch (error) {
+					pictures.failed(error);
+				} finally {
+					picturing--;
+				}
+			},
+			resolve: src
+		}
+	});
 	const labels = $derived(boardLabels());
 
 	const live = useLive(() => id, { store: editor.store, ...boardSync(editor) });
 
-	// The first look shows the whole board, once the canvas knows its size; after that the view
-	// is the person's own.
-	let fitted = false;
-	$effect(() => {
-		if (!live.loaded || fitted) return;
-		const { w, h } = editor.viewport.get();
-		if (w === 0 || h === 0) return;
-		fitted = true;
-		untrack(() => {
-			if (editor.getShapeIds().length > 0) editor.zoomToFit();
-		});
-	});
-
 	const empty = $derived(live.loaded && editor.getShapeIds().length === 0);
 
-	// The canvas is light or dark with the app: the appearance the person chose, and the
-	// system's while they chose none (the theme's tokens follow the same two).
-	let scheme = $state<'light' | 'dark' | 'auto'>('auto');
-	$effect(() => {
-		const read = () => {
-			const theme = toTheme(document.documentElement.dataset.theme);
-			scheme = theme === 'system' ? 'auto' : theme;
-		};
-		read();
-		const watcher = new MutationObserver(read);
-		watcher.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
-		return () => watcher.disconnect();
-	});
+	// Shapes copied from another board or another app of the engine's bring their pictures' files
+	// along: each is kept here, and only then sent (boardSync).
+	$effect(() =>
+		editor.store.listen((diff, from) => {
+			if (from !== 'user') return;
+			for (const asset of Object.values(diff.added)) {
+				if (asset.type !== 'asset' || !asset.src.startsWith('data:')) continue;
+				void fetch(asset.src)
+					.then((file) => file.blob())
+					.then((file) => editor.assets.upload(file))
+					.then((kept) => {
+						if (kept && editor.store.has(asset.id)) editor.store.put([{ ...asset, src: kept }]);
+					});
+			}
+		})
+	);
 
 	/** The canvas's surface: the menu's copy of the selection as a picture is made from it. */
 	let surface = $state<HTMLElement | null>(null);
+
+	// Comments: on a shape (the picked one is what a new comment would be on) or on the whole
+	// board. A shape's open threads show as a pin at its corner (pins.svelte).
+	const room = useRoom();
+	const panel = useSidePanel();
+	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
+	const onShapes = $derived((notes.data ?? []).filter((note) => !note.parentId && note.on));
+	/** What a shape is called in a comment: its words, else that it is a shape. */
+	function aboutShape(shape: unknown): string {
+		const words = boardText(shape).trim().replace(/\s+/g, ' ');
+		if (!words) return m.comment_shape();
+		return words.length > 60 ? `${words.slice(0, 59)}…` : words;
+	}
+	$effect(() =>
+		room.point({
+			picked: () => {
+				const [first] = editor.selection.get();
+				const shape = first ? editor.getShape(first) : undefined;
+				return shape ? { record: shape.id, about: aboutShape(shape) } : null;
+			},
+			show: (on) => {
+				if (!editor.getShape(on.record)) return;
+				editor.select([on.record]);
+				editor.zoomToSelection();
+			},
+			has: (on) => !live.loaded || editor.getShape(on.record) !== undefined,
+			name: (on) => {
+				const shape = editor.getShape(on.record);
+				return shape && aboutShape(shape);
+			}
+		})
+	);
+	function comment() {
+		room.ask();
+		if (panel?.view !== 'comments') panel?.show('comments');
+	}
 
 	// The others' pointers and what they have picked, drawn by the engine in each one's hue.
 	const peers = glidingPeers(editor);
@@ -121,9 +173,10 @@
 	});
 
 	/** The board as a file, as it is on this screen right now. */
-	function download() {
+	async function download() {
 		const title = live.head?.title ?? m.kind_board();
-		const file = toBoardFile(title, editor.store.snapshot());
+		const records = editor.store.snapshot();
+		const file = toBoardFile(title, records, await bringPictures(JSON.stringify(records), src));
 		downloadFile(
 			`${fileName(title, 'board')}.board.json`,
 			JSON.stringify(file, null, '\t'),
@@ -143,13 +196,13 @@
 			id="download"
 			label={m.action_download()}
 			icon={DownloadSimple}
-			onselect={download}
+			onselect={() => void download()}
 			disabled={!live.loaded}
 		/>
 	{/snippet}
 	<!-- The canvas, with the board's own row of tools as its child and its right-click menu
-	     around its surface (nothing floats over the canvas). What the engine adds later (pages,
-	     pictures) comes in only once the board can keep it. -->
+	     around its surface (nothing floats over the canvas). What the engine adds later
+	     (pages) comes in only once the board can keep it. -->
 	<div
 		class="board"
 		role="presentation"
@@ -159,7 +212,7 @@
 			live.presence.setPointer(null);
 		}}
 	>
-		<Canvas {editor} {plugins} {scheme} label={labels.canvas}>
+		<BoardCanvas {editor} {plugins} {labels} ready={live.loaded}>
 			{#snippet around(canvas)}
 				<ContextMenu>
 					<ContextMenuTrigger bind:ref={surface}>
@@ -170,10 +223,12 @@
 					</ContextMenuContent>
 				</ContextMenu>
 			{/snippet}
-			<BoardTools {editor} {plugins} {labels} />
-		</Canvas>
+			<BoardTools {editor} {plugins} {labels} oncomment={comment} />
+		</BoardCanvas>
+		<BoardPins {editor} threads={onShapes} {surface} />
 		<!-- empty: a board with nothing on it says how it fills -->
-		{#if empty}<p class="hint">{m.board_empty()}</p>{/if}
+		{#if picturing > 0}<p class="hint" role="status">{m.picture_adding()}</p>
+		{:else if empty}<p class="hint">{m.board_empty()}</p>{/if}
 	</div>
 </LiveFrame>
 
@@ -181,27 +236,6 @@
 	.board {
 		position: relative;
 		height: 100%;
-	}
-	/* The engine lays its surface over its whole root and lets what it is given float above.
-	   Here the root is two rows: the tools, then the surface, which so begins under them (its
-	   size is the canvas's view, so what is fitted to it is never under the tools). */
-	.board :global(.kd-root) {
-		/* What the canvas takes from the page around it is the theme's, so it is one with the
-		   app; its shape colours stay its own. */
-		--kd-ground: var(--canvas-ground);
-		--kd-ink: var(--cream-ink);
-		--kd-line: var(--line-strong);
-		--kd-layer: var(--layer);
-		--kd-select: var(--color-focus);
-		--kd-font-sans: var(--font-sans);
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: auto minmax(0, 1fr);
-	}
-	.board :global(.kd-surface) {
-		position: relative;
-		inset: auto;
-		grid-row: 2;
 	}
 	.hint {
 		position: absolute;

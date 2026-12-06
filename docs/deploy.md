@@ -24,5 +24,8 @@ in `wrangler.jsonc` would keep only the error lines.
 Worker: fill `vars` and `routes` in `wrangler.jsonc`, put
 `KINDE_CLIENT_SECRET` in `.env.prod.local`, then `pnpm run deploy:worker`.
 
+For sharing by link, set the service's address on the deployment:
+`npx convex env set SHARE_URL https://…` ([sharing.md](sharing.md)).
+
 Once per deployment that already holds tiles: `npx convex run search:backfill` (their words for
 ⌘K) and `npx convex run history:backfill` (their first version). Both are safe to run again.

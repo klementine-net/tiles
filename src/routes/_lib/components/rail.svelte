@@ -5,13 +5,13 @@
 	import { useConvexClient, useQuery } from 'convex-svelte';
 	import CaretLeft from 'phosphor-svelte/lib/CaretLeft';
 	import CaretRight from 'phosphor-svelte/lib/CaretRight';
-	import FolderSimple from 'phosphor-svelte/lib/FolderSimple';
 	import GearSix from 'phosphor-svelte/lib/GearSix';
 	import House from 'phosphor-svelte/lib/House';
 	import MagnifyingGlass from 'phosphor-svelte/lib/MagnifyingGlass';
 	import Moon from 'phosphor-svelte/lib/Moon';
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import SidebarSimple from 'phosphor-svelte/lib/SidebarSimple';
+	import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
 	import Sun from 'phosphor-svelte/lib/Sun';
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import { api } from '#convex/_generated/api.js';
@@ -35,14 +35,17 @@
 	import { rail } from '../rail.svelte.js';
 	import { openSettings } from '../settings.js';
 	import RailDrop from './rail-drop.svelte';
+	import RailTileList from './rail-tile-list.svelte';
 
 	/**
 	 * The rail: the
 	 * wordmark with the key that hides the rail, the workspace, then the keys (Search opens ⌘K,
 	 * Settings its dialog) and the place Home. Below them, scrolling by themselves, the person's
-	 * pinned tiles and the workspace's projects (each a place; „+“ names a new one). At the
-	 * foot the Trash, and the account by its initial with the appearance key. A tile dragged
-	 * from a list onto a project is filed there, onto the Trash goes to the trash (rail-drop).
+	 * pinned tiles and the workspace's tiles: the way to all of them, the folders (each a place
+	 * that opens here to what is filed in it; „+“ names a new one), then the tiles filed in
+	 * none, changed last first. At the foot the Trash, and the account by its initial with the
+	 * appearance key. A tile dragged from a list or from here onto a folder is filed there, onto
+	 * the Trash goes to the trash (rail-drop).
 	 *
 	 * In the desktop window the rail is the window's own, beside the tabs (rail-acts.ts): its
 	 * places open in the tab in front (Ctrl or ⌘ click, or the middle button: in a new tab),
@@ -217,7 +220,7 @@
 			{/if}
 
 			<div class="section-head">
-				<span id="rail-projects">{m.projects_title()}</span>
+				<span id="rail-tiles">{m.rail_tiles()}</span>
 				<Button
 					variant="quiet"
 					size="icon-sm"
@@ -226,6 +229,10 @@
 					onclick={() => (naming = true)}><Plus aria-hidden="true" /></Button
 				>
 			</div>
+			{@const all = resolve('/(member)/tiles')}
+			<a class="nav-item sub" href={all} aria-current={current(all)}>
+				<SquaresFour size={16} aria-hidden="true" />{m.all_tiles_title()}
+			</a>
 			{#if projects.isLoading}
 				<!-- loading: the rows' geometry -->
 				<div class="flex flex-col gap-1.5 px-2.5 py-1" aria-hidden="true">
@@ -233,28 +240,49 @@
 					<Skeleton class="h-5 w-1/2" />
 				</div>
 			{:else if projects.error}
-				<!-- error: the projects could not be read; Home still lists every tile -->
+				<!-- error: the folders could not be read; All tiles still lists every tile -->
 				<p role="alert" class="quiet-line">{m.rail_projects_error()}</p>
-			{:else if projects.data.length === 0}
-				<!-- empty: none yet; „+“ above names the first -->
-				<p class="quiet-line">{m.rail_projects_empty()}</p>
-			{:else}
-				<!-- data: by name; each is a place, and a drop target for a dragged tile -->
-				<ul aria-labelledby="rail-projects">
+			{:else if projects.data.length > 0}
+				<!-- data: by name; each is a place, opens here to its tiles, and takes a dragged
+				     tile. None yet: no rows („+“ above names the first) -->
+				<ul aria-label={m.projects_title()}>
 					{#each projects.data as project (project.id)}
 						{@const href = resolve('/(member)/p/[id]', { id: project.id })}
+						{@const open = rail.open.includes(project.id)}
 						<li animate:glide in:arrive out:leave>
 							<RailDrop target={{ kind: 'project', id: project.id, name: project.name }}>
-								<a class="nav-item sub" {href} aria-current={current(href)}>
-									<FolderSimple size={16} aria-hidden="true" /><span class="truncate"
-										>{project.name}</span
+								<div class="nav-item sub folder">
+									<button
+										type="button"
+										class="fold"
+										aria-expanded={open}
+										aria-controls="rail-folder-{project.id}"
+										aria-label={m.rail_folder_tiles({ name: project.name })}
+										onclick={() => rail.fold(project.id)}
 									>
-								</a>
+										<CaretRight size={14} aria-hidden="true" />
+									</button>
+									<a {href} aria-current={current(href)}>
+										<span class="truncate">{project.name}</span>
+									</a>
+								</div>
 							</RailDrop>
+							{#if open}
+								<div class="filed" id="rail-folder-{project.id}">
+									<RailTileList
+										{workspaceId}
+										projectId={project.id}
+										count={12}
+										more={href}
+										{current}
+									/>
+								</div>
+							{/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
+			<RailTileList {workspaceId} count={8} more={all} {current} />
 		{/if}
 	</div>
 
@@ -364,7 +392,7 @@
 	.workspace:not(:empty) {
 		padding-bottom: 8px;
 	}
-	.nav-item {
+	.rail :global(.nav-item) {
 		width: 100%;
 		cursor: pointer;
 		text-align: left;
@@ -380,24 +408,83 @@
 		min-width: 0;
 	}
 	/* A glyph keeps its size beside a name too long for the rail. */
-	.nav-item :global(svg) {
+	.rail :global(.nav-item svg) {
 		flex: none;
 	}
-	.nav-item:hover {
+	.rail :global(.nav-item:hover) {
 		color: var(--cream-ink);
 	}
-	.nav-item:active {
+	.rail :global(.nav-item:active) {
 		background: color-mix(in oklab, var(--surface) 55%, transparent);
 	}
-	.nav-item[aria-current='page'] {
+	.rail :global(.nav-item[aria-current='page']),
+	.folder:has(a[aria-current='page']) {
 		background: var(--surface);
 		color: var(--cream-ink);
 		font-weight: 600;
 	}
-	.nav-item.sub {
+	.rail :global(.nav-item.sub) {
 		height: 30px;
 		gap: 10px;
 		font-size: 13.5px;
+	}
+	/* A folder: the key that opens it stands where a tile has its glyph, then its name, which
+	   is the way to its page. */
+	.rail .nav-item.folder {
+		padding: 0;
+		gap: 0;
+	}
+	.fold {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 100%;
+		padding: 0 0 0 0;
+		border-radius: 10px;
+		color: var(--cream-ink3);
+		cursor: pointer;
+	}
+	.fold:hover {
+		color: var(--cream-ink);
+	}
+	.fold :global(svg) {
+		transition: rotate var(--dur-quick) var(--ease-settle);
+	}
+	.fold[aria-expanded='true'] :global(svg) {
+		rotate: 90deg;
+	}
+	.fold:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: -2px;
+	}
+	.folder a {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		height: 100%;
+		padding-right: 10px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.folder a:focus-visible {
+		outline: 2px solid var(--focus-ring);
+		outline-offset: -2px;
+		border-radius: 10px;
+	}
+	/* What is filed in an open folder stands a step in. */
+	.filed {
+		padding-left: 16px;
+	}
+	.rail :global(.nav-item.more) {
+		color: var(--cream-ink3);
+		padding-left: 36px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.fold :global(svg) {
+			transition: none;
+		}
 	}
 	/* At full strength: faded, the caps' letters fell below the contrast small text needs. */
 	.caps {
@@ -405,7 +492,7 @@
 		display: flex;
 		gap: 2px;
 	}
-	/* Pinned and Projects: the part of the rail that grows, scrolling by itself. */
+	/* Pinned and Tiles: the part of the rail that grows, scrolling by itself. */
 	.lists {
 		flex: 1;
 		min-height: 0;
@@ -424,7 +511,7 @@
 		font-size: 12.5px;
 		color: var(--cream-ink3);
 	}
-	.quiet-line {
+	.rail :global(.quiet-line) {
 		padding: 2px 10px 6px;
 		font-size: 13px;
 		color: var(--cream-ink3);

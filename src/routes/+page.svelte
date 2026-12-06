@@ -7,9 +7,9 @@
 	import AccountError from '#lib/components/account-error.svelte';
 	import ArtifactList from './_lib/components/artifact-list.svelte';
 	import ArtifactListSkeleton from './_lib/components/artifact-list-skeleton.svelte';
+	import ConnectAgent from './_lib/components/connect-agent.svelte';
 	import Greeting from './_lib/components/greeting.svelte';
 	import NewBand from './_lib/components/new-band.svelte';
-	import ProjectList from './_lib/components/project-list.svelte';
 	import SignIn from './_lib/components/sign-in.svelte';
 	import { overlays } from './_lib/overlays.svelte.js';
 	import { openSettings } from './_lib/settings.js';
@@ -19,9 +19,10 @@
 
 <svelte:head><title>{m.home_title()} · {m.brand()}</title></svelte:head>
 
-<!-- Home: a greeting, then what can be started, the projects, and everything in the workspace
-     by when it changed. It has no bar: nothing stands above the greeting but, where there is no
-     rail, the two keys the rail would carry. -->
+<!-- Home: a greeting, then what can be started, the way to an agent until one has made a tile,
+     and the tiles changed last, ending in the way to all of them (the folders are the rail's,
+     and All tiles' where there is no rail). It has no bar: nothing stands above the greeting
+     but, where there is no rail, the two keys the rail would carry. -->
 {#if account.state.status === 'signed-out'}
 	<SignIn />
 {:else}
@@ -56,8 +57,8 @@
 			{@const workspaceId = account.state.workspaceId}
 			<div class="flex flex-col gap-8">
 				<NewBand {workspaceId} />
-				<ProjectList {workspaceId} />
-				<ArtifactList {workspaceId} />
+				<ConnectAgent {workspaceId} />
+				<ArtifactList {workspaceId} recent={10} />
 			</div>
 		{/if}
 	</div>

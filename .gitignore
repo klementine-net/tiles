@@ -7,6 +7,10 @@ node_modules
 .env.local
 .env.*.local
 /.wrangler
+# The sharing service (share/)
+/share/.svelte-kit
+/share/src/paraglide
+/share/.wrangler
 .dev.vars*
 /.convex
 # The self-contained server's data (server/start.ts, DATA_DIR)

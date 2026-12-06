@@ -11,7 +11,8 @@ import {
 	run,
 	startTile,
 	trashFromPage,
-	trashRow
+	trashRow,
+	writeSlide
 } from './_lib';
 
 /*
@@ -24,7 +25,7 @@ import {
 
 failOnPageErrors();
 
-const field = (dialog: Locator) => dialog.getByPlaceholder('Find a tile, a project or an action');
+const field = (dialog: Locator) => dialog.getByPlaceholder('Find a tile, a folder or an action');
 /** The open screen's own rows in ⌘K: the group under its name. */
 const here = (page: Page, heading: string) => find(page).getByRole('group', { name: heading });
 const names = async (rows: Locator) => (await rows.allTextContents()).map((text) => text.trim());
@@ -37,6 +38,13 @@ for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page']
 		const menu = `Actions for ${title}`;
 		await expect(foot.getByRole('button', { name: menu })).toBeVisible();
 		await expect(foot.getByRole('button', { name: 'Download' })).toBeEnabled();
+		// What a screen is for stands with its own tools at the top, never in the bar: a deck's
+		// „Present“. ⌘K lists it first, before what the bar offers.
+		const above = kind === 'slides' ? ['Present'] : [];
+		for (const key of above) {
+			await expect(page.getByRole('button', { name: key, exact: true })).toBeVisible();
+			await expect(foot.getByRole('button', { name: key, exact: true })).toHaveCount(0);
+		}
 
 		// The bar as a person sees it: each key's name, and what a key's menu holds.
 		const bar: { name: string; holds?: string[] }[] = [];
@@ -56,7 +64,10 @@ for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page']
 			await expect(page.getByRole('menu')).toHaveCount(0);
 		}
 		// The tile's menu is a list of actions; any other key with a menu is one action with ways.
-		const offered = bar.flatMap((key) => (key.name === menu ? key.holds! : [key.name]));
+		const offered = [
+			...above,
+			...bar.flatMap((key) => (key.name === menu ? key.holds! : [key.name]))
+		];
 		expect(offered).toContain('Download');
 		expect(offered).toContain('Move to trash');
 
@@ -106,9 +117,9 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await page.keyboard.press('Escape');
 
 	// A project to file into, and a sheet with something in it.
-	await rail(page).getByRole('button', { name: 'New project' }).click();
-	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create folder' }).click();
 	await page.waitForURL(/\/p\//);
 	const projectUrl = page.url();
 	await startTile(page, 'sheet', title);
@@ -140,7 +151,7 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	const rows = here(page, renamed).getByRole('option');
 	await here(page, renamed).getByRole('option', { name: 'Move to', exact: true }).click();
 	await expect(field(dialog)).toHaveValue('Move to ');
-	await expect(rows.filter({ hasText: 'No project' })).toHaveAttribute('aria-checked', 'true');
+	await expect(rows.filter({ hasText: 'No folder' })).toHaveAttribute('aria-checked', 'true');
 	await expect(rows.filter({ hasText: project })).toHaveAttribute('aria-checked', 'false');
 	await page.keyboard.type(`shelf ${run}`);
 	await expect(dialog.getByRole('option')).toHaveCount(1);
@@ -182,8 +193,8 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await openFind(page);
 	await expect(here(page, project).getByRole('option').first()).toBeVisible();
 	expect(await names(here(page, project).getByRole('option'))).toEqual([
-		'Rename project',
-		'Remove project'
+		'Rename folder',
+		'Remove folder'
 	]);
 	await page.keyboard.press('Escape');
 
@@ -204,9 +215,9 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(project);
 	dialog = await openFind(page);
 	await field(dialog).fill('remove');
-	await expect(dialog.getByRole('option').first()).toHaveText('Remove project');
+	await expect(dialog.getByRole('option').first()).toHaveText('Remove folder');
 	await page.keyboard.press('Enter');
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 	await page.waitForURL((url) => url.pathname === '/');
 });
 
@@ -222,7 +233,7 @@ test('from ⌘K: the show starts with the keyboard in it, and a page’s HTML op
 		.getByRole('navigation', { name: 'Slides' })
 		.getByRole('button', { name: 'Add slide' })
 		.click();
-	await page.getByLabel('Text', { exact: true }).fill('# Two');
+	await writeSlide(page, ['# Two']);
 	let dialog = await openFind(page);
 	await field(dialog).fill('present');
 	await expect(dialog.getByRole('option').first()).toHaveText('Present');

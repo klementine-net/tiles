@@ -1,0 +1,54 @@
+<script lang="ts">
+	import { Grid, type Editor, type GridLabels } from '@klementine/svelte-sheet';
+	import '@klementine/svelte-sheet/sheet.css';
+	import { m } from '#lib/paraglide/messages.js';
+
+	/** The engine's grid as a sheet shows it: in the app's words and colours. Fills its parent. */
+	let { editor, autofocus = true }: { editor: Editor; autofocus?: boolean } = $props();
+
+	/** What the grid says, in the app's language. */
+	const labels: GridLabels = {
+		grid: m.sheet_grid_label(),
+		cell: (cell, value) => m.sheet_cell_value({ cell, value }),
+		emptyCell: (cell) => m.sheet_cell_empty({ cell }),
+		invalidCell: (cell, value) => m.sheet_cell_not_taken({ cell, value }),
+		noOptions: m.sheet_no_options(),
+		resizeColumn: (column) => m.sheet_resize_column({ column })
+	};
+
+	let grid = $state<{ focus(): void } | null>(null);
+	/** Gives the grid the keys. */
+	export const focus = () => grid?.focus();
+</script>
+
+<div class="grid-room"><Grid bind:this={grid} {editor} {labels} {autofocus} /></div>
+
+<style>
+	.grid-room {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+	}
+	/* The grid is the engine's, in the app's colours: every colour it draws with is one of its
+	   own properties, set here from the theme's tokens, so it follows the app's light and dark
+	   and never the grid's own `scheme`. The one place that styles the engine's classes. */
+	.grid-room :global(.ks-root) {
+		--ks-ground: var(--surface);
+		--ks-head: var(--canvas-ground);
+		--ks-head-on: var(--cream-edge);
+		--ks-ink: var(--cream-ink);
+		--ks-ink-quiet: var(--cream-ink3);
+		--ks-line: var(--line);
+		--ks-line-strong: var(--line-strong);
+		--ks-select: var(--color-focus);
+		--ks-float: var(--shadow-float);
+		/* A small graph that rises, and one that falls: the theme's success and its signal red. */
+		--ks-up: var(--green-ink);
+		--ks-down: var(--danger-ink);
+	}
+	/* Someone's name on their cell is a caption of the app. */
+	.grid-room :global(.ks-peer-name) {
+		font-size: var(--text-caption);
+	}
+</style>

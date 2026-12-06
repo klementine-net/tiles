@@ -55,6 +55,9 @@ jobs:
       - name: Build the Worker and check its bundle (uploads nothing)
         run: pnpm build:worker && pnpm exec wrangler deploy --dry-run
 
+      - name: Build the sharing service and check its bundle (uploads nothing)
+        run: pnpm share:deploy --dry-run
+
   database:
     name: Queries against a real database
     runs-on: ubuntu-latest

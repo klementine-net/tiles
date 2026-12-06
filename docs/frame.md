@@ -12,41 +12,54 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 - **Agents:** `/mcp` (stateless Streamable HTTP), with the tools the [README](../README.md)
   lists; `/api/push` is the plain-HTTP twin of `document_write`. A push makes a new document or
   replaces one.
-- **Not built:** Agents cannot name a project or a template yet (the functions take
-  `projectId`; the tools do not pass it).
 - **Teams:** a workspace is a Kinde organisation (see [sign-in.md](sign-in.md)): built
   and tested on this side, never run against Kinde.
 
-## Home and projects
+## Home, All tiles and folders
 
-- **Pages:** Home (`/`), a project (`/p/[id]`), a tile (`/a/[id]`) and the Trash (`/trash`);
-  Settings opens over them (agent tokens, with the lines to copy for Claude Code and Codex).
-  English and German.
-- **Home** (`/`): the band (start a tile of any kind; then the workspace's
-  templates), the projects, and every artifact by when it last changed, 50 at a time („Show
-  more“, `artifacts.listPage`; `artifacts.list` keeps its newest 100 for ⌘K and for choosing
-  the sheet a table reads, and an agent's `tiles_list` reads the newest 50, `agent.list`).
-  **A project** (`/p/[id]`) has the same band, filing what it starts there, and its own list.
-  The band's kinds stand in rows of three (up to four in one row on a desk); on a phone each
-  glyph stands above its name, and what does not fill a row of three stands two to a row.
-  Under 860px the rail is hidden; Home then carries the keys that open Search and Settings,
-  at its top.
-- **Projects** are folders every member of the workspace sees (`convex/projects.ts`). An artifact
-  is filed in one project or in none. Removing a project asks first and keeps what was in it.
-- **Many projects**: Home shows two rows of them and „Show all N projects“; the rail lists
-  every one. A project's name is one line there, with the whole name on hover.
+- **Pages:** Home (`/`), All tiles (`/tiles`), a folder (`/p/[id]`), a tile (`/a/[id]`) and
+  the Trash (`/trash`); Settings opens over them (agent tokens, with the lines to copy for
+  Claude Code and Codex). English and German.
+- **Home** (`/`): the band (start a tile of any kind; then the workspace's templates), the way
+  to an agent (below), and the ten tiles changed last, ending in the way to all of them. The
+  band's kinds stand in rows of three (up to four in one row on a desk); on a phone each glyph
+  stands above its name, and what does not fill a row of three stands two to a row. Under
+  860px the rail is hidden; Home then carries the keys that open Search and Settings, at its
+  top.
+- **All tiles** (`/tiles`): every tile by when it last changed, 50 at a time („Show more“,
+  `artifacts.listPage`), all of them or one kind at a time. The kind stands in the address
+  (`?kind=sheet`), so Back and a reload keep it, and it is read from an index of its own, so a
+  page is never short of what it should hold. Where there is no rail (a narrow screen), the
+  folders stand above the list. (`artifacts.list` keeps its newest 100 for ⌘K and for
+  choosing the sheet a table reads, and an agent's `tiles_list` reads the newest 50,
+  `agent.list`.)
+- **„Connect your agent“** stands on Home, under the band, until an agent of the person's own has
+  made or changed a tile (`connectStep`, `src/routes/_lib/connect.ts`). Choosing Claude Code,
+  Codex or another agent makes a token of that name and shows what to copy: the command (or the
+  address and the header), then a first thing to ask for. The command can be shown as long as
+  the window is open; after that the section says the agent has made nothing yet and offers a
+  new one. Reading tiles leaves no trace, so an agent that only reads still counts as waiting.
+  More agents, and revoking one, are in Settings, Agents, which shows the same texts.
+- **Folders** keep tiles together; every member of the workspace sees them. A tile is filed in
+  one folder or in none. Removing a folder asks first and keeps what was in it. In the data and
+  in addresses a folder is a `project` (`convex/projects.ts`, `projectId`, `/p/[id]`,
+  `project_not_found`): the word on the screen changed, the names in code did not.
+  **A folder's page** has Home's band, filing what it starts there, and its own list.
 - **The row lists read stays calm:** a live artifact's moving part (`rev`, `recordCount`,
   `changedBy`) is its own row in `heads`, and a live write moves `artifacts.updatedAt` at most
   once a minute. Otherwise every keystroke in a sheet would re-run every open list.
+- **Not built:** Agents cannot name a folder or a template yet (the functions take
+  `projectId`; the tools do not pass it). Folders do not nest. Lists are by when a tile changed;
+  there is no other order.
 
 ## A tile's menu, status and templates
 
 - **One menu per artifact** (`src/lib/components/artifact-menu.svelte`), the same on its row and
-  on its own page: rename, move to a project, pin to the sidebar, copy its link, duplicate,
+  on its own page: rename, move to a folder, pin to the sidebar, copy its link, duplicate,
   save as template, version history, move to trash.
 - **„Move to“** in the tile menu: its sub-menu is drawn in the page's own layer
   (`artifact-menu.svelte`). Drawn inside the menu, whose surface clips (for its fading edges),
-  the list of projects would be cut off entirely. An end-to-end test files a tile by pointer
+  the list of folders would be cut off entirely. An end-to-end test files a tile by pointer
   and by keyboard. The shared menu part (klementine.ui) still clips sub-menus for any other
   caller.
 - **Status:** an artifact is `active` (in the lists), a `template` (in the band, never filed) or
@@ -57,21 +70,25 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 ## The rail
 
 - **The rail** (`src/routes/_lib/components/rail.svelte`): Search (opens ⌘K), Home, Settings, then
-  the person's **pinned** tiles and the workspace's **projects** (each a place; „+“ names a new
-  one), scrolling by themselves, and the **Trash** above the account. Its edge sets its width
+  the person's **pinned** tiles and the workspace's **tiles**, scrolling by themselves, and the
+  **Trash** above the account. Under „Tiles“ stand the way to All tiles, then the folders („+“
+  names a new one), then the tiles filed in no folder, the eight changed last, with „Show all“
+  when there are more. A folder's name is the way to its page; the key before it opens the
+  folder in place to the twelve tiles changed last in it (`rail-tile-list.svelte`). Which
+  folders stand open is kept per device, like the rail's width. Its edge sets its width
   (drag, or the arrow keys on the focused edge; double-click resets); ⌘\ or its key hides it, and
   a key at the screen's top left brings it back. Both are kept per device
   (`src/routes/_lib/rail.svelte.ts`).
-- **Drag a tile** from a list onto a project in the rail to file it, onto the Trash to trash it,
+- **Drag a tile** from a list or from the rail onto a folder in the rail to file it, onto the Trash to trash it,
   each with Undo (`src/lib/tile-drag.ts`, `rail-drop.svelte`); the tile menu stays the way that
   needs no pointer.
 
 ## ⌘K and search
 
 - **⌘K** (`quick-find.svelte`): empty, the tiles changed last, starting a tile of each kind
-  or a project, and the places; typed into, tiles by their title and by the words inside
-  them (with the words around the match), projects by name, the actions whose words match, and
-  starting a tile with what was typed as its title. On a project's page a new tile is filed
+  or a folder, and the places (Home, All tiles, the Trash, Settings); typed into, tiles by their title and by the words inside
+  them (with the words around the match), folders by name, the actions whose words match, and
+  starting a tile with what was typed as its title. On a folder's page a new tile is filed
   there. First in the list, under its name, stands what can be done with the thing the screen
   shows (see [look.md](look.md)). Enter does the first row: it is chosen again whenever the
   list changes, and while the search has not answered only the open screen's own rows count,
@@ -141,7 +158,8 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   change; the rest of a larger one follows, and a half-written tile is deleted again if a step
   fails. One file at a time; no .docx, .xlsx or Notion export.
 - **Copy link** (the tile menu): the tile's address on the clipboard. It opens for the people
-  of the tile's workspace and nobody else; a link for others (public, read-only) is not built.
+  of the tile's workspace and nobody else. For anyone else there is **Share** (off for now),
+  which makes a link to a copy ([sharing.md](sharing.md)).
 
 ## The example tile
 

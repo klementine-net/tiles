@@ -3,7 +3,6 @@
 	import { useConvexClient, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
-	import type { Anchor } from './selection.js';
 	import type { Thread } from './threads.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Avatar, AvatarFallback, avatarInitials } from '#lib/registry/ui/avatar/index.js';
@@ -22,14 +21,15 @@
 	import { userOf, type Viewer } from '#lib/viewer.js';
 	import { DRAFT, useRoom } from './room.svelte.js';
 	import NoteComposer from './note-composer.svelte';
-	import type { Note } from './note.js';
+	import type { Anchor, Note } from './note.js';
 	import NoteItem from './note-item.svelte';
 
 	/**
-	 * One thread beside the paper: its first note, its replies under a fine line, and the reply
-	 * being written. Or, with `draft`, the new thread being written on a passage. Selected, it is
-	 * the card (one step up from the ground, its fine line); otherwise it lies flat. Pressing it, or
-	 * moving the keyboard's focus into it, selects it: it pins to its passage and lights the passage.
+	 * One thread of comments, beside a document's paper or in the panel beside a tile: its first
+	 * comment, its replies under a fine line, and the reply being written. Or, with `draft`, the
+	 * new thread being written on a passage. Selected, it is the card (one step up from the
+	 * ground, its fine line); otherwise it lies flat. Pressing it, or moving the keyboard's focus
+	 * into it, selects it (a document pins it to its passage and lights the passage).
 	 */
 	let {
 		thread,
@@ -118,11 +118,13 @@
 			onconfirmdelete={() => (confirming = true)}
 		/>
 		{#if thread.detached}
-			<!-- detached: the words it marked are gone; the note says so and keeps its quote -->
+			<!-- detached: what it was on is gone; the comment says so and keeps what it quoted -->
 			<p class="detached">
-				{thread.root.anchor.exact
-					? m.note_detached_quote({ quote: thread.root.anchor.exact })
-					: m.note_detached()}
+				{thread.root.anchor
+					? thread.root.anchor.exact
+						? m.note_detached_quote({ quote: thread.root.anchor.exact })
+						: m.note_detached()
+					: m.comment_gone()}
 			</p>
 		{/if}
 		{#if thread.replies.length > 0 || room.replyingTo === thread.root.id}

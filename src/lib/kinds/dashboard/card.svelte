@@ -1,27 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import ChatCircleText from 'phosphor-svelte/lib/ChatCircleText';
 	import ArrowClockwise from 'phosphor-svelte/lib/ArrowClockwise';
 	import ArrowDown from 'phosphor-svelte/lib/ArrowDown';
-	import ArrowDownRight from 'phosphor-svelte/lib/ArrowDownRight';
 	import ArrowUp from 'phosphor-svelte/lib/ArrowUp';
-	import ArrowUpRight from 'phosphor-svelte/lib/ArrowUpRight';
 	import ChartBar from 'phosphor-svelte/lib/ChartBar';
 	import DotsThree from 'phosphor-svelte/lib/DotsThree';
 	import PencilSimple from 'phosphor-svelte/lib/PencilSimple';
 	import Table from 'phosphor-svelte/lib/Table';
 	import Trash from 'phosphor-svelte/lib/Trash';
-	import {
-		Table as DataTable,
-		TableBody,
-		TableCell,
-		TableHead,
-		TableHeader,
-		TableRow
-	} from '#lib/registry/ui/table/index.js';
-	import BarChart from '#lib/charts/bar-chart.svelte';
-	import LineChart from '#lib/charts/line-chart.svelte';
-	import { formatChange, formatFigure, formatValue } from '#lib/charts/scale.js';
-	import Sparkline from '#lib/charts/sparkline.svelte';
+	import { formatValue } from '#lib/charts/scale.js';
 	import { ago, errorText } from '#lib/i18n.js';
 	import { useTable } from '#lib/live/use-table.svelte.js';
 	import { isQuery } from '#lib/queries/sql.js';
@@ -43,9 +31,11 @@
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import { aggregateLine } from '../aggregate-words.js';
 	import { isLinked } from '../tables.js';
-	import { changeOf, foldSeries, readStat, readTable, splitTable } from './data.js';
+	import CardFigure from './card-figure.svelte';
+	import CommentPin from '#lib/comments/comment-pin.svelte';
+	import type { Note } from '#lib/comments/note.js';
+	import CardFrame from './card-frame.svelte';
 	import { cardName } from './labels.js';
-	import { renew } from '#lib/list-motion.js';
 	import { readsTable, type CardRecord, type CardWidth } from './model.js';
 	import { useAnswer } from './use-answer.svelte.js';
 
@@ -53,8 +43,9 @@
 	 * One card of a dashboard. It reads its own table (a sheet's range, followed live, or the
 	 * latest answer to its query) and resolves its own states: a card whose sheet is gone or
 	 * whose query failed says so on the card, with the way on, and the others carry on. The
-	 * card's menu holds what a person does with it: edit, run its query again, show the numbers
-	 * as a table, its width, its place, remove.
+	 * card's menu holds what a person does with it: edit, comment on it, run its query again,
+	 * show the numbers as a table, its width, its place, remove. The comments on it show as a
+	 * pin before the menu's key.
 	 */
 	let {
 		card,
@@ -62,7 +53,9 @@
 		connections,
 		first,
 		last,
+		comments = [],
 		onedit,
+		oncomment,
 		onmove,
 		onwidth,
 		onremove,
@@ -76,7 +69,11 @@
 		/** It stands first (no „Move earlier“) or last (no „Move later“). */
 		first: boolean;
 		last: boolean;
+		/** The threads' first comments that are on this card. */
+		comments?: Note[];
 		onedit: () => void;
+		/** Opens the comments on the field for a new one, about this card. */
+		oncomment: () => void;
 		onmove: (by: -1 | 1) => void;
 		onwidth: (width: CardWidth) => void;
 		onremove: () => void;
@@ -92,7 +89,6 @@
 		};
 	} = $props();
 
-	const id = $props.id();
 	const locale = getLocale();
 	const query = $derived(isQuery(card.data) ? card.data : undefined);
 	const sheetSource = useTable(() => (card.data && !isQuery(card.data) ? card.data : undefined));
@@ -141,21 +137,7 @@
 	let asTable = $state(false);
 
 	const title = $derived(card.title || cardName(card.kind));
-	const sheet = $derived(splitTable(source.table));
-	const reading = $derived(readTable(source.table));
-	const series = $derived(foldSeries(reading.series, 4, m.dash_other()));
-	const stat = $derived(readStat(source.table));
-	const change = $derived(stat?.previous ? changeOf(stat.previous.value, stat.value) : undefined);
 	const charted = $derived(card.kind === 'stat' || card.kind === 'line' || card.kind === 'bar');
-	const showTable = $derived(card.kind === 'table' || (charted && asTable));
-	/**
-	 * A number in the table. The first column names the rows, so a whole number there is
-	 * written as it is (a year is 2024, not 2,024); a table of one column holds values, not names.
-	 */
-	const shown = (value: number, column: number) =>
-		column === 0 && sheet.header.length > 1 && Number.isInteger(value)
-			? String(value)
-			: formatValue(value, locale);
 	const failure = $derived(
 		query
 			? errorText(source.code)
@@ -167,17 +149,17 @@
 	);
 </script>
 
-<article
-	class="card"
-	data-kind={card.kind}
+<CardFrame
+	kind={card.kind}
+	{title}
+	head={drag?.handle}
 	data-card={card.id}
 	data-drop={drag?.drop}
 	data-dragging={drag?.dragging || undefined}
-	aria-labelledby="{id}-title"
 	{...drag?.target}
 >
-	<header data-handle={drag ? '' : undefined} {...drag?.handle}>
-		<h2 id="{id}-title" {title}>{title}</h2>
+	{#snippet actions()}
+		<CommentPin threads={comments} />
 		<DropdownMenu>
 			<DropdownMenuTrigger>
 				{#snippet child({ props })}
@@ -195,6 +177,9 @@
 			<DropdownMenuContent side="bottom" align="end">
 				<DropdownMenuItem onSelect={onedit}>
 					<PencilSimple aria-hidden="true" />{m.action_edit()}
+				</DropdownMenuItem>
+				<DropdownMenuItem onSelect={oncomment}>
+					<ChatCircleText aria-hidden="true" />{m.action_comment()}
 				</DropdownMenuItem>
 				{#if query}
 					<DropdownMenuItem onSelect={() => void answer.refresh()} disabled={answer.running}>
@@ -237,22 +222,15 @@
 				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
-	</header>
+	{/snippet}
 
-	{#if !readsTable(card.kind)}
-		<!-- text: the words as written; none yet says how they get there -->
-		{#if card.text?.trim()}
-			<p class="text">{card.text}</p>
-		{:else}
-			<p class="hint">{m.dash_text_empty()}</p>
-		{/if}
-	{:else if source.state === 'loading'}
+	{#if readsTable(card.kind) && source.state === 'loading'}
 		<!-- loading: the sheet it reads or its query's first answer is on its way; the body keeps its height -->
-		<div class="body" aria-hidden="true"><Skeleton class="size-full" /></div>
+		<div class="body" data-kind={card.kind} aria-hidden="true"><Skeleton class="size-full" /></div>
 		{#if query}<p class="sr-only" role="status">{m.dash_query_running()}</p>{/if}
-	{:else if source.state === 'failed' && query}
+	{:else if readsTable(card.kind) && source.state === 'failed' && query}
 		<!-- failed: the query did not run or its answer could not be read; said here, with a retry -->
-		<div class="body note" role="alert">
+		<div class="body note" data-kind={card.kind} role="alert">
 			<p>{failure}</p>
 			{#if answer.code === 'query_failed' && answer.detail}
 				<p class="says">{m.dash_query_says({ words: answer.detail })}</p>
@@ -276,93 +254,25 @@
 				{/if}
 			</div>
 		</div>
-	{:else if source.state === 'failed'}
+	{:else if readsTable(card.kind) && source.state === 'failed'}
 		<!-- failed: the sheet could not be read; said here, with the way to point it elsewhere -->
-		<div class="body note" role="alert">
+		<div class="body note" data-kind={card.kind} role="alert">
 			<p>{failure}</p>
 			<Button size="xs" variant="secondary" onclick={onedit}>{m.dash_choose_numbers()}</Button>
 		</div>
-	{:else if sheet.body.length === 0}
-		<!-- empty: a table with no rows under its column names -->
-		<div class="body note">
-			<p>
-				{query
-					? m.dash_query_empty()
-					: isLinked(card.data)
-						? m.dash_range_empty()
-						: m.dash_rows_empty()}
-			</p>
-		</div>
-	{:else if showTable}
-		<!-- data, as a table -->
-		<!-- Taller than the card allows, it scrolls, and a region that scrolls takes the focus so a
-		     keyboard reaches what is cut off. Sideways the table part scrolls itself. -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div class="rows" role="region" aria-label={title} tabindex="0">
-			<DataTable regionLabel={m.dash_table_sideways({ title })}>
-				<TableHeader>
-					<TableRow>
-						{#each sheet.header as name, c (c)}
-							<TableHead scope="col" sticky={c === 0} class={c > 0 ? 'text-right' : undefined}
-								>{name}</TableHead
-							>
-						{/each}
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{#each sheet.body as row, r (r)}
-						<TableRow>
-							{#each row as cell, c (c)}
-								<!-- The first column names the row and stays in view sideways; a very long name
-								     is cut there (its whole text is its title), or it would cover the numbers. -->
-								<TableCell
-									sticky={c === 0}
-									class={c > 0 ? 'text-right' : 'max-w-56 truncate'}
-									title={c === 0 && typeof cell === 'string' ? cell : undefined}
-									>{typeof cell === 'number' ? shown(cell, c) : (cell ?? '')}</TableCell
-								>
-							{/each}
-						</TableRow>
-					{/each}
-				</TableBody>
-			</DataTable>
-		</div>
-	{:else if series.length === 0 || (card.kind === 'stat' && !stat)}
-		<!-- no numbers: rows, but no column that holds only numbers -->
-		<div class="body note"><p>{m.dash_no_numbers()}</p></div>
-	{:else if card.kind === 'stat' && stat}
-		<!-- data: the latest value, where it came from, and the line that led to it -->
-		<div class="stat">
-			<div class="figure">
-				{#key stat.value}
-					<p class="value" in:renew>{formatFigure(stat.value, locale)}</p>
-				{/key}
-				<p class="meta">
-					{#if change !== undefined && stat.previous}
-						<span class="change">
-							{#if change > 0}<ArrowUpRight
-									aria-hidden="true"
-								/>{:else if change < 0}<ArrowDownRight aria-hidden="true" />{/if}{formatChange(
-								change,
-								locale
-							)}
-						</span>
-						{stat.previous.label
-							? m.dash_since({ label: stat.previous.label })
-							: m.dash_since_before()}
-					{:else}
-						{[stat.name, stat.label].filter(Boolean).join(' · ')}
-					{/if}
-				</p>
-			</div>
-			{#if stat.trend.filter((v) => v !== null).length > 2}
-				<div class="trend"><Sparkline values={stat.trend} /></div>
-			{/if}
-		</div>
-	{:else if card.kind === 'line'}
-		<LineChart label={title} labels={reading.labels} {series} />
 	{:else}
-		<BarChart label={title} labels={reading.labels} {series} />
+		<CardFigure
+			kind={card.kind}
+			{title}
+			text={card.text}
+			table={source.table}
+			{asTable}
+			empty={query
+				? m.dash_query_empty()
+				: isLinked(card.data)
+					? m.dash_range_empty()
+					: m.dash_rows_empty()}
+		/>
 	{/if}
 
 	{#if query && connections.has(query.connection)}
@@ -401,69 +311,13 @@
 			</p>
 		{/if}
 	{/if}
-</article>
+</CardFrame>
 
 <style>
-	.card {
-		--chart-surface: var(--surface);
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		padding: 16px 18px 18px;
-		border-radius: 16px;
-		background: var(--surface);
-		box-shadow: var(--shadow-line);
-	}
-	header {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 32px;
-		margin-bottom: 10px;
-	}
-	/* The head is what the pointer takes to drag the card to another place. */
-	header[data-handle] {
-		cursor: grab;
-	}
-	.card[data-dragging] {
-		opacity: 0.4;
-	}
-	/* Where a dragged card would land: a line on that side of the one under the pointer. */
-	.card[data-drop]::after {
-		content: '';
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		width: 2px;
-		border-radius: 2px;
-		background: var(--focus-ring);
-	}
-	.card[data-drop='before']::after {
-		left: -7px;
-	}
-	.card[data-drop='after']::after {
-		right: -7px;
-	}
-	h2 {
-		flex: 1;
-		min-width: 0;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		color: var(--cream-ink2);
-		font-size: var(--text-label);
-		font-weight: 500;
-	}
-	/* The menu key sits in the card's corner, a little outside the text edge. */
-	header :global(.menu) {
-		margin-right: -6px;
-	}
 	.body {
 		height: 208px;
 	}
-	.card[data-kind='stat'] .body {
+	.body[data-kind='stat'] {
 		height: 76px;
 	}
 	.note {
@@ -475,8 +329,7 @@
 		color: var(--cream-ink2);
 		font-size: var(--text-label);
 	}
-	.note p,
-	.hint {
+	.note p {
 		margin: 0;
 		max-width: 34rem;
 	}
@@ -492,91 +345,7 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
-	.hint {
-		color: var(--cream-ink3);
-		font-size: var(--text-label);
-	}
-	.text {
-		margin: 0;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
-		color: var(--cream-ink);
-		font-size: var(--text-body);
-		line-height: 1.5;
-	}
-	.stat {
-		display: flex;
-		align-items: flex-end;
-		gap: 16px;
-		min-height: 76px;
-	}
-	.figure {
-		min-width: 0;
-	}
-	.value {
-		margin: 0;
-		color: var(--cream-ink);
-		font-size: var(--text-numeral-large);
-		font-weight: 600;
-		letter-spacing: -0.03em;
-		line-height: 1.1;
-		overflow-wrap: anywhere;
-	}
-	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0 6px;
-		margin: 6px 0 0;
-		color: var(--cream-ink2);
-		font-size: var(--text-caption);
-	}
-	.change {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		color: var(--cream-ink);
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
-	}
-	.change :global(svg) {
-		width: 14px;
-		height: 14px;
-	}
-	.trend {
-		flex: 1;
-		min-width: 60px;
-		max-width: 180px;
-		margin-left: auto;
-	}
-	/* Not named `table`: Tailwind has a utility of that name, and the box would become one. */
-	.rows {
-		--table-surface: var(--surface);
-		/* Ten rows show; a longer table scrolls in its card. */
-		max-height: 460px;
-		overflow-y: auto;
-		margin: 0 -12px;
-		border-radius: 8px;
-	}
-	.rows:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
-	}
-	/* Under the card's body, at the foot when the row made the card taller. */
-	.from {
-		margin: auto 0 0;
-		padding-top: 12px;
-		color: var(--cream-ink3);
-		font-size: var(--text-caption);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.cut {
-		margin: 2px 0 0;
-		color: var(--cream-ink3);
-		font-size: var(--text-caption);
-	}
+	/* Where the numbers come from, as a link to it (the line itself is the frame's). */
 	.from a {
 		color: var(--cream-ink2);
 		text-decoration: underline;

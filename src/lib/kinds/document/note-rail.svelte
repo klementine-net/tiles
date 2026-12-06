@@ -3,11 +3,11 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import { railLayout } from './rail-layout.js';
 	import type { Anchor } from './selection.js';
-	import type { Thread } from './threads.js';
+	import type { Thread } from '#lib/comments/threads.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { DRAFT, useRoom } from './room.svelte.js';
-	import type { Note } from './note.js';
-	import ThreadCard from './thread-card.svelte';
+	import { DRAFT, useRoom } from '#lib/comments/room.svelte.js';
+	import type { PassageNote as Note } from '#lib/comments/note.js';
+	import ThreadCard from '#lib/comments/thread-card.svelte';
 
 	/**
 	 * The margin beside the paper: every thread at the height of its passage,
@@ -104,7 +104,7 @@
 	class="rail"
 	data-settled={settled || undefined}
 	style:min-height="{height}px"
-	aria-label={m.notes_label()}
+	aria-label={m.notes_margin()}
 >
 	{#each threads as thread (thread.root.id)}
 		{@const place = layout.get(thread.root.id)}

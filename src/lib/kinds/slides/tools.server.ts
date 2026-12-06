@@ -13,7 +13,7 @@ import { baseRevOf, createLive, editLive, readLive, type StoredRecord } from '#l
  */
 
 const SLIDE =
-	'A slide is written as Markdown, and its layout follows from what is written: a heading alone (with at most one line under it) is a title slide, one quote ("> …") is a statement, a heading with bullets or paragraphs is a content slide. Keep a slide short: one heading and a few bullets. Never put a line that is "---" inside a slide (that line separates slides in a deck file).';
+	'A slide is written as Markdown, and its layout follows from what is written: a heading alone (with at most one line under it) is a title slide, one quote ("> …") is a statement, a heading with bullets or paragraphs is a content slide. A picture (`![what it shows](picture:…)`, with the reference picture_add answers) stands beside the words; under a heading alone, or by itself, it takes the slide. Keep a slide short: one heading and a few bullets. Never put a line that is "---" inside a slide (that line separates slides in a deck file).';
 
 const DATA =
 	'A slide can show one table or chart under its heading: `data` is { "as": "table" | "bar" | "line" } with either "sheet" (the artifactId of a sheet in the same workspace, and optionally "range" like "A1:C5"), which the slide follows live as the sheet changes, or "rows" (a table the slide carries itself: a list of rows, each a list of numbers, text or null). The first row names the columns and the first column holds the labels; every further column of numbers is a series.';
@@ -238,4 +238,8 @@ function callSlidesTool(
 	return undefined;
 }
 
-export const slidesTools: KindTools = { tools: SLIDES_TOOLS, call: callSlidesTool };
+export const slidesTools: KindTools = {
+	tools: SLIDES_TOOLS,
+	pictures: true,
+	call: callSlidesTool
+};

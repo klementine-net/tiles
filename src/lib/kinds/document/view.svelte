@@ -10,10 +10,13 @@
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { bringPictures } from '#lib/pictures/files.js';
+	import { usePictureSrc } from '#lib/pictures/src.js';
+	import { usePictures } from '#lib/pictures/use-pictures.js';
 	import { ScrollArea } from '#lib/registry/ui/scroll-area/index.js';
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import { downloadFile, fileName } from '#lib/live/download.js';
-	import { blocksToMarkdown } from './serialize.ts';
+	import { documentFile } from './serialize.ts';
 	import { createShortcuts } from '#lib/shell/shortcuts.svelte.js';
 	import type { Editor as TipTap } from '@tiptap/core';
 	import { relocate } from './anchors.ts';
@@ -30,14 +33,16 @@
 	import { segment, type MarkNote } from './segments.ts';
 	import { hueOf } from '#lib/live/presence.svelte.js';
 	import { blocksToProse, type ProseNode } from './prose.ts';
-	import type { Note } from './note.js';
+	import type { PassageNote as Note } from '#lib/comments/note.js';
 	import { placedBlocks, type BlockRecord } from './records.ts';
-	import { DRAFT, provideRoom } from './room.svelte.js';
+	import { DRAFT, useRoom } from '#lib/comments/room.svelte.js';
+	import { pictureNode, putPictures } from './picture-node.ts';
+	import { pictureWords } from './picture-words.js';
 	import { passageOf } from './selection.js';
 	import { documentSync } from './sync-rules.ts';
-	import { threadsOf, type Thread } from './threads.js';
+	import { threadsOf, type Thread } from '#lib/comments/threads.js';
 	import NoteRail from './note-rail.svelte';
-	import ThreadCard from './thread-card.svelte';
+	import ThreadCard from '#lib/comments/thread-card.svelte';
 
 	/**
 	 * One document as a review room: the paper reads down in the
@@ -54,7 +59,7 @@
 	 */
 	let { id }: { id: string } = $props();
 
-	const room = provideRoom();
+	const room = useRoom();
 	const store = new Store<BlockRecord>();
 	let changes = $state(0);
 	$effect(() => store.listen(() => changes++));
@@ -69,7 +74,11 @@
 	// gone is detached and goes last.
 	const threads = $derived.by(() => {
 		const byId = new Map(blocks.map((b, i) => [b.id, { block: b, index: i }]));
-		return threadsOf<Note>(notes.data ?? [])
+		// The margin shows the threads on a passage; one on the whole document is the panel's.
+		const onPassages = (notes.data ?? []).flatMap((note): Note[] =>
+			note.anchor ? [{ ...note, anchor: note.anchor }] : []
+		);
+		return threadsOf<Note>(onPassages)
 			.map((thread) => {
 				const found = byId.get(thread.root.anchor.blockId);
 				const at = relocate(thread.root.anchor, found?.block);
@@ -123,7 +132,26 @@
 	const taken = takenBlocks();
 	const carets = peerCarets();
 	const passages = notePassages();
-	const extensions = [blockIds(), taken.extension, carets.extension, passages.extension];
+	const pictures = usePictures(() => live.head?.workspaceId);
+	const src = usePictureSrc();
+	const picturing = { src, words: pictureWords(), add: pictures.add, failed: pictures.failed };
+	const extensions = [
+		blockIds(),
+		taken.extension,
+		carets.extension,
+		passages.extension,
+		pictureNode(picturing)
+	];
+	/** The person chooses files; they go in where the caret was. */
+	async function addPictures() {
+		const bound = editor;
+		if (!bound) return;
+		const at = bound.state.selection.to;
+		const files = await pictures.choose();
+		if (files.length === 0 || bound.isDestroyed) return;
+		bound.commands.focus();
+		await putPictures(bound.view, files, picturing, at);
+	}
 
 	$effect(() => {
 		if (!editor) return;
@@ -265,10 +293,15 @@
 	const artifactId = $derived(live.head?.id as Id<'artifacts'> | undefined);
 
 	/** The document as Markdown, as it is on this screen right now: its title as the first heading. */
-	function download() {
+	async function download() {
 		const title = live.head?.title ?? m.kind_document();
-		const text = `# ${title}\n\n${blocksToMarkdown(blocks)}`;
-		downloadFile(`${fileName(title, 'document')}.md`, text, 'text/markdown');
+		const now = blocks;
+		const files = await bringPictures(JSON.stringify(now), src);
+		downloadFile(
+			`${fileName(title, 'document')}.md`,
+			documentFile(title, now, files),
+			'text/markdown'
+		);
 	}
 </script>
 
@@ -280,14 +313,19 @@
 >
 	{#snippet tools()}
 		<!-- the paper's tools, flat in the tile's head -->
-		<FormatBar {editor} canNote={!!room.pending} onnote={addNote} />
+		<FormatBar
+			{editor}
+			canNote={!!room.pending}
+			onnote={addNote}
+			onpicture={() => void addPictures()}
+		/>
 	{/snippet}
 	{#snippet actions()}
 		<TileAction
 			id="download"
 			label={m.action_download()}
 			icon={DownloadSimple}
-			onselect={download}
+			onselect={() => void download()}
 			disabled={!live.loaded}
 		/>
 	{/snippet}
@@ -316,6 +354,7 @@
 									value={start}
 									bind:editor
 									{extensions}
+									onpicture={() => void addPictures()}
 									placeholder={m.doc_writer_placeholder()}
 									aria-label={m.doc_writer_label()}
 									contentClass="min-h-64"
@@ -335,7 +374,7 @@
 						<NoteRail {paper} {threads} draft={room.draft} {artifactId} />
 					{:else if artifactId && !wide && hasMargin}
 						<!-- narrow: the threads follow the paper, in reading order -->
-						<section class="list" aria-label={m.notes_label()}>
+						<section class="list" aria-label={m.notes_margin()}>
 							{#if room.draft}<ThreadCard draft={room.draft} {artifactId} />{/if}
 							{#each threads as thread (thread.root.id)}
 								<ThreadCard {thread} {artifactId} />

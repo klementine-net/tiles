@@ -1,7 +1,7 @@
 # Documents
 
-How a document is saved, how the paper edits it live in the browser, the notes in its margin,
-what agents do with it, and what was checked. The code is in `src/lib/kinds/document/`.
+How a document is saved, how the paper edits it live in the browser, the comments in its
+margin, what agents do with it, and what was checked. The code is in `src/lib/kinds/document/`.
 
 ## Saved paragraph by paragraph
 
@@ -11,7 +11,7 @@ paragraphs without touching each other's; two typing in the same paragraph at th
 can lose words (the later write wins).
 
 - **Records** (`src/lib/kinds/document/records.ts`): one per block (paragraph, heading, quote,
-  list item, code, rule, table row): `{ id, type: 'block', order, block }`. `order` is a
+  list item, code, rule, table row, picture): `{ id, type: 'block', order, block }`. `order` is a
   fractional key (`fractional-indexing`, as `@klementine/svelte-draw` uses), ties broken by id. A
   block keeps its id for life; new blocks get random ids.
 - **Markdown both ways**: `markdown.ts` reads it, `serialize.ts` writes it. Round trip is the
@@ -57,26 +57,30 @@ can lose words (the later write wins).
   passages) are fed in by one helper (`fed`): nothing is dispatched when nothing changed, and
   nothing while a character is being composed.
 
-## Notes in the margin
+## Comments in the margin
 
-The paper stands in the middle, its threads in the margin beside it at the height of their
+A document's comments are the ones every kind has ([comments.md](comments.md): numbers, an
+agent's answers, the panel beside the tile), and a document has a place of its own for them
+besides: the paper stands in the middle, its threads on passages in the margin beside it at the height of their
 passages (the selected one pinned there, the others yielding:
 `src/lib/kinds/document/rail-layout.ts`, measured from the marks' boxes), paper and margin in
-one scroll area. Select words and the tools above the paper offer „Add note“ (or ⌘⌥M); the
-thread starts in the margin. Threads have replies, Resolve / Reopen, and Edit / Delete on your own
+one scroll area. Select words and the tools above the paper offer „Add comment“ (or ⌘⌥M); the
+thread starts in the margin. A comment on the whole document is written in the panel and
+stands only there. Threads have replies, Resolve / Reopen, and Edit / Delete on your own
 notes (deleting a thread with replies asks first). Below the width the margin needs, the threads
 follow the paper as a list. Convex: `notes.list`, `notes.add` (a thread or, with `parentId`, a
 reply), `notes.update`, `notes.remove`, `notes.setState`; the agent's `document_notes` nests
-replies in their threads.
+replies in their threads, and `comments_read` and `comment_answer` are the tools for comments
+on every kind.
 
-- **Notes** keep their block's id and the words they mark. The screen finds the passage again
+- **Comments on a passage** keep their block's id and the words they mark. The screen finds the passage again
   in the block as it is now (`anchors.ts`: the words, then the most matching context); a note
   whose words are gone is **detached** and says so with its quote, and re-attaches when the words
   come back. A note that carries a `versionId` (`convex/schema.ts`) is kept and is not shown.
-- **Notes in the editor:** the editor marks the threads' passages (`notePassages`,
+- **In the editor:** the editor marks the threads' passages (`notePassages`,
   `mark[data-notes]`, the butter wash), the margin stands beside it, a press on a passage selects
-  its thread, and replying and resolving work there. A new note starts from words selected in
-  the editor: „Add note“ among the tools above the paper (a ToolbarButton at the end of
+  its thread, and replying and resolving work there. A new comment starts from words selected in
+  the editor: „Add comment“ among the tools above the paper (a ToolbarButton at the end of
   `format-bar.svelte`'s row) or ⌘⌥M (Ctrl+Alt+M). Positions in a
   block's text and in the editor are mapped by `text-offsets.ts` (a line break counts one,
   tested).
@@ -87,7 +91,7 @@ replies in their threads.
 `document_edit` replaces, inserts or removes single blocks by id (`block_not_found` for an
 unknown one); `document_write` publishes, or replaces a whole document keeping ids. Both writes
 take `baseRev` and refuse with `changed_since_read` only when a block they would write changed
-since. `document_notes` puts threads in reading order and marks detached ones.
+since. `document_notes` puts the threads on passages in reading order and marks detached ones.
 
 ## Download
 
@@ -101,10 +105,11 @@ Download gives `<title>.md`: the title as a heading, then the blocks as Markdown
   paragraph free; bold, a list change and freeing), carets both ways, pointers both ways, notes
   in the editor (marks, selecting, starting a note).
 - **Not checked:** two signed-in people in two browsers waits on Kinde. Paste and to-do toggles
-  are not tried in the browser. No test presses „Add note“ among the tools above the paper
-  (`e2e/format.e2e.ts` covers the block type, bold, a link and a list there).
+  are not tried in the browser. (`e2e/kinds.e2e.ts` starts two comments from „Add comment“ among
+  the tools above the paper; `e2e/format.e2e.ts` covers the block type, bold on and off, a
+  link and a list there.)
 
 ## Not built yet
 
-On purpose: agent replies and suggestions in the margin („Replace X with Y“ with accept and
-reject), version diffs, guest reviewers, billing.
+On purpose: an agent's suggestions in the margin („Replace X with Y“ with accept and reject),
+version diffs, guest reviewers, billing.

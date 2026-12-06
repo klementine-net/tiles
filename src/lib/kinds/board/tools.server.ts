@@ -1,14 +1,12 @@
-import {
-	ALIGNS,
-	COLORS,
-	FILLS,
-	FONTS,
-	LOOKS,
-	SIZES,
-	type ShapeRecord
-} from '@klementine/svelte-draw/core';
+import { ALIGNS, COLORS, FILLS, FONTS, LOOKS, SIZES } from '@klementine/svelte-draw/core';
 import type { Id } from '#convex/_generated/dataModel.js';
-import { boardEditor, parseBoardFile, SCHEMA_VERSION, toBoardFile } from './format.js';
+import {
+	boardEditor,
+	parseBoardFile,
+	SCHEMA_VERSION,
+	toBoardFile,
+	type BoardRecord
+} from './format.js';
 import { applyOps, describeShapes, SIMPLE_TYPES } from './shapes.js';
 import { AgentError, str, type KindTools, type Tool } from '#lib/server/agent-core.js';
 import { baseRevOf, createLive, editLive, readLive, type StoredRecord } from '#lib/server/live.js';
@@ -31,7 +29,7 @@ const SHAPE_SCHEMA = {
 			type: 'string',
 			enum: [...SIMPLE_TYPES],
 			description:
-				'A closed outline (rectangle, ellipse, diamond, …), text, note (a sticky note), line, arrow or frame.'
+				'A closed outline (rectangle, ellipse, diamond, …), text, note (a sticky note), line, arrow, frame or picture.'
 		},
 		x: {
 			type: 'number',
@@ -44,7 +42,16 @@ const SHAPE_SCHEMA = {
 		y2: { type: 'number' },
 		from: { type: 'string', description: 'Lines only: id of the shape the start attaches to.' },
 		to: { type: 'string', description: 'Lines only: id of the shape the end attaches to.' },
-		text: { type: 'string', description: 'The words in the shape or on the line; a frame’s name.' },
+		text: {
+			type: 'string',
+			description:
+				'The words in the shape or on the line; a frame’s name; what a picture shows, in words.'
+		},
+		picture: {
+			type: 'string',
+			description:
+				'Pictures only: the reference picture_add answered. `w` or `h` alone keeps its proportions.'
+		},
 		parent: { type: 'string', description: 'Id of the frame the shape sits in.' },
 		color: { type: 'string', enum: [...COLORS] },
 		fill: { type: 'string', enum: [...FILLS] },
@@ -122,16 +129,16 @@ const BOARD_TOOLS: Tool[] = [
 	}
 ];
 
-const toInput = (shape: ShapeRecord) => ({ id: shape.id, json: JSON.stringify(shape) });
+const toInput = (record: BoardRecord) => ({ id: record.id, json: JSON.stringify(record) });
 
-/** An editor with no screen on the board's stored shapes. */
+/** An editor with no screen on the board's stored records. */
 function editorOn(records: StoredRecord[]) {
-	return boardEditor(records.map((r) => JSON.parse(r.json) as ShapeRecord));
+	return boardEditor(records.map((r) => JSON.parse(r.json) as BoardRecord));
 }
 
 async function boardCreate(args: Record<string, unknown>, token: string, origin: string) {
 	const context = args.context === undefined ? undefined : str(args.context, 'context');
-	let shapes: ShapeRecord[];
+	let records: BoardRecord[];
 	let added: string[] | undefined;
 	let fileTitle: string | undefined;
 	if (args.file !== undefined) {
@@ -139,11 +146,11 @@ async function boardCreate(args: Record<string, unknown>, token: string, origin:
 			throw new AgentError('argument_invalid', 'Pass `shapes` or `file`, not both.');
 		}
 		const file = parseBoardFile(args.file);
-		shapes = file.shapes;
+		records = [...file.assets, ...file.shapes];
 		fileTitle = file.title;
 	} else {
 		const result = applyOps(boardEditor(), { add: args.shapes });
-		shapes = result.put;
+		records = result.put;
 		added = result.added;
 	}
 	const title = args.title === undefined && fileTitle ? fileTitle : str(args.title, 'title');
@@ -152,13 +159,13 @@ async function boardCreate(args: Record<string, unknown>, token: string, origin:
 		kind: 'board',
 		title,
 		context,
-		records: shapes.map(toInput),
+		records: records.map(toInput),
 		schema: SCHEMA_VERSION
 	});
 	return {
 		artifactId: created.artifactId,
 		rev: created.rev,
-		shapeCount: shapes.length,
+		shapeCount: records.filter(({ type }) => type === 'shape').length,
 		...(added ? { ids: added } : {}),
 		url: `${origin}/a/${created.artifactId}`,
 		note: 'Give this URL to the user. Keep artifactId and rev for board_read and board_edit.'
@@ -222,4 +229,4 @@ function callBoardTool(
 	return undefined;
 }
 
-export const boardTools: KindTools = { tools: BOARD_TOOLS, call: callBoardTool };
+export const boardTools: KindTools = { tools: BOARD_TOOLS, pictures: true, call: callBoardTool };

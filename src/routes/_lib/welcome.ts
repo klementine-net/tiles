@@ -28,7 +28,7 @@ export function welcomeMarkdown(): string {
 		]),
 		`## ${m.welcome_agent_heading()}`,
 		steps([
-			m.welcome_agent_token({ settings: m.nav_settings(), agents: m.tokens_title() }),
+			m.welcome_agent_token({ home, connect: m.connect_title() }),
 			m.welcome_agent_connect(),
 			m.welcome_agent_ask({ home })
 		]),

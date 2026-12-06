@@ -84,7 +84,7 @@ a new kind is checked there without a line of its own.
   id asks for until their next arrival. The hue fills their face in the bar (its wash, initials
   in its ink; faces overlap a little), and colours their caret line and name tab, the
   paragraph they hold, their pointer and pick outline on a board, and their cells in a sheet,
-  and their notes there (`notes.list` gives each author their hue in that tile; the note being
-  written asks `presence.hue`): one person, one colour on a screen. Where no tile is in view
+  and their comments there (`notes.list` gives each author their hue in that tile; the comment
+  being written asks `presence.hue`): one person, one colour on a screen. Where no tile is in view
   (Settings), a person shows the hue their id asks for (`ownHue`). The account key in the rail
   stays the cream block. `convex/lib/hues.ts` holds the lookup.

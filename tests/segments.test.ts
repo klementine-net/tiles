@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { segment } from '../src/lib/kinds/document/segments.ts';
-import { threadsOf } from '../src/lib/kinds/document/threads.ts';
+import { threadsOf } from '../src/lib/comments/threads.ts';
 import type { Block } from '../src/lib/kinds/document/blocks.ts';
 
 const block: Block = {

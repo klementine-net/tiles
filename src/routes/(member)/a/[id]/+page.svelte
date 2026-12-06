@@ -9,9 +9,11 @@
 	import { codeOf, errorText } from '#lib/i18n.js';
 	import { KIND, type Kind } from '#lib/kinds/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { provideRoom } from '#lib/comments/room.svelte.js';
 	import { providePlace } from '#lib/place.svelte.js';
 	import { provideSidePanel } from '#lib/side-panel.svelte.js';
 	import { onMount } from 'svelte';
+	import CommentsPanel from './_lib/components/comments-panel.svelte';
 	import HistoryPanel from './_lib/components/history-panel.svelte';
 	import InfoPanel from './_lib/components/info-panel.svelte';
 	import {
@@ -22,7 +24,7 @@
 		EmptyTitle
 	} from '#lib/registry/ui/empty/index.js';
 
-	// One artifact, with the panel beside it (Info or History). What kind it is decides its screen (a document's paper, a board's canvas, a
+	// One artifact, with the panel beside it (Comments, Info or History). What kind it is decides its screen (a document's paper, a board's canvas, a
 	// sheet's grid); the kind brings that screen, this page only finds it (src/lib/kinds).
 	const id = $derived(page.params.id!);
 	const head = useQuery(api.artifacts.head, () => ({ artifactId: id }));
@@ -44,6 +46,13 @@
 	});
 	const panel = provideSidePanel();
 	onMount(() => panel.load());
+	// The comments' state, shared by the kind's screen (what it points at, its pins) and the
+	// panel beside it. A fresh one per artifact: another tile's selection means nothing here.
+	const room = provideRoom();
+	$effect(() => {
+		void id;
+		room.reset();
+	});
 	providePlace({
 		get trail() {
 			return trail;
@@ -56,7 +65,8 @@
 					workspaceId: h.workspaceId,
 					title: h.title,
 					projectId: h.project?.id,
-					template: h.template
+					template: h.template,
+					openNotes: h.openNoteCount
 				}
 			);
 		}
@@ -100,7 +110,9 @@
 			<div class="tile">
 				{#key id}<View {id} />{/key}
 			</div>
-			{#if panel.view === 'info'}
+			{#if panel.view === 'comments'}
+				<CommentsPanel {id} title={head.data.title} onclose={() => panel.show(null)} />
+			{:else if panel.view === 'info'}
 				<InfoPanel {id} project={head.data.project} onclose={() => panel.show(null)} />
 			{:else if panel.view === 'history'}
 				<HistoryPanel {id} onclose={() => panel.show(null)} />

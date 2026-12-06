@@ -15,6 +15,8 @@ export type Place = {
 				title: string;
 				projectId?: Id<'projects'>;
 				template: boolean;
+				/** How many threads of comments on it are open. */
+				openNotes: number;
 		  }
 		| undefined;
 };

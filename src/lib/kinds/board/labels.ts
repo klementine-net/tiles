@@ -9,6 +9,7 @@ import {
 	type SizeName,
 	type VAlignName
 } from '@klementine/svelte-draw';
+import Image from 'phosphor-svelte/lib/Image';
 import { pickPlugins } from './plugins.js';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -236,6 +237,9 @@ export function boardPlugins(): DrawSveltePlugin[] {
 			...item,
 			// A tool this file does not know keeps the engine's own name.
 			label: TOOL_NAMES[item.tool]?.() ?? item.label
-		}))
+		})),
+		actions: plugin.actions?.map((action) =>
+			action.id === 'image' ? { ...action, label: m.picture_add(), icon: Image } : action
+		)
 	}));
 }

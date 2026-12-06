@@ -41,6 +41,14 @@ export function examplePage(words: ExampleWords): string {
 	#list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 	#list .done span { color: var(--ink-3); }
 	#empty { margin-top: 20px; }
+	/* A phone: words first, what can be pressed under them on a row of its own. */
+	@media (max-width: 30rem) {
+		#add { flex-direction: column; align-items: stretch; }
+		#list li { flex-wrap: wrap; padding: 12px 16px; }
+		#list span { flex-basis: 60%; }
+		#list small { flex: 1 0 100%; }
+		#list button { flex: 1 0 100%; }
+	}
 </style>
 
 <script>

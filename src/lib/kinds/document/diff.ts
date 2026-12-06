@@ -20,7 +20,14 @@ import {
 
 /** What a block looks like, without its id: two blocks with the same signature are the same. */
 const signature = (b: Block) =>
-	JSON.stringify([b.type, b.level ?? null, b.ordered ?? null, b.lang ?? null, b.runs]);
+	JSON.stringify([
+		b.type,
+		b.level ?? null,
+		b.ordered ?? null,
+		b.lang ?? null,
+		b.picture ?? null,
+		b.runs
+	]);
 
 /** Index pairs (i in a, j in b) of a longest common subsequence of equal signatures. */
 function commonPairs(a: string[], b: string[]): [number, number][] {

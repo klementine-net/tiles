@@ -2,6 +2,7 @@
 	import ArrowUUpLeft from 'phosphor-svelte/lib/ArrowUUpLeft';
 	import ArrowUUpRight from 'phosphor-svelte/lib/ArrowUUpRight';
 	import CaretDown from 'phosphor-svelte/lib/CaretDown';
+	import ChatCircleText from 'phosphor-svelte/lib/ChatCircleText';
 	import {
 		DEFAULT_STYLE,
 		type DrawSveltePlugin,
@@ -25,6 +26,7 @@
 		ToolbarGroupItem,
 		ToolbarSeparator
 	} from '#lib/registry/ui/toolbar/index.js';
+	import { m } from '#lib/paraglide/messages.js';
 	import { TooltipProvider } from '#lib/registry/ui/tooltip/index.js';
 	import ToolHint from '../../components/tool-hint.svelte';
 	import type { BoardLabels } from './labels.js';
@@ -48,11 +50,14 @@
 	let {
 		editor,
 		plugins,
-		labels
+		labels,
+		oncomment
 	}: {
 		editor: Editor;
 		plugins: DrawSveltePlugin[];
 		labels: BoardLabels;
+		/** Opens the comments on the field for a new one: on the picked shape, else the board. */
+		oncomment: () => void;
 	} = $props();
 
 	const FLAT = 'rounded-none bg-transparent p-0 shadow-none';
@@ -213,8 +218,22 @@
 						</ToolbarButton>
 					{/snippet}
 				</PopoverTrigger>
+				<ToolbarSeparator />
+				<!-- a comment on the picked shape, or on the board when none is picked -->
+				<ToolHint label={m.action_add_note()}>
+					{#snippet control(props)}
+						<ToolbarButton
+							{...props}
+							size="icon"
+							aria-label={m.action_add_note()}
+							onclick={oncomment}
+						>
+							<ChatCircleText aria-hidden="true" />
+						</ToolbarButton>
+					{/snippet}
+				</ToolHint>
 			</Toolbar>
-			<ZoomControl {editor} {labels} class="{FLAT} ms-auto" />
+			<ZoomControl {editor} {labels} class="ms-auto" />
 		</div>
 		<!-- The panel stays inside the canvas's root (no portal): the engine's colours are named
 		     there, and the keys pressed in it still reach the canvas. It brings its own surface,

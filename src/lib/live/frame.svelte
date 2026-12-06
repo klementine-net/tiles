@@ -17,6 +17,7 @@
 	import { usePlace } from '../place.svelte.js';
 	import PlaceMenu from '../components/place-menu.svelte';
 	import PresentPeople from '#lib/components/present-people.svelte';
+	import ShareKey from '#lib/share/share-key.svelte';
 	import type { LiveView } from './use-live.svelte.js';
 
 	/**
@@ -24,8 +25,8 @@
 	 * is the content and begins at the top; at most the kind's tools for working on it stand
 	 * above it, flat (the kind draws them). Under it, slim, the bar: where the tile sits and its
 	 * name, one quiet line of state (not saved, waiting, saving; else who changed it last), who
-	 * else is here, and what one does with the tile as a whole (`actions`: Download; then the
-	 * menu). And the states before there is something to work on. `heading`: false when the
+	 * else is here, and what one does with the tile as a whole (`actions`: Download; then
+	 * Share and the menu). And the states before there is something to work on. `heading`: false when the
 	 * content carries the tile's heading itself (a document's paper). `head`: the content begins
 	 * with a row of the kind's tools that it draws itself (a sheet, a board); a kind with no
 	 * tools at its top gets a row's room there while the rail is hidden, for the key that shows
@@ -140,6 +141,7 @@
 			<!-- who else is here, next to what one does with the tile -->
 			<PresentPeople people={live.presence.people} />
 			{@render actions?.()}
+			<ShareKey tile={live.head!} />
 			<PlaceMenu />
 		</Bar>
 	{/snippet}

@@ -11,6 +11,8 @@ bun.lockb
 # Generated
 /.convex/
 /src/lib/paraglide/
+/share/src/paraglide/
+/share/.svelte-kit/
 /convex/_generated/
 /project.inlang/
 

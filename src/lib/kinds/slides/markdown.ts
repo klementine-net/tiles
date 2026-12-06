@@ -3,11 +3,14 @@
  * reads the part of Markdown a slide needs and nothing more: headings, bullets and numbered
  * items (nested twice), one quote, fenced code, paragraphs; in a line bold, italic, code and
  * links. What it does not know stays as the characters typed, so nothing a person writes is
- * lost. Pictures are not loaded (an address from outside would be fetched by every viewer):
- * a picture reads as its description.
+ * lost. A picture of the workspace (`![what it shows](picture:…)`) is a block of its own, wherever
+ * in the words it stands. One with an address elsewhere is not loaded (every viewer would fetch
+ * it from there): it reads as its description.
  *
  * Plain functions, no screen: the screen, the search text and the file all read a slide here.
  */
+
+import { readRef, type PictureRef } from '../../pictures/ref.ts';
 
 /** A run of text in one line, with the marks it carries. */
 export type Inline = { text: string; bold?: true; italic?: true; code?: true; href?: string };
@@ -17,7 +20,8 @@ export type SlideBlock =
 	| { type: 'paragraph'; inline: Inline[] }
 	| { type: 'list'; ordered: boolean; items: ListItem[] }
 	| { type: 'quote'; inline: Inline[] }
-	| { type: 'code'; text: string };
+	| { type: 'code'; text: string }
+	| { type: 'picture'; picture: PictureRef; alt: string };
 
 /**
  * One point of a list. `number` is the number written in front of it („3.“), kept as written:
@@ -26,7 +30,24 @@ export type SlideBlock =
 export type ListItem = { inline: Inline[]; depth: 0 | 1 | 2; number?: number };
 
 /** How a slide is laid out, picked from what is written on it. */
-export type SlideLayout = 'empty' | 'title' | 'statement' | 'content' | 'figure';
+export type SlideLayout =
+	'empty' | 'title' | 'statement' | 'content' | 'figure' | 'picture' | 'headed' | 'beside';
+
+const PICTURE = /!\[((?:\\.|[^\]\\])*)\]\( *<?(picture:[a-z0-9]+-\d+x\d+)>?(?: [^)]*)?\)/g;
+
+/** A line without its pictures, and the pictures. */
+function takePictures(line: string): { rest: string; pictures: SlideBlock[] } {
+	if (!line.includes('picture:')) return { rest: line, pictures: [] };
+	const pictures: SlideBlock[] = [];
+	const rest = line.replace(PICTURE, (whole, alt: string, ref: string) => {
+		const picture = readRef(ref);
+		if (!picture) return whole;
+		const said = parseInline(alt).map((run) => run.text);
+		pictures.push({ type: 'picture', picture, alt: said.join('').trim() });
+		return ' ';
+	});
+	return pictures.length > 0 ? { rest: rest.trimEnd(), pictures } : { rest: line, pictures };
+}
 
 // ── Lines ─────────────────────────────────────────────────────────────────────────────────
 
@@ -77,9 +98,10 @@ type OpenList = {
 	stack: number[];
 };
 
-/** A slide's Markdown as blocks, top to bottom. */
+/** A slide's Markdown as blocks, top to bottom; its pictures last. */
 export function parseSlide(text: string): SlideBlock[] {
 	const blocks: SlideBlock[] = [];
+	const pictures: SlideBlock[] = [];
 	const fence = fenceTracker();
 	let paragraph: string[] = [];
 	let quote: string[] = [];
@@ -117,7 +139,8 @@ export function parseSlide(text: string): SlideBlock[] {
 		endList();
 	};
 
-	for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+	for (const written of text.replace(/\r\n?/g, '\n').split('\n')) {
+		let line = written;
 		const fenced = fence(line);
 		if (fenced === 'open') {
 			endAll();
@@ -133,6 +156,9 @@ export function parseSlide(text: string): SlideBlock[] {
 			code = null;
 			continue;
 		}
+		const taken = takePictures(line);
+		line = taken.rest;
+		pictures.push(...taken.pictures);
 		if (!line.trim()) {
 			endParagraph();
 			endQuote();
@@ -203,7 +229,8 @@ export function parseSlide(text: string): SlideBlock[] {
 	// A fence nobody closed runs to the end of the slide.
 	if (code !== null) blocks.push({ type: 'code', text: (code as string[]).join('\n') });
 	endAll();
-	return blocks;
+	// The layout gives pictures their own room beside the words: they come after them.
+	return [...blocks, ...pictures];
 }
 
 // ── Inside a line ─────────────────────────────────────────────────────────────────────────
@@ -472,6 +499,7 @@ const words = (inline: Inline[]) => inline.map((run) => run.text).join('');
 
 function blockText(block: SlideBlock): string {
 	if (block.type === 'code') return block.text;
+	if (block.type === 'picture') return block.alt;
 	if (block.type === 'list') return block.items.map((item) => words(item.inline)).join('\n');
 	return words(block.inline);
 }
@@ -489,8 +517,9 @@ export function slideTitle(text: string): string {
 	const blocks = parseSlide(text);
 	const heading = blocks.find((block) => block.type === 'heading');
 	if (heading) return blockText(heading).trim();
-	const first = blocks[0];
+	const first = blocks.find((block) => block.type !== 'picture' || block.alt);
 	if (!first) return '';
+	if (first.type === 'picture') return first.alt;
 	if (first.type === 'code') {
 		return (first.text.split('\n').find((line) => line.trim()) ?? '').trim();
 	}
@@ -505,8 +534,16 @@ export function slideTitle(text: string): string {
  * The layout for a slide, from what is written on it: nothing at all is `empty`; a table or
  * chart makes it a `figure`; headings alone (with at most one line under them) a `title`; one
  * quote (with at most one line under it, who said it) a `statement`; anything else `content`.
+ * With pictures: they alone are a `picture`; under a heading they take the room (`headed`); with
+ * more words, or a table or a chart, they stand `beside` them.
  */
-export function slideLayout(blocks: SlideBlock[], hasData: boolean): SlideLayout {
+export function slideLayout(all: SlideBlock[], hasData: boolean): SlideLayout {
+	const blocks = all.filter((block) => block.type !== 'picture');
+	if (blocks.length < all.length) {
+		if (hasData) return 'beside';
+		if (blocks.length === 0) return 'picture';
+		return blocks.every((block) => block.type === 'heading') ? 'headed' : 'beside';
+	}
 	if (hasData) return 'figure';
 	if (blocks.length === 0) return 'empty';
 	const count = (type: SlideBlock['type']) => blocks.filter((b) => b.type === type).length;

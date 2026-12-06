@@ -11,7 +11,7 @@
 export const KIND_RECORDS = {
 	document: { live: true, recordTypes: ['block'] },
 	sheet: { live: true, recordTypes: ['cell', 'col'] },
-	board: { live: true, recordTypes: ['shape'] },
+	board: { live: true, recordTypes: ['shape', 'asset'] },
 	slides: { live: true, recordTypes: ['slide'] },
 	dashboard: { live: true, recordTypes: ['card'] },
 	page: { live: true, recordTypes: ['source', 'item'] }

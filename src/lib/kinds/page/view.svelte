@@ -9,7 +9,6 @@
 	import { api } from '#convex/_generated/api.js';
 	import { INLINE_FONTS } from '#lib/inline-fonts.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
-	import { ArtifactError } from '#lib/live/error.js';
 	import LiveFrame from '#lib/live/frame.svelte';
 	import TileAction from '#lib/live/tile-action.svelte';
 	import { hueName } from '#lib/live/presence.svelte.js';
@@ -27,31 +26,14 @@
 	} from '#lib/registry/ui/empty/index.js';
 	import { Textarea } from '#lib/registry/ui/textarea/index.js';
 	import { toast, toaster } from '#lib/registry/ui/toast/index.js';
-	import {
-		answer,
-		changeOf,
-		initOf,
-		readRequest,
-		reply,
-		requestId,
-		themeOf,
-		Gate,
-		type Push,
-		type Reply
-	} from './bridge.js';
+	import { themeOf, type Push, type Reply } from './bridge.js';
 	import { examplePage } from './example.js';
 	import { toPageFile } from './file.js';
-	import { FRAME_SANDBOX, frameDocument, isHello } from './frame.js';
+	import { FRAME_SANDBOX, frameDocument } from './frame.js';
+	import { PageHost } from './host.js';
 	import { kitStyles, readTokens, type KitTokens } from './kit.js';
-	import {
-		checkHtml,
-		itemChars,
-		itemId,
-		PAGE_LIMITS,
-		SOURCE_ID,
-		type ItemRecord,
-		type PageRecord
-	} from './model.js';
+	import { isDark, onLeave, onLook } from './look.js';
+	import { checkHtml, PAGE_LIMITS, SOURCE_ID, type PageRecord } from './model.js';
 	import { pageSync } from './sync-rules.js';
 
 	/**
@@ -75,22 +57,13 @@
 		const source = store.get(SOURCE_ID);
 		return source?.type === 'source' ? source.html : '';
 	});
-	const items = () =>
-		store.snapshot().filter((record): record is ItemRecord => record.type === 'item');
 
 	// Who is looking, as the page is told: their name and their colour here.
 	const account = useQuery(api.account.me, {});
 	const hue = useQuery(api.presence.hue, () => ({ artifactId: id }));
-	const me = () => ({
-		name: account.data?.name ?? '',
-		hue: `var(--person-${hueName(hue.data ?? 0)}-ink)`
-	});
 
 	// ── The frame ──────────────────────────────────────────────────────────────────────────────
 
-	const isDark = () =>
-		(document.documentElement.dataset.theme ??
-			(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 	// The app's colours as they are now. Not reactive on purpose: a change of appearance is told
 	// to the running page (below) instead of loading it anew.
 	let tokens: KitTokens | undefined;
@@ -116,142 +89,59 @@
 		void html;
 		left = false;
 	});
-	// The browser refuses to load another address in the frame (the app's frame policy,
-	// hooks.server.ts) and says so to this page. The frame is then on the browser's error page,
-	// so the tile says what happened instead. There is one frame on this screen, so the refusal
-	// is its.
-	$effect(() => {
-		const refused = (event: SecurityPolicyViolationEvent) => {
-			if (event.effectiveDirective === 'frame-src') left = true;
-		};
-		document.addEventListener('securitypolicyviolation', refused);
-		return () => document.removeEventListener('securitypolicyviolation', refused);
-	});
-
-	const post = (message: Reply | Push) => frame?.contentWindow?.postMessage(message, '*');
-	// Every message of the frame passes the first gate before it is looked at; a write passes
-	// the second as well.
-	const messages = new Gate(60, 120);
-	const writes = new Gate();
-	const TOO_FAST = 'Too many at once. Try again in a moment.';
-
-	// What the page holds in all, kept as it changes: how many items, and their characters.
-	const held = { items: 0, chars: 0 };
+	// The browser refuses to load another address in the frame (hooks.server.ts): the tile then
+	// says what happened instead.
+	$effect(() => onLeave(() => (left = true)));
 
 	/** The viewer's colour as a plain colour, since the frame has none of the app's tokens. */
 	function personColour(): string {
 		const probe = document.createElement('span');
 		probe.style.display = 'none';
-		probe.style.color = me().hue;
+		probe.style.color = `var(--person-${hueName(hue.data ?? 0)}-ink)`;
 		document.body.append(probe);
 		const colour = getComputedStyle(probe).color;
 		probe.remove();
 		return colour;
 	}
 
+	const post = (message: Reply | Push) => frame?.contentWindow?.postMessage(message, '*');
+	const host = new PageHost({
+		store,
+		post,
+		me: () => ({ name: account.data?.name ?? '', hue: personColour() })
+	});
+
 	// The frame is told who is looking and what the page holds: when it says hello, and again
 	// when the name, the colour or the appearance turns out to be another (the script in the
 	// frame takes a second one and tells its listeners only what differs).
-	let greeted = false;
-	const greet = () => post(initOf({ ...me(), hue: personColour() }, items()));
 	$effect(() => {
 		void account.data?.name;
 		void hue.data;
-		if (greeted) greet();
+		host.greet();
 	});
 	$effect(() => {
 		void frame;
-		greeted = false;
+		host.newFrame();
 	});
-
-	// What the page says. Only this frame's window is listened to, and nothing it sends is
-	// trusted: each message is counted before it is looked at, and the bridge checks a request
-	// before anything is changed.
+	// What the page says. Only this frame's window is listened to.
 	$effect(() => {
-		function hear(event: MessageEvent) {
-			if (!frame || event.source !== frame.contentWindow) return;
-			const message: unknown = event.data;
-			if (!messages.allow()) {
-				const re = requestId(message);
-				if (re !== null) post(reply.fail(re, 'too_fast', TOO_FAST));
-				return;
-			}
-			if (isHello(message)) {
-				greeted = true;
-				greet();
-				return;
-			}
-			try {
-				const request = readRequest(message);
-				if (!request) return;
-				if (!writes.allow()) {
-					post(reply.fail(request.id, 'too_fast', TOO_FAST));
-					return;
-				}
-				const now = store.get(itemId(request.collection, request.key));
-				const { put, remove } = answer(now?.type === 'item' ? now : undefined, request, held);
-				// A change the page asks for is a person's change: it goes the way every change goes.
-				if (put) store.put([put], 'user');
-				if (remove) store.remove([remove], 'user');
-				post(reply.ok(request.id, null));
-			} catch (e) {
-				const re = requestId(message);
-				if (re === null) return;
-				if (e instanceof ArtifactError) post(reply.fail(re, e.code, e.message));
-				else post(reply.fail(re, 'internal', 'The tile could not answer.'));
-			}
-		}
+		const hear = (event: MessageEvent) => {
+			if (frame && event.source === frame.contentWindow) host.hear(event.data);
+		};
 		window.addEventListener('message', hear);
 		return () => window.removeEventListener('message', hear);
 	});
-
-	// What changes in the page's data, from anyone, is told to the page, and counted.
-	$effect(() => {
-		const all = items();
-		held.items = all.length;
-		held.chars = all.reduce((sum, item) => sum + itemChars(item), 0);
-		return store.listen((diff) => {
-			for (const record of Object.values(diff.added)) {
-				if (record.type !== 'item') continue;
-				held.items += 1;
-				held.chars += itemChars(record);
-				post(changeOf(record, false));
-			}
-			for (const [was, record] of Object.values(diff.updated)) {
-				if (was.type === 'item') held.chars -= itemChars(was);
-				if (record.type !== 'item') continue;
-				held.chars += itemChars(record);
-				post(changeOf(record, false));
-			}
-			for (const record of Object.values(diff.removed)) {
-				if (record.type !== 'item') continue;
-				held.items -= 1;
-				held.chars -= itemChars(record);
-				post(changeOf(record, true));
-			}
-		});
-	});
-
-	// The app's appearance changes (the setting, or the system's): the running page follows.
-	$effect(() => {
-		const retheme = () => {
+	// What changes in the page's data, from anyone, is told to the page.
+	$effect(() => host.follow());
+	// The app's appearance changes (the setting, or the system's): the running page follows. The
+	// viewer's colour is another in the other appearance.
+	$effect(() =>
+		onLook(() => {
 			tokens = readTokens();
 			post(themeOf(isDark(), tokens));
-			// The viewer's colour is another in the other appearance.
-			if (greeted) greet();
-		};
-		const watcher = new MutationObserver(retheme);
-		watcher.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme']
-		});
-		const media = matchMedia('(prefers-color-scheme: dark)');
-		media.addEventListener('change', retheme);
-		return () => {
-			watcher.disconnect();
-			media.removeEventListener('change', retheme);
-		};
-	});
+			host.greet();
+		})
+	);
 
 	// ── Writing the HTML ───────────────────────────────────────────────────────────────────────
 

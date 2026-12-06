@@ -30,6 +30,11 @@ export type Tool = { name: string; description: string; inputSchema: Record<stri
  */
 export type KindTools = {
 	tools: Tool[];
+	/**
+	 * The kind shows pictures: those an agent writes into what it sends (as `data:` addresses) are
+	 * kept first, and the call gets their references.
+	 */
+	pictures?: true;
 	call: (
 		name: string,
 		args: Record<string, unknown>,

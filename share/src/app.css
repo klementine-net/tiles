@@ -1,0 +1,24 @@
+@import 'tailwindcss' source(none);
+@source './';
+@source '../../src/lib';
+/* The fonts from this site's own address: loaded from a font CDN, every visitor's address would
+   go there. */
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/500.css';
+@import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import '../../src/lib/klementine/theme.css';
+@import '@klementine/svelte-draw/draw.css';
+
+/* On paper there is only the tile, and the paper is the paper. */
+@media print {
+	html,
+	body {
+		background: white;
+	}
+	.no-print {
+		display: none !important;
+	}
+}

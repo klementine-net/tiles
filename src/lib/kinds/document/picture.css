@@ -1,0 +1,129 @@
+/* A picture in a document (picture-node.ts), written and read. */
+figure.picture {
+	position: relative;
+	margin: 20px 0;
+}
+figure.picture img {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	height: auto;
+	max-height: 80vh;
+	margin: 0 auto;
+	border-radius: 10px;
+	background: var(--cream-recess);
+}
+.picture-frame {
+	position: relative;
+	cursor: default;
+}
+/* Its file is not there (deleted, or never this workspace's): said in its place. */
+.picture-frame[data-missing] img {
+	display: none;
+}
+.picture-frame[data-missing]::before {
+	content: attr(data-missing);
+	display: grid;
+	place-items: center;
+	min-height: 96px;
+	padding: 16px;
+	border-radius: 10px;
+	background: var(--cream-recess);
+	color: var(--cream-ink2);
+	font-size: var(--text-label);
+	text-align: center;
+}
+figure.picture figcaption {
+	position: relative;
+	min-height: 1.5em;
+	margin-top: 8px;
+	color: var(--cream-ink2);
+	font-size: var(--text-label);
+	line-height: 1.5;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+figure.picture figcaption[data-empty]::before {
+	content: attr(data-placeholder);
+	position: absolute;
+	inset: 0;
+	color: var(--cream-ink3);
+	pointer-events: none;
+	opacity: 0;
+}
+figure.picture:hover figcaption[data-empty]::before,
+figure.picture:focus-within figcaption[data-empty]::before,
+figure.picture.ProseMirror-selectednode figcaption[data-empty]::before {
+	opacity: 1;
+}
+/* Read only, a picture without a caption is the picture. */
+[contenteditable='false'] > figure.picture figcaption[data-empty] {
+	display: none;
+}
+figure.picture.ProseMirror-selectednode img,
+.picture-frame:has(.picture-remove:focus-visible) img {
+	outline: 2px solid var(--focus-ring, currentColor);
+	outline-offset: 2px;
+}
+figure.picture[data-waiting] img {
+	opacity: 0.45;
+}
+.picture-remove {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: var(--surface);
+	color: var(--cream-ink);
+	box-shadow: var(--shadow-line);
+	cursor: pointer;
+	opacity: 0;
+}
+.picture-remove svg {
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+}
+figure.picture:hover .picture-remove,
+figure.picture.ProseMirror-selectednode .picture-remove,
+.picture-remove:focus-visible {
+	opacity: 1;
+}
+/* A finger has no hover: what can be done is there. */
+@media (hover: none) {
+	.picture-remove,
+	figure.picture figcaption[data-empty]::before {
+		opacity: 1;
+	}
+	.picture-remove {
+		width: 36px;
+		height: 36px;
+	}
+	/* As large as a fingertip, also where it looks smaller. */
+	.picture-remove::after {
+		content: '';
+		position: absolute;
+		inset: -4px;
+	}
+}
+@media print {
+	figure.picture {
+		break-inside: avoid;
+	}
+	figure.picture img {
+		max-height: 60vh;
+	}
+	.picture-remove,
+	figure.picture figcaption[data-empty] {
+		display: none;
+	}
+}

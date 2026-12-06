@@ -3,6 +3,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx } from './_generated/server';
 import { LIMITS } from '../src/lib/errors';
+import { dropUse } from './lib/pictures';
 
 /**
  * Deleting for good: what leaves the trash for ever, by hand (artifacts.deleteForGood,
@@ -84,6 +85,13 @@ export const children = internalMutation({
 	handler: async (ctx, { artifactId }) => {
 		const found = await nextChildren(ctx, artifactId);
 		let more = false;
+		// A picture no tile names any more goes with the next clean-up (pictures.ts).
+		const uses = await ctx.db
+			.query('pictureUses')
+			.withIndex('by_artifact', (q) => q.eq('artifactId', artifactId))
+			.take(STEP);
+		for (const use of uses) await dropUse(ctx, use);
+		if (uses.length === STEP) more = true;
 		for (const [table, rows] of Object.entries(found) as [
 			keyof typeof found,
 			{ _id: Id<keyof typeof found> }[]

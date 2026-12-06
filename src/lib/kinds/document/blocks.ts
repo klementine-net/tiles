@@ -5,10 +5,12 @@
  * anchor lives in (plain-text offsets within the block).
  */
 
+import { readRef } from '../../pictures/ref.ts';
+
 export type Run = { text: string; marks?: string[]; href?: string };
 
 export type BlockType =
-	'heading' | 'paragraph' | 'quote' | 'code' | 'list-item' | 'table-row' | 'hr';
+	'heading' | 'paragraph' | 'quote' | 'code' | 'list-item' | 'table-row' | 'hr' | 'picture';
 
 export type Block = {
 	id: string;
@@ -17,6 +19,8 @@ export type Block = {
 	level?: number;
 	ordered?: boolean;
 	lang?: string;
+	/** A picture's reference (src/lib/pictures/ref.ts); the block's text is its caption. */
+	picture?: string;
 	runs: Run[];
 	text: string;
 };
@@ -28,7 +32,8 @@ export const BLOCK_TYPES: BlockType[] = [
 	'code',
 	'list-item',
 	'table-row',
-	'hr'
+	'hr',
+	'picture'
 ];
 
 export const runsText = (runs: Run[]) => runs.map((r) => r.text).join('');
@@ -62,6 +67,9 @@ export function normalizeBlocks(input: unknown): { blocks: Block[] } | { error: 
 		const type = (b.type ?? 'paragraph') as BlockType;
 		if (!BLOCK_TYPES.includes(type))
 			return { error: `block ${i}: unknown type "${String(b.type)}"` };
+		if (type === 'picture' && !readRef(b.picture)) {
+			return { error: `block ${i}: a picture needs its reference (picture_add gives one)` };
+		}
 		let runs: Run[];
 		if (Array.isArray(b.runs)) {
 			const parsed = b.runs.map(toRun);
@@ -79,6 +87,7 @@ export function normalizeBlocks(input: unknown): { blocks: Block[] } | { error: 
 				level: typeof b.level === 'number' ? b.level : undefined,
 				ordered: typeof b.ordered === 'boolean' ? b.ordered : undefined,
 				lang: typeof b.lang === 'string' ? b.lang : undefined,
+				picture: readRef(b.picture)?.ref,
 				runs,
 				text: runsText(runs)
 			})
@@ -104,6 +113,7 @@ export function compactBlock(b: Block): Block {
 	if (b.level !== undefined) out.level = b.level;
 	if (b.ordered !== undefined) out.ordered = b.ordered;
 	if (b.lang !== undefined) out.lang = b.lang;
+	if (b.picture !== undefined) out.picture = b.picture;
 	return out;
 }
 

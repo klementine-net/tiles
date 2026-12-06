@@ -22,15 +22,19 @@ import type * as lib_hash from "../lib/hash.js";
 import type * as lib_history from "../lib/history.js";
 import type * as lib_hues from "../lib/hues.js";
 import type * as lib_live from "../lib/live.js";
+import type * as lib_pictures from "../lib/pictures.js";
+import type * as lib_share from "../lib/share.js";
 import type * as live from "../live.js";
 import type * as members from "../members.js";
 import type * as notes from "../notes.js";
+import type * as pictures from "../pictures.js";
 import type * as pins from "../pins.js";
 import type * as presence from "../presence.js";
 import type * as projects from "../projects.js";
 import type * as purge from "../purge.js";
 import type * as queries from "../queries.js";
 import type * as search from "../search.js";
+import type * as sharing from "../sharing.js";
 import type * as tokens from "../tokens.js";
 
 import type {
@@ -54,15 +58,19 @@ declare const fullApi: ApiFromModules<{
   "lib/history": typeof lib_history;
   "lib/hues": typeof lib_hues;
   "lib/live": typeof lib_live;
+  "lib/pictures": typeof lib_pictures;
+  "lib/share": typeof lib_share;
   live: typeof live;
   members: typeof members;
   notes: typeof notes;
+  pictures: typeof pictures;
   pins: typeof pins;
   presence: typeof presence;
   projects: typeof projects;
   purge: typeof purge;
   queries: typeof queries;
   search: typeof search;
+  sharing: typeof sharing;
   tokens: typeof tokens;
 }>;
 

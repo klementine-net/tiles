@@ -1,5 +1,6 @@
 import { LIMITS } from '../../errors.ts';
 import { ArtifactError } from '../../live/error.ts';
+import { takePictures } from '../../pictures/markdown.ts';
 import type { FileText, KindFile } from '../contract.ts';
 import { markdownToBlocks } from './markdown.ts';
 import { DOCUMENT_VERSION, startRecords } from './records.ts';
@@ -10,7 +11,8 @@ import { DOCUMENT_VERSION, startRecords } from './records.ts';
  * own Download writes its title that way). A file whose paragraph is longer than a block may
  * be is refused as too large, not cut.
  */
-export function openDocumentFile({ text }: FileText): KindFile {
+export function openDocumentFile(file: FileText): KindFile {
+	const { text, pictures } = takePictures(file.text);
 	const all = markdownToBlocks(text);
 	const [first] = all;
 	const titled = first?.type === 'heading' && first.level === 1 && first.text.trim() !== '';
@@ -25,6 +27,10 @@ export function openDocumentFile({ text }: FileText): KindFile {
 	return {
 		title: titled ? first.text.trim() : undefined,
 		schema: DOCUMENT_VERSION,
-		records: startRecords(blocks).map((record) => ({ id: record.id, json: JSON.stringify(record) }))
+		records: startRecords(blocks).map((record) => ({
+			id: record.id,
+			json: JSON.stringify(record)
+		})),
+		pictures
 	};
 }

@@ -21,6 +21,7 @@ export const KINDS = KIND_IDS;
 export const KIND: Record<Kind, KindFrame> = {
 	document: {
 		name: m.kind_document,
+		plural: m.kinds_document,
 		untitled: m.untitled_document,
 		startLabel: m.new_document,
 		startNamed: (title) => m.new_document_named({ title }),
@@ -33,6 +34,7 @@ export const KIND: Record<Kind, KindFrame> = {
 	},
 	sheet: {
 		name: m.kind_sheet,
+		plural: m.kinds_sheet,
 		untitled: m.untitled_sheet,
 		startLabel: m.new_sheet,
 		startNamed: (title) => m.new_sheet_named({ title }),
@@ -45,6 +47,7 @@ export const KIND: Record<Kind, KindFrame> = {
 	},
 	board: {
 		name: m.kind_board,
+		plural: m.kinds_board,
 		untitled: m.untitled_board,
 		startLabel: m.new_board,
 		startNamed: (title) => m.new_board_named({ title }),
@@ -57,6 +60,7 @@ export const KIND: Record<Kind, KindFrame> = {
 	},
 	slides: {
 		name: m.kind_slides,
+		plural: m.kinds_slides,
 		untitled: m.untitled_slides,
 		startLabel: m.new_slides,
 		startNamed: (title) => m.new_slides_named({ title }),
@@ -69,6 +73,7 @@ export const KIND: Record<Kind, KindFrame> = {
 	},
 	dashboard: {
 		name: m.kind_dashboard,
+		plural: m.kinds_dashboard,
 		untitled: m.untitled_dashboard,
 		startLabel: m.new_dashboard,
 		startNamed: (title) => m.new_dashboard_named({ title }),
@@ -81,6 +86,7 @@ export const KIND: Record<Kind, KindFrame> = {
 	},
 	page: {
 		name: m.kind_page,
+		plural: m.kinds_page,
 		untitled: m.untitled_page,
 		startLabel: m.new_page,
 		startNamed: (title) => m.new_page_named({ title }),

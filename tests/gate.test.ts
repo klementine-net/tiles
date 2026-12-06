@@ -156,6 +156,8 @@ test('a change to the app comes from its own pages; reading and the token doors 
 	// An agent has no page: its token answers for it.
 	assert.equal(code({ method: 'POST', url: '/mcp', origin: other }, local), null);
 	assert.equal(code({ method: 'POST', url: '/api/push', origin: other }, local), null);
+	// An address for one picture is its own permission.
+	assert.equal(code({ method: 'PUT', url: '/api/pictures/x', origin: undefined }, local), null);
 	assert.equal(code({ method: 'POST', url: '/mcp' }, local), null);
 });
 

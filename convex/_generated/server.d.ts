@@ -33,6 +33,7 @@ type Env = {
   readonly DEV_USER_ID: string | undefined;
   readonly DEV_USER_NAME: string | undefined;
   readonly KINDE_UNMAPPED_ORGS: string | undefined;
+  readonly SHARE_URL: string | undefined;
 };
 
 /**

@@ -11,6 +11,7 @@
 	import GearSix from 'phosphor-svelte/lib/GearSix';
 	import House from 'phosphor-svelte/lib/House';
 	import Keyboard from 'phosphor-svelte/lib/Keyboard';
+	import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import UploadSimple from 'phosphor-svelte/lib/UploadSimple';
 	import { api } from '#convex/_generated/api.js';
@@ -42,7 +43,7 @@
 	import { ariaKeys, keyCaps } from '#lib/shell/key-caps.js';
 	import { overlays } from '../overlays.svelte.js';
 	import { openSettings } from '../settings.js';
-	import { chooseFile, IMPORT_ACCEPT, importErrorText, importTile } from '../import-tile.js';
+	import { chooseFile, importErrorText, importTile } from '../import-tile.js';
 	import { startTile } from '../start-tile.js';
 
 	/**
@@ -223,7 +224,7 @@
 	/** A file the person chooses becomes a tile; ⌘K stays open behind the chooser. */
 	async function startFile() {
 		if (busy || !workspaceId) return;
-		const file = await chooseFile(IMPORT_ACCEPT);
+		const file = await chooseFile();
 		if (!file) return;
 		busy = 'start-import';
 		failure = null;
@@ -273,6 +274,13 @@
 			icon: House,
 			keys: ['G', 'H'],
 			run: () => void go(resolve('/'))
+		},
+		{
+			id: 'go-tiles',
+			label: m.all_tiles_title(),
+			icon: SquaresFour,
+			keys: ['G', 'A'],
+			run: () => void go(resolve('/(member)/tiles'))
 		},
 		{
 			id: 'go-trash',

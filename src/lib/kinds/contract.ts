@@ -22,6 +22,8 @@
  *   tools.server.ts   what an agent can do with it
  *   text.ts           the words its records hold, for search
  *   tables.ts         only a kind others read a table out of: its reader
+ *   shared.ts         only a kind that can be shared by link: what a copy of it holds; and
+ *   shared-views.ts   the copy's screen, for someone with nothing but the link
  *
  * A kind never reads another kind's records and never talks to a client on its own: the page,
  * the data layer (convex/) and the agent door (/mcp) reach it through these registries. A kind
@@ -45,6 +47,11 @@ export type KindFile = {
 	/** The version of the record format the records are written in. */
 	schema: number;
 	records: RecordInput[];
+	/**
+	 * The pictures the file brings, as `data:` addresses by the name its records use for them
+	 * (src/lib/pictures/ref.ts). Whoever keeps the records keeps these first.
+	 */
+	pictures?: Record<string, string>;
 };
 
 /** A file as a kind's reader gets it: its name and its text. */
@@ -56,6 +63,8 @@ export type KindView = Component<{ id: string }>;
 /** What the frame knows about a kind (index.ts). */
 export type KindFrame = {
 	name: () => string;
+	/** Several of them, as a filter names them („Documents“). */
+	plural: () => string;
 	/** The title a new one gets until someone names it. */
 	untitled: () => string;
 	/** Starting one, as an action says it („New document“). */

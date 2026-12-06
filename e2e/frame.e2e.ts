@@ -39,7 +39,7 @@ test('⌘K starts a tile, then finds it by its title', async ({ page }) => {
 	await expect(dialog.getByText('Recent', { exact: true })).toBeVisible();
 	await expect(dialog.getByRole('option', { name: 'New sheet' })).toBeVisible();
 	await expect(dialog.getByRole('option', { name: /Trash/ })).toBeVisible();
-	await dialog.getByPlaceholder('Find a tile, a project or an action').fill(`Find me ${run}`);
+	await dialog.getByPlaceholder('Find a tile, a folder or an action').fill(`Find me ${run}`);
 	await dialog
 		.getByRole('option', { name: new RegExp(title) })
 		.first()
@@ -54,11 +54,11 @@ test('⌘K starts a tile, then finds it by its title', async ({ page }) => {
 test('⌘K goes to places: Trash, then Settings', async ({ page }) => {
 	await home(page);
 	let dialog = await openFind(page);
-	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('trash');
+	await dialog.getByPlaceholder('Find a tile, a folder or an action').fill('trash');
 	await dialog.getByRole('option', { name: /Trash/ }).click();
 	await expect(page).toHaveURL(/\/trash$/);
 	dialog = await openFind(page);
-	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('settings');
+	await dialog.getByPlaceholder('Find a tile, a folder or an action').fill('settings');
 	await dialog.getByRole('option', { name: /Settings/ }).click();
 	await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
@@ -68,7 +68,10 @@ test('a pinned tile sits in the rail until it is unpinned', async ({ page }) => 
 	await startDocument(page, title);
 	await page.getByRole('button', { name: `Actions for ${title}` }).click();
 	await page.getByRole('menuitem', { name: 'Pin to sidebar' }).click();
-	const pinned = rail(page).getByRole('link', { name: title });
+	// The rail lists it among the tiles too: the pinned ones are a list of their own.
+	const pinned = rail(page)
+		.getByRole('list', { name: 'Pinned' })
+		.getByRole('link', { name: title });
 	await expect(pinned).toBeVisible();
 	await expect(pinned).toHaveAttribute('aria-current', 'page');
 
@@ -131,26 +134,113 @@ test('a tile dragged onto a project in the rail is filed there, with Undo', asyn
 	await startDocument(page, title);
 
 	await home(page);
-	await rail(page).getByRole('button', { name: 'New project' }).click();
-	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create folder' }).click();
 	await page.waitForURL(/\/p\//);
 
 	await home(page);
-	const row = page.getByRole('link', { name: title, exact: true }).first();
+	const main = page.getByRole('main');
+	const row = main.getByRole('link', { name: title, exact: true });
 	await row.dragTo(rail(page).getByRole('link', { name: project }));
 	await expect(page.getByText(`Filed in ${project}`)).toBeVisible();
 	await rail(page).getByRole('link', { name: project }).click();
-	await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+	await expect(main.getByRole('link', { name: title, exact: true })).toBeVisible();
 
 	// Clean up: the project, then the tile.
-	await page.getByRole('button', { name: 'Actions for this project' }).click();
-	await page.getByRole('menuitem', { name: 'Remove project' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.getByRole('button', { name: 'Actions for this folder' }).click();
+	await page.getByRole('menuitem', { name: 'Remove folder' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 	await page.waitForURL((url) => url.pathname === '/');
-	await page.getByRole('link', { name: title, exact: true }).first().click();
+	await main.getByRole('link', { name: title, exact: true }).click();
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
+});
+
+test('All tiles lists every tile, one kind at a time; a folder opens in the rail to what is filed in it', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const doc = name('Listed document');
+	const sheet = name('Listed sheet');
+	const folder = name('Folder');
+	await startDocument(page, doc);
+	await startTile(page, 'sheet', sheet);
+
+	// Home shows what changed last and leads to all of them; so does the rail.
+	await home(page);
+	const main = page.getByRole('main');
+	await expect(main.getByRole('heading', { name: 'Folders' })).toHaveCount(0);
+	await main.getByRole('link', { name: 'All tiles' }).click();
+	await page.waitForURL(/\/tiles$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'All tiles' })).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: 'All tiles' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect(main.getByRole('link', { name: doc, exact: true })).toBeVisible();
+	await expect(main.getByRole('link', { name: sheet, exact: true })).toBeVisible();
+
+	// One kind at a time; the choice is in the address, so a reload keeps it.
+	const kinds = page.getByRole('radiogroup', { name: 'Kind of tile' });
+	await expect(kinds.getByRole('radio')).toHaveText([
+		'All',
+		'Documents',
+		'Sheets',
+		'Boards',
+		'Slides',
+		'Dashboards',
+		'Pages'
+	]);
+	await kinds.getByRole('radio', { name: 'Sheets' }).click();
+	await page.waitForURL(/\/tiles\?kind=sheet$/);
+	await expect(main.getByRole('link', { name: sheet, exact: true })).toBeVisible();
+	await expect(main.getByRole('link', { name: doc, exact: true })).toHaveCount(0);
+	await page.reload();
+	await expect(kinds.getByRole('radio', { name: 'Sheets' })).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
+	await expect(main.getByRole('link', { name: doc, exact: true })).toHaveCount(0);
+	await kinds.getByRole('radio', { name: 'All' }).click();
+	await page.waitForURL(/\/tiles$/);
+	await expect(main.getByRole('link', { name: doc, exact: true })).toBeVisible();
+
+	// The rail lists the tiles filed in no folder. A folder made there takes one dragged onto
+	// it, and opens in place to what is filed in it; open stays open after a reload.
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(folder);
+	await page.getByRole('button', { name: 'Create folder' }).click();
+	await page.waitForURL(/\/p\//);
+	const loose = rail(page).getByRole('link', { name: doc, exact: true });
+	await expect(loose).toBeVisible();
+	await loose.dragTo(rail(page).getByRole('link', { name: folder }));
+	await expect(page.getByText(`Filed in ${folder}`)).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: doc, exact: true })).toHaveCount(0);
+	const fold = rail(page).getByRole('button', { name: `Tiles in ${folder}` });
+	await expect(fold).toHaveAttribute('aria-expanded', 'false');
+	await fold.click();
+	await expect(fold).toHaveAttribute('aria-expanded', 'true');
+	const filed = rail(page).locator('.filed').getByRole('link', { name: doc, exact: true });
+	await expect(filed).toBeVisible();
+	await page.reload();
+	await expect(filed).toBeVisible();
+	await filed.click();
+	await page.waitForURL(/\/a\//);
+	await expect(filed).toHaveAttribute('aria-current', 'page');
+
+	// Clean up: the tiles, then the folder.
+	await trashFromPage(page, doc);
+	await deleteForGood(page, doc);
+	await rail(page).getByRole('link', { name: sheet, exact: true }).click();
+	await trashFromPage(page, sheet);
+	await deleteForGood(page, sheet);
+	await rail(page).getByRole('link', { name: folder }).click();
+	await expect(page.getByText('Nothing in this folder yet')).toBeVisible();
+	await page.getByRole('button', { name: 'Actions for this folder' }).click();
+	await page.getByRole('menuitem', { name: 'Remove folder' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
+	await page.waitForURL((url) => url.pathname === '/');
 });
 
 test('the Trash restores a tile, and deletes one for good after asking', async ({ page }) => {
@@ -216,7 +306,7 @@ test('⌘K closed in place gives the focus back to the key that opened it', asyn
 test('⌘K closes on its own key, and opens again while it fades out', async ({ page }) => {
 	await home(page);
 	const dialog = await openFind(page);
-	const field = dialog.getByPlaceholder('Find a tile, a project or an action');
+	const field = dialog.getByPlaceholder('Find a tile, a folder or an action');
 	await field.fill('trash');
 	await page.keyboard.press('Control+k');
 	await expect(dialog).toBeHidden();
@@ -233,17 +323,20 @@ test('a tile dropped on the Trash goes there, and Undo brings it back', async ({
 	const title = name('Dropped');
 	await startDocument(page, title);
 	await home(page);
-	await page
-		.getByRole('link', { name: title, exact: true })
-		.first()
-		.dragTo(rail(page).getByRole('link', { name: 'Trash' }));
+	// From the list on Home; it leaves the rail's tiles with it, and comes back to both.
+	const row = page.getByRole('main').getByRole('link', { name: title, exact: true });
+	const inRail = rail(page).getByRole('link', { name: title, exact: true });
+	await expect(inRail).toBeVisible();
+	await row.dragTo(rail(page).getByRole('link', { name: 'Trash' }));
 	const toast = page.locator('[data-slot="toaster-item"]').filter({ hasText: title });
 	await expect(toast).toContainText('In the trash');
-	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
+	await expect(row).toHaveCount(0);
+	await expect(inRail).toHaveCount(0);
 	await toast.getByRole('button', { name: 'Undo' }).click();
-	await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
+	await expect(row).toBeVisible();
+	await expect(inRail).toBeVisible();
 
-	await page.getByRole('link', { name: title, exact: true }).first().click();
+	await row.click();
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
 });
@@ -452,7 +545,7 @@ test('Import makes a tile from a file: Markdown from the band, CSV from ⌘K; an
 	const sheetTitle = name('Imported sheet');
 	await home(page);
 	const dialog = await openFind(page);
-	await dialog.getByPlaceholder('Find a tile, a project or an action').fill('import');
+	await dialog.getByPlaceholder('Find a tile, a folder or an action').fill('import');
 	await chooseFile(page, () => dialog.getByRole('option', { name: 'Import a file' }).click(), {
 		name: `${sheetTitle}.csv`,
 		text: 'Mehl;1,5\r\nButter;2\r\n'
@@ -487,21 +580,21 @@ test('Copy link puts the tile’s address on the clipboard', async ({ page, cont
 test('a project removed in another window says so in this one', async ({ page, context }) => {
 	const project = name('Shared shelf');
 	await home(page);
-	await rail(page).getByRole('button', { name: 'New project' }).click();
-	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create folder' }).click();
 	await rail(page).getByRole('link', { name: project }).click();
-	await expect(page.getByText('Nothing in this project yet')).toBeVisible();
+	await expect(page.getByText('Nothing in this folder yet')).toBeVisible();
 
 	const other = await context.newPage();
 	await other.goto(page.url());
-	await other.getByRole('button', { name: 'Actions for this project' }).click();
-	await other.getByRole('menuitem', { name: 'Remove project' }).click();
-	await other.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await other.getByRole('button', { name: 'Actions for this folder' }).click();
+	await other.getByRole('menuitem', { name: 'Remove folder' }).click();
+	await other.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 	await other.waitForURL((url) => url.pathname === '/');
 
 	// This window learns it: the page says so, and the rail no longer lists it.
-	await expect(page.getByText('This project isn’t here')).toBeVisible();
+	await expect(page.getByText('This folder isn’t here')).toBeVisible();
 	await expect(rail(page).getByRole('link', { name: project })).toHaveCount(0);
 });
 
@@ -511,9 +604,9 @@ test('„Move to“ in the tile menu files a tile in a project and takes it out 
 	const title = name('Moved');
 	const project = name('Shelf');
 	await home(page);
-	await rail(page).getByRole('button', { name: 'New project' }).click();
-	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create folder' }).click();
 	await page.waitForURL(/\/p\//);
 	await startDocument(page, title);
 	const trail = page.getByRole('navigation', { name: 'Path' });
@@ -532,7 +625,7 @@ test('„Move to“ in the tile menu files a tile in a project and takes it out 
 	await page.keyboard.press('ArrowDown');
 	await expect(page.getByRole('menuitem', { name: 'Move to', exact: true })).toBeFocused();
 	await page.keyboard.press('ArrowRight');
-	await expect(page.getByRole('menuitemradio', { name: 'No project' })).toBeFocused();
+	await expect(page.getByRole('menuitemradio', { name: 'No folder' })).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(trail.getByRole('link', { name: project })).toHaveCount(0);
 
@@ -540,8 +633,8 @@ test('„Move to“ in the tile menu files a tile in a project and takes it out 
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
 	await rail(page).getByRole('link', { name: project }).click();
-	await page.getByRole('button', { name: 'Actions for this project' }).click();
-	await page.getByRole('menuitem', { name: 'Remove project' }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.getByRole('button', { name: 'Actions for this folder' }).click();
+	await page.getByRole('menuitem', { name: 'Remove folder' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 	await page.waitForURL((url) => url.pathname === '/');
 });

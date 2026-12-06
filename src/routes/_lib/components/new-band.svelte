@@ -19,7 +19,7 @@
 		ItemTitle
 	} from '#lib/registry/ui/item/index.js';
 	import { Spinner } from '#lib/registry/ui/spinner/index.js';
-	import { chooseFile, IMPORT_ACCEPT, importErrorText, importTile } from '../import-tile.js';
+	import { chooseFile, importErrorText, importTile } from '../import-tile.js';
 	import { startTile } from '../start-tile.js';
 
 	/**
@@ -74,7 +74,7 @@
 	// A file the person chooses becomes a tile of the kind that opens it.
 	async function startFile() {
 		if (busy) return;
-		const file = await chooseFile(IMPORT_ACCEPT);
+		const file = await chooseFile();
 		if (!file) return;
 		await start(
 			'import',

@@ -36,6 +36,8 @@ export const ERROR_CODES = [
 	'blocks_invalid',
 	'version_conflict',
 	'tool_unknown',
+	// the desktop app's window, asked to come forward
+	'window_failed',
 	// live artifacts (boards, sheets)
 	'kind_mismatch',
 	'changed_while_writing',
@@ -85,11 +87,17 @@ export const ERROR_CODES = [
 	// pages
 	'page_invalid',
 	'item_invalid',
+	// pictures in tiles
+	'picture_invalid',
+	'picture_too_large',
+	'picture_not_found',
+	'picture_address_used',
 	// notes
 	'note_too_long',
 	'note_empty',
 	'note_not_found',
 	'note_not_yours',
+	'note_resolved',
 	'anchor_block_missing',
 	'anchor_out_of_range',
 	// inviting someone into a workspace
@@ -98,6 +106,14 @@ export const ERROR_CODES = [
 	'email_invalid',
 	'invite_failed',
 	'invite_not_found',
+	// sharing a tile by link
+	'share_off',
+	'share_not_possible',
+	'share_unreachable',
+	'share_busy',
+	'share_too_large',
+	'share_refused',
+	'share_gone',
 	// sign-in
 	'login_failed',
 	// anything else
@@ -137,5 +153,7 @@ export const LIMITS = {
 	connectionName: 60,
 	/** A connection's address and its token, in characters. */
 	connectionUrl: 2000,
-	connectionToken: 4000
+	connectionToken: 4000,
+	/** One picture's file, in bytes. */
+	pictureBytes: 5_000_000
 } as const;

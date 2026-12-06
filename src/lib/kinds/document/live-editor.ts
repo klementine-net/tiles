@@ -420,6 +420,7 @@ const sameContent = (a: Block, b: Block) =>
 	(a.level ?? null) === (b.level ?? null) &&
 	(a.ordered ?? null) === (b.ordered ?? null) &&
 	(a.lang ?? null) === (b.lang ?? null) &&
+	(a.picture ?? null) === (b.picture ?? null) &&
 	JSON.stringify(a.runs) === JSON.stringify(b.runs);
 
 /**

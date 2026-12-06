@@ -1,10 +1,12 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { bearer, callTool, describeError, TOOLS } from '#lib/server/agent.js';
+import { bearer, callTool, describeError, tools } from '#lib/server/agent.js';
+import { PictureAnswer } from '#lib/server/pictures.js';
 
 /**
  * MCP over Streamable HTTP, stateless: one JSON-RPC request in, one JSON response out.
  * Discovery (initialize, tools/list) is open; tools/call needs `Authorization: Bearer <token>`.
- *   claude mcp add --transport http tiles https://<host>/mcp --header "Authorization: Bearer <token>"
+ *   claude mcp add --scope user --transport http tiles https://<host>/mcp \
+ *     --header "Authorization: Bearer <token>"
  */
 const PROTOCOL = '2025-06-18';
 
@@ -59,16 +61,20 @@ async function handle(m: Rpc, token: string | null, origin: string) {
 		case 'ping':
 			return ok(m.id, {});
 		case 'tools/list':
-			return ok(m.id, { tools: TOOLS });
+			return ok(m.id, { tools: tools() });
 		case 'tools/call': {
 			const name = m.params?.name;
-			if (typeof name !== 'string' || !TOOLS.some((t) => t.name === name)) {
+			if (typeof name !== 'string' || !tools().some((t) => t.name === name)) {
 				return err(m.id, -32602, 'Unknown tool', { code: 'tool_unknown' });
 			}
 			if (!token) return err(m.id, -32001, 'Missing bearer token', { code: 'token_missing' });
 			try {
 				const args = (m.params?.arguments as Record<string, unknown>) ?? {};
 				const result = await callTool(name, args, token, origin);
+				if (result instanceof PictureAnswer) {
+					const { base64: data, type: mimeType } = result;
+					return ok(m.id, { content: [{ type: 'image', data, mimeType }] });
+				}
 				return ok(m.id, {
 					content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
 					structuredContent: result

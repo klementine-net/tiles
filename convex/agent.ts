@@ -1,12 +1,23 @@
 import { v } from 'convex/values';
-import { mutation, query } from './_generated/server';
+import type { Doc } from './_generated/dataModel';
+import { mutation, query, type QueryCtx } from './_generated/server';
 import { projectIn, tokenArtifact as artifactOfToken } from './lib/access';
 import { requireToken } from './lib/auth';
 import { relocate } from '../src/lib/kinds/document/anchors';
 import { documentBlocks } from './lib/documents';
-import { liveOf, readRecords, rowsById, startLive, writeRecords } from './lib/live';
+import { actorName, liveOf, readRecords, rowsById, startLive, writeRecords } from './lib/live';
 import { fail } from './lib/errors';
-import { liveKind } from './schema';
+import {
+	addReply,
+	cleanNoteText,
+	numberThreads,
+	shownNotes,
+	threadNumbers,
+	threadStatus,
+	threadStatusValue,
+	writerOf
+} from './notes';
+import { artifactKind, liveKind } from './schema';
 
 /**
  * The agent's side, called by the web app's MCP endpoint (src/lib/server/agent.ts) with the
@@ -15,9 +26,36 @@ import { liveKind } from './schema';
  */
 
 /**
- * The threads on a document, in reading order, with the quoted text inline. Each thread is a
- * root note with its `replies` (oldest first); replies never appear at the top level. A thread
- * whose passage is no longer in the document is `detached`: it keeps the words it quoted.
+ * An artifact of the token's workspace, named in plain text, not an id: one an agent made up is
+ * a tile that is not there.
+ */
+async function reached(ctx: QueryCtx, tok: Doc<'tokens'>, artifactId: string) {
+	const id = ctx.db.normalizeId('artifacts', artifactId);
+	if (!id) throw fail('artifact_not_found', 'No such artifact in this workspace.');
+	return artifactOfToken(ctx, tok, id);
+}
+
+/** Who wrote each of these notes: a person's name, or the name of an agent's token. */
+async function writerNames(ctx: QueryCtx, notes: Doc<'notes'>[]) {
+	const key = (note: Doc<'notes'>) => note.tokenId ?? note.authorId ?? '';
+	const names = new Map<string, { name: string; agent: boolean }>();
+	for (const note of notes) {
+		if (names.has(key(note))) continue;
+		const who = await actorName(ctx, writerOf(note));
+		if (who) names.set(key(note), { name: who.name, agent: who.kind === 'agent' });
+	}
+	return (note: Doc<'notes'>) => names.get(key(note)) ?? { name: 'Someone', agent: false };
+}
+
+/** A thread on a passage of a document. */
+type PassageNote = Doc<'notes'> & { anchor: NonNullable<Doc<'notes'>['anchor']> };
+
+/**
+ * The threads on a document's passages, in reading order, with the quoted text inline. Each
+ * thread is a root note with its `replies` (oldest first); replies never appear at the top
+ * level. A thread whose passage is no longer in the document is `detached`: it keeps the words
+ * it quoted. A thread on a thing of the document or on the whole of it is left out here:
+ * `noteThreads` has every thread of a tile.
  */
 export const results = query({
 	args: { token: v.string(), artifactId: v.id('artifacts') },
@@ -31,14 +69,9 @@ export const results = query({
 		const blocks = await documentBlocks(ctx, artifactId);
 		const index = new Map(blocks.map((b, i) => [b.id, i]));
 		const byId = new Map(blocks.map((b) => [b.id, b]));
-		const notes = (
-			await ctx.db
-				.query('notes')
-				.withIndex('by_artifact', (q) => q.eq('artifactId', artifactId))
-				.take(1000)
-		).filter((n) => n.versionId === undefined);
+		const notes = await shownNotes(ctx, artifactId);
 		const placed = notes
-			.filter((n) => !n.parentId)
+			.filter((n): n is PassageNote => !n.parentId && n.anchor !== undefined)
 			.map((n) => ({ note: n, at: relocate(n.anchor, byId.get(n.anchor.blockId)) }))
 			.sort(
 				(a, b) =>
@@ -47,11 +80,7 @@ export const results = query({
 					(a.at?.start ?? 0) - (b.at?.start ?? 0) ||
 					a.note.createdAt - b.note.createdAt
 			);
-		const authors = new Map<string, string>();
-		for (const n of notes) {
-			if (authors.has(n.authorId)) continue;
-			authors.set(n.authorId, (await ctx.db.get('users', n.authorId))?.name ?? 'Someone');
-		}
+		const writer = await writerNames(ctx, notes);
 		const repliesOf = (id: string) =>
 			notes
 				.filter((n) => n.parentId === id)
@@ -59,7 +88,7 @@ export const results = query({
 				.map((r) => ({
 					id: r._id,
 					text: r.text,
-					author: authors.get(r.authorId) ?? 'Someone',
+					author: writer(r).name,
 					createdAt: new Date(r.createdAt).toISOString()
 				}));
 		return {
@@ -82,12 +111,116 @@ export const results = query({
 					suffix: n.anchor.suffix,
 					detached: at === null,
 					text: n.text,
-					author: authors.get(n.authorId) ?? 'Someone',
+					author: writer(n).name,
 					createdAt: new Date(n.createdAt).toISOString(),
 					replies: repliesOf(n._id)
 				};
 			})
 		};
+	}
+});
+
+/** Where a thread is, as an agent reads it: on the whole tile, on one thing of it, or on a passage. */
+const threadPlace = v.union(
+	v.object({ kind: v.literal('whole') }),
+	v.object({
+		kind: v.literal('record'),
+		record: v.string(),
+		about: v.string(),
+		detail: v.optional(v.string())
+	}),
+	v.object({ kind: v.literal('passage'), blockId: v.string(), exact: v.string() })
+);
+
+/**
+ * The threads of notes on a tile of any kind (to an agent: its comments), each with its number
+ * `n`, its `status` and its `replies` (oldest first): those not yet marked as done first, then
+ * the resolved ones, each group by number. `open`: how many wait for the agent.
+ */
+export const noteThreads = query({
+	args: { token: v.string(), artifactId: v.string() },
+	returns: v.object({
+		artifactId: v.id('artifacts'),
+		kind: artifactKind,
+		title: v.string(),
+		open: v.number(),
+		comments: v.array(
+			v.object({
+				n: v.number(),
+				status: threadStatusValue,
+				on: threadPlace,
+				text: v.string(),
+				author: v.string(),
+				at: v.string(),
+				replies: v.array(
+					v.object({ author: v.string(), agent: v.boolean(), text: v.string(), at: v.string() })
+				)
+			})
+		)
+	}),
+	handler: async (ctx, { token, artifactId }) => {
+		const tok = await requireToken(ctx, token);
+		const artifact = await reached(ctx, tok, artifactId);
+		const notes = await shownNotes(ctx, artifact._id);
+		const numbers = threadNumbers(notes, artifact.noteSeq);
+		const writer = await writerNames(ctx, notes);
+		const at = (note: Doc<'notes'>) => new Date(note.createdAt).toISOString();
+		const comments = notes
+			.filter((n) => !n.parentId)
+			.map((root) => {
+				const replies = notes
+					.filter((n) => n.parentId === root._id)
+					.sort((a, b) => a.createdAt - b.createdAt);
+				return {
+					n: numbers.get(root._id)!,
+					status: threadStatus(root, replies),
+					on: root.anchor
+						? { kind: 'passage' as const, blockId: root.anchor.blockId, exact: root.anchor.exact }
+						: root.on
+							? { kind: 'record' as const, ...root.on }
+							: { kind: 'whole' as const },
+					text: root.text,
+					author: writer(root).name,
+					at: at(root),
+					replies: replies.map((r) => {
+						const { name, agent } = writer(r);
+						return { author: name, agent, text: r.text, at: at(r) };
+					})
+				};
+			})
+			.sort(
+				(a, b) => Number(a.status === 'resolved') - Number(b.status === 'resolved') || a.n - b.n
+			);
+		return {
+			artifactId: artifact._id,
+			kind: artifact.kind,
+			title: artifact.title,
+			open: comments.filter((c) => c.status === 'open').length,
+			comments
+		};
+	}
+});
+
+/**
+ * An agent's answer in thread `n` of a tile: a reply written by its token. A thread a person
+ * marked as done takes none; only a person opens it again.
+ */
+export const answerNote = mutation({
+	args: { token: v.string(), artifactId: v.string(), n: v.number(), text: v.string() },
+	returns: v.object({ artifactId: v.id('artifacts'), n: v.number(), status: threadStatusValue }),
+	handler: async (ctx, { token, artifactId, n, text }) => {
+		const tok = await requireToken(ctx, token);
+		const artifact = await reached(ctx, tok, artifactId);
+		const words = cleanNoteText(text);
+		const { notes, numbers } = await numberThreads(ctx, artifact);
+		const root = notes.find((note) => !note.parentId && numbers.get(note._id) === n);
+		if (!root) throw fail('note_not_found', `No comment ${n} on this artifact.`);
+		if (root.state === 'resolved') {
+			throw fail('note_resolved', 'This comment is marked as done. A person opens it again.');
+		}
+		await ctx.db.patch('tokens', tok._id, { lastUsedAt: Date.now() });
+		await addReply(ctx, root, { kind: 'agent', tokenId: tok._id }, words);
+		return { artifactId: artifact._id, n, status: 'answered' as const };
 	}
 });
 
@@ -111,6 +244,20 @@ export const list = query({
 			openNoteCount: a.openNoteCount,
 			updatedAt: new Date(a.updatedAt).toISOString()
 		}));
+	}
+});
+
+/**
+ * That the token is live and can reach this artifact, and what it is called (null without one):
+ * asked before the desktop app's window is brought forward for an agent.
+ */
+export const find = query({
+	args: { token: v.string(), artifactId: v.optional(v.string()) },
+	returns: v.object({ title: v.union(v.string(), v.null()) }),
+	handler: async (ctx, { token, artifactId }) => {
+		const tok = await requireToken(ctx, token);
+		if (artifactId === undefined) return { title: null };
+		return { title: (await reached(ctx, tok, artifactId)).title };
 	}
 });
 
@@ -141,7 +288,7 @@ export const liveCreate = mutation({
 			kind,
 			context,
 			status: 'active',
-			// A live artifact is one thing: it stays at version 1 and has no notes.
+			// A live artifact is one thing: it stays at version 1. It starts without notes.
 			latestVersion: 1,
 			noteCount: 0,
 			openNoteCount: 0,

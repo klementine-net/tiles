@@ -27,10 +27,10 @@ export function failOnPageErrors() {
 export const rail = (page: Page) => page.getByRole('navigation', { name: 'Tiles' });
 export const find = (page: Page) => page.getByRole('dialog', { name: 'Find' });
 
-/** Home, with the workspace ready (the rail's projects heading is there once it is). */
+/** Home, with the workspace ready (the rail's way to all tiles is there once it is). */
 export async function home(page: Page) {
 	await page.goto('/');
-	await expect(rail(page).getByText('Projects', { exact: true })).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: 'All tiles' })).toBeVisible();
 }
 
 export async function openFind(page: Page) {
@@ -50,7 +50,7 @@ export async function startTile(
 ) {
 	await home(page);
 	const dialog = await openFind(page);
-	await dialog.getByPlaceholder('Find a tile, a project or an action').fill(title);
+	await dialog.getByPlaceholder('Find a tile, a folder or an action').fill(title);
 	await dialog.getByRole('option', { name: `New ${kind} „${title}“` }).click();
 	await page.waitForURL(/\/a\/[a-z0-9]+$/);
 	await expect(page.locator('[data-slot="command-dialog-overlay"]')).toHaveCount(0);
@@ -109,6 +109,24 @@ export async function chooseFile(
 	});
 }
 
+/** The slide being worked on: it is its own editor. */
+export const slideBox = (page: Page) => page.locator('.stage').getByRole('textbox');
+
+/**
+ * Writes the slide being worked on anew, as a person types it: line by line with Enter between
+ * them. `# `, `- `, `1. ` and `> ` at a line's start do what they do in the editor (a
+ * heading, a point, a number, a statement); a line after a point is the next point.
+ */
+export async function writeSlide(page: Page, lines: string[]) {
+	await slideBox(page).click();
+	await page.keyboard.press('Control+a');
+	await page.keyboard.press('Delete');
+	for (const [i, line] of lines.entries()) {
+		if (i > 0) await page.keyboard.press('Enter');
+		await page.keyboard.type(line);
+	}
+}
+
 /** What a document says, what a sheet's A1 holds or what a deck's first slide says, and how to replace it. */
 export const content = {
 	document: {
@@ -135,17 +153,16 @@ export const content = {
 		}
 	},
 	slides: {
-		read: (page: Page) => page.getByLabel('Text', { exact: true }).inputValue(),
+		read: (page: Page) => slideBox(page).innerText(),
 		async write(page: Page, text: string) {
 			// A new deck has no slide yet: the first one is added, then written.
 			const first = page.getByRole('main').getByRole('button', { name: 'Add slide' });
 			const empty = page.getByText('No slides yet');
-			const field = page.getByLabel('Text', { exact: true });
 			// Once the deck has loaded it shows one of the two; asked earlier, an empty deck
-			// looks like one with slides, and the text field never comes.
-			await expect(empty.or(field)).toBeVisible();
+			// looks like one with slides, and the slide never comes.
+			await expect(empty.or(slideBox(page))).toBeVisible();
 			if (await empty.isVisible()) await first.click();
-			await field.fill(text);
+			await writeSlide(page, [text]);
 		}
 	}
 };

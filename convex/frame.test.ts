@@ -273,6 +273,57 @@ describe('walls between workspaces', () => {
 });
 
 describe('filing', () => {
+	test('the list page by page: every tile, a folder’s, one kind’s, or the ones in no folder', async () => {
+		const { alice, bob, a } = await world();
+		const project = await alice.mutation(api.projects.create, { workspaceId: a, name: 'Launch' });
+		const make = (title: string, kind: 'document' | 'sheet', projectId?: Id<'projects'>) =>
+			alice.mutation(api.artifacts.create, {
+				workspaceId: a,
+				projectId,
+				title,
+				content: { kind, schema: 1 }
+			});
+		const filedSheet = await make('Filed sheet', 'sheet', project);
+		const looseSheet = await make('Loose sheet', 'sheet');
+		const looseDoc = await make('Loose document', 'document');
+		const gone = await make('In the trash', 'sheet');
+		await alice.mutation(api.artifacts.trash, { artifactId: gone });
+		const page = async (args: {
+			projectId?: string;
+			kind?: 'document' | 'sheet';
+			loose?: boolean;
+		}) =>
+			(
+				await alice.query(api.artifacts.listPage, {
+					workspaceId: a,
+					...args,
+					paginationOpts: { numItems: 10, cursor: null }
+				})
+			).page
+				.map((row) => row.id)
+				.sort();
+		// What the list answered before the two new ways stays what it answers.
+		expect(await page({})).toEqual([filedSheet, looseSheet, looseDoc].sort());
+		expect(await page({ projectId: project })).toEqual([filedSheet]);
+		// One kind, whatever folder; the ones in no folder, whatever kind; never the trash.
+		expect(await page({ kind: 'sheet' })).toEqual([filedSheet, looseSheet].sort());
+		expect(await page({ kind: 'document' })).toEqual([looseDoc]);
+		expect(await page({ loose: true })).toEqual([looseSheet, looseDoc].sort());
+		// Filed, a tile leaves the loose ones; taken out again, it is back.
+		await alice.mutation(api.artifacts.move, { artifactId: looseDoc, projectId: project });
+		expect(await page({ loose: true })).toEqual([looseSheet]);
+		// One way at a time.
+		expect(await code(page({ kind: 'sheet', loose: true }))).toBe('argument_invalid');
+		expect(await code(page({ kind: 'sheet', projectId: project }))).toBe('argument_invalid');
+		// Another workspace's person sees none of it, by any way.
+		const others = await bob.query(api.artifacts.listPage, {
+			workspaceId: a,
+			loose: true,
+			paginationOpts: { numItems: 10, cursor: null }
+		});
+		expect(others.page).toEqual([]);
+	});
+
 	test('an artifact is loose or in one project; a removed project leaves its artifacts', async () => {
 		const { alice, a } = await world();
 		const project = await alice.mutation(api.projects.create, { workspaceId: a, name: ' Launch ' });
@@ -566,5 +617,55 @@ describe('the row lists read', () => {
 				})
 			).rev
 		).toBe(3);
+	});
+});
+
+describe('agent tokens', () => {
+	test('an agent finds what it may show: Home, and the tiles of its own workspace', async () => {
+		const { t, alice, bob, a, b } = await world();
+		const make = (who: typeof alice, workspaceId: typeof a, title: string) =>
+			who.mutation(api.artifacts.create, { workspaceId, title, content: doc('words') });
+		const mine = await make(alice, a, 'Mine');
+		const theirs = await make(bob, b, 'Theirs');
+		const find = (artifactId?: string, token = TOKEN_A) =>
+			t.query(api.agent.find, { token, artifactId });
+		expect(await find()).toEqual({ title: null });
+		expect(await find(mine)).toEqual({ title: 'Mine' });
+		expect(await code(find(theirs))).toBe('artifact_not_found');
+		expect(await code(find('made up'))).toBe('artifact_not_found');
+		expect(await code(find(undefined, 'x'.repeat(40)))).toBe('token_invalid');
+		// Showing is not making: the token still counts as one that has not written.
+		expect((await alice.query(api.tokens.list, { workspaceId: a }))[0].lastUsedAt).toBeUndefined();
+	});
+
+	test('a token says whether the caller made it', async () => {
+		const { t, alice, bob, a } = await world();
+		await t.run(async (ctx) => {
+			const user = await ctx.db
+				.query('users')
+				.withIndex('by_token_identifier', (q) => q.eq('tokenIdentifier', 'test|bob'))
+				.unique();
+			await ctx.db.insert('members', {
+				workspaceId: a,
+				userId: user!._id,
+				role: 'member',
+				createdAt: Date.now()
+			});
+		});
+		await bob.mutation(api.tokens.create, {
+			workspaceId: a,
+			name: 'Bob’s agent',
+			token: 'tiles_bobs_agent_in_the_shared_workspace_0123'
+		});
+		const seen = async (who: typeof alice) =>
+			(await who.query(api.tokens.list, { workspaceId: a })).map((x) => [x.name, x.mine]);
+		expect(await seen(alice)).toEqual([
+			['Agent A', true],
+			['Bob’s agent', false]
+		]);
+		expect(await seen(bob)).toEqual([
+			['Agent A', false],
+			['Bob’s agent', true]
+		]);
 	});
 });

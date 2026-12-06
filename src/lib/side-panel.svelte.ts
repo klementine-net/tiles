@@ -1,9 +1,9 @@
 import { getContext, setContext } from 'svelte';
 
 /** What the panel beside a tile shows. */
-export type PanelView = 'info' | 'history';
+export type PanelView = 'info' | 'history' | 'comments';
 
-const VIEWS: readonly PanelView[] = ['info', 'history'];
+const VIEWS: readonly PanelView[] = ['info', 'history', 'comments'];
 const isView = (value: unknown): value is PanelView => VIEWS.includes(value as PanelView);
 
 /** A view to show when the next tile's page opens (the tile menu's „Version history“ on a row). */
@@ -15,8 +15,8 @@ export function showOnArrival(view: PanelView) {
 }
 
 /**
- * The panel beside a tile: its Info (the bar's Info key, place-menu) or its History (the tile
- * menu's „Version history“), one at a time. The tile's page provides it. What it shows is kept
+ * The panel beside a tile: its Comments or its Info (the bar's two keys, place-menu) or its
+ * History (the tile menu's „Version history“), one at a time. The tile's page provides it. What it shows is kept
  * on this device for wide windows; on a narrow one it covers the tile, so it starts closed
  * there unless it was asked for.
  */

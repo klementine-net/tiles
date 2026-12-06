@@ -148,6 +148,8 @@ export const CLIENT_SCRIPT = `(function () {
 		var message = event.data;
 		if (!message || typeof message !== 'object' || message.bridge !== BRIDGE) return;
 		if (message.event === 'init') return init(message);
+		// Asked after each load of the frame: this page is still what it shows.
+		if (message.event === 'there') return host.postMessage({ bridge: BRIDGE, there: true }, '*');
 		// The app's appearance changed: the same page in the other colours, without a reload.
 		if (message.event === 'theme') {
 			var root = document.documentElement;

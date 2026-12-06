@@ -1,8 +1,8 @@
 /*
- * What a board can hold, named once. The whiteboard engine keeps growing (pages,
- * pictures); a board takes a new kind only when it is added here, after the server, the
- * agent's tools and the sync know how to carry it. The server builds its editor from the
- * engine's core plugins by these names, the browser from the same names with their views.
+ * What a board can hold, named once. The whiteboard engine keeps growing (pages, links); a
+ * board takes a new kind only when it is added here, after the server, the agent's tools and
+ * the sync know how to carry it. The server builds its editor from the engine's core plugins by
+ * these names, the browser from the same names with their views.
  */
 
 /** The engine plugins a board uses, by name, in toolbar order. */
@@ -15,6 +15,7 @@ export const BOARD_PLUGINS = [
 	'line',
 	'text',
 	'note',
+	'image',
 	'frame',
 	'group'
 ] as const;

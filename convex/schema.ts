@@ -21,7 +21,8 @@ export const blockType = v.union(
 	v.literal('code'),
 	v.literal('list-item'),
 	v.literal('table-row'),
-	v.literal('hr')
+	v.literal('hr'),
+	v.literal('picture')
 );
 
 /** One anchorable unit of a document; see src/lib/kinds/document/blocks.ts. */
@@ -31,6 +32,8 @@ export const block = v.object({
 	level: v.optional(v.number()),
 	ordered: v.optional(v.boolean()),
 	lang: v.optional(v.string()),
+	/** A picture's reference (src/lib/pictures/ref.ts); its text is the caption. */
+	picture: v.optional(v.string()),
 	runs: v.array(run),
 	/** Plain text = concatenated runs; anchors are offsets into this. */
 	text: v.string()
@@ -44,6 +47,17 @@ export const anchor = v.object({
 	exact: v.string(),
 	prefix: v.string(),
 	suffix: v.string()
+});
+
+/**
+ * The thing of a tile a note is on: its record's id (a slide's, a shape's, a card's; for a
+ * sheet a cell's), what it was called when the note was written (`about`: what is left to
+ * show once the thing is gone), and a detail the kind owns (a sheet's range, `B2:C5`).
+ */
+export const noteOn = v.object({
+	record: v.string(),
+	about: v.string(),
+	detail: v.optional(v.string())
 });
 
 export const noteState = v.union(v.literal('open'), v.literal('resolved'));
@@ -141,6 +155,11 @@ export default defineSchema({
 		/** Counters kept by every note write, so lists never count rows. */
 		noteCount: v.number(),
 		openNoteCount: v.number(),
+		/**
+		 * The last number given to a thread of notes in this tile (`notes.n`); a number is never
+		 * given twice. Absent until a number is first given here.
+		 */
+		noteSeq: v.optional(v.number()),
 		/** Who made it: an agent (through its token) or a person. */
 		createdBy: actor,
 		createdAt: v.number(),
@@ -149,6 +168,20 @@ export default defineSchema({
 	})
 		.index('by_workspace_and_status_and_updated_at', ['workspaceId', 'status', 'updatedAt'])
 		.index('by_project_and_status_and_updated_at', ['projectId', 'status', 'updatedAt'])
+		/** All tiles, one kind at a time (artifacts.listPage with `kind`). */
+		.index('by_workspace_and_status_and_kind_and_updated_at', [
+			'workspaceId',
+			'status',
+			'kind',
+			'updatedAt'
+		])
+		/** The tiles filed in no folder (artifacts.listPage with `loose`): the rail lists them. */
+		.index('by_workspace_and_project_and_status_and_updated_at', [
+			'workspaceId',
+			'projectId',
+			'status',
+			'updatedAt'
+		])
 		/** The daily clean-up finds what has been in the trash too long (purge.ts). */
 		.index('by_status_and_trashed_at', ['status', 'trashedAt'])
 		/** ⌘K finds a tile by its title (search.ts). */
@@ -292,18 +325,33 @@ export default defineSchema({
 	}).index('by_artifact_and_n', ['artifactId', 'n']),
 
 	/**
-	 * A reviewer's note on a passage of a document's block. `versionId` is only on notes written
-	 * before documents became live, on a version that was not the latest: those
-	 * stay, unshown. A note's passage is found again in the block as it is now (anchors.ts).
+	 * A note on a tile of any kind (on the screen: a comment). A root opens a thread; replies
+	 * hang under it. Where a thread is: on a passage of a document's block (`anchor`), on one
+	 * thing of the tile (`on`), or, with neither, on the tile as a whole. A passage is found again
+	 * in the block as it is now (anchors.ts). `versionId` is only on notes written before
+	 * documents became live, on a version that was not the latest: those stay, unshown.
 	 */
 	notes: defineTable({
 		artifactId: v.id('artifacts'),
 		versionId: v.optional(v.id('versions')),
-		/** A reply's thread (its root note); absent on a root. A reply carries its root's anchor. */
+		/**
+		 * A reply's thread (its root note); absent on a root. A reply carries its root's `anchor`
+		 * and `on`.
+		 */
 		parentId: v.optional(v.id('notes')),
-		anchor,
+		anchor: v.optional(anchor),
+		on: v.optional(noteOn),
+		/**
+		 * A thread's number in its tile, from 1 (`artifacts.noteSeq`), on roots only. A root written
+		 * before threads had numbers is given its own when a note is next added to its tile or a
+		 * thread removed from it; until then it is read with that same number (notes.ts).
+		 */
+		n: v.optional(v.number()),
 		text: v.string(),
-		authorId: v.id('users'),
+		/** Who wrote it, exactly one of the two: a person, or an agent through its token. */
+		authorId: v.optional(v.id('users')),
+		tokenId: v.optional(v.id('tokens')),
+		/** A root's: whether a person marked the thread as done. A reply stays `open`. */
 		state: noteState,
 		resolvedAt: v.optional(v.number()),
 		resolvedBy: v.optional(v.union(v.literal('human'), v.literal('agent'))),
@@ -373,6 +421,60 @@ export default defineSchema({
 		.index('by_artifact_and_card', ['artifactId', 'cardId'])
 		/** A removed connection's answers say so at once (connections.remove). */
 		.index('by_connection', ['connectionId']),
+
+	/**
+	 * A tile's link (sharing.ts): the copy of it the sharing service keeps until `expiresAt`, as the
+	 * tile was at `rev`, called `title`. `key` changes and deletes the copy; only internal functions
+	 * read it. One row per shared tile; it goes when the link ends or runs out.
+	 */
+	shares: defineTable({
+		artifactId: v.id('artifacts'),
+		url: v.string(),
+		token: v.string(),
+		key: v.string(),
+		title: v.string(),
+		rev: v.number(),
+		madeAt: v.number(),
+		expiresAt: v.number()
+	})
+		.index('by_artifact', ['artifactId'])
+		.index('by_token', ['token']),
+
+	/**
+	 * A picture in a workspace's tiles (pictures.ts): its file in the file storage, and what it is.
+	 * Records name it by a reference (src/lib/pictures/ref.ts). `used`: some tile has named it; one
+	 * that none does (any more) is deleted a day later.
+	 */
+	pictures: defineTable({
+		workspaceId: v.id('workspaces'),
+		storageId: v.id('_storage'),
+		type: v.string(),
+		w: v.number(),
+		h: v.number(),
+		size: v.number(),
+		by: actor,
+		used: v.boolean()
+	}).index('by_used', ['used']),
+
+	/**
+	 * Which tile names which picture, or did once: its history keeps every version, so this ends
+	 * only with the tile (purge.ts).
+	 */
+	pictureUses: defineTable({
+		pictureId: v.id('pictures'),
+		artifactId: v.id('artifacts')
+	})
+		.index('by_picture_and_artifact', ['pictureId', 'artifactId'])
+		.index('by_artifact', ['artifactId']),
+
+	/** An address an agent may send one picture to, without its token (pictures.ts). */
+	pictureDoors: defineTable({
+		tokenId: v.id('tokens'),
+		secretHash: v.string(),
+		expiresAt: v.number()
+	})
+		.index('by_secret_hash', ['secretHash'])
+		.index('by_expires_at', ['expiresAt']),
 
 	/** Agent (MCP) tokens of a workspace; only the hash is stored, the token is shown once. */
 	tokens: defineTable({

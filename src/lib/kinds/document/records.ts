@@ -1,6 +1,7 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { LIMITS } from '../../errors.ts';
 import { ArtifactError } from '../../live/error.ts';
+import { readRef } from '../../pictures/ref.ts';
 import { BLOCK_TYPES, compactBlock, mergeRuns, runsText, type Block, type Run } from './blocks.ts';
 
 /*
@@ -135,6 +136,10 @@ export function checkRecord(value: unknown): BlockRecord {
 	if (b!.lang !== undefined && (typeof b!.lang !== 'string' || b!.lang.length > 40)) {
 		fail(`${where}: \`lang\` must be a short name.`);
 	}
+	const picture = readRef(b!.picture)?.ref;
+	if ((b!.type === 'picture') !== (picture !== undefined)) {
+		fail(`${where}: a picture, and only a picture, names its file.`);
+	}
 	return recordOf(
 		{
 			id: r!.id!,
@@ -142,6 +147,7 @@ export function checkRecord(value: unknown): BlockRecord {
 			level: level,
 			ordered: b!.ordered,
 			lang: b!.lang || undefined,
+			picture,
 			runs,
 			text
 		},

@@ -1,4 +1,5 @@
 import { ArtifactError } from '../../live/error.ts';
+import { takePictures } from '../../pictures/markdown.ts';
 import type { FileText, KindFile } from '../contract.ts';
 import { DECK_ENDING, parseDeckFile } from './deck.ts';
 import { SLIDES_LIMITS, SLIDES_VERSION } from './model.ts';
@@ -9,8 +10,9 @@ import { startRecords } from './ops.ts';
  * is a document's. A file with no slide in it starts a deck with one empty slide, as a new deck
  * a person starts has.
  */
-export function openSlidesFile({ name, text }: FileText): KindFile | null {
-	if (!name.toLowerCase().endsWith(DECK_ENDING)) return null;
+export function openSlidesFile(file: FileText): KindFile | null {
+	if (!file.name.toLowerCase().endsWith(DECK_ENDING)) return null;
+	const { text, pictures } = takePictures(file.text);
 	const { title, slides } = parseDeckFile(text);
 	if (slides.some((slide) => slide.text.length > SLIDES_LIMITS.text)) {
 		throw new ArtifactError(
@@ -28,6 +30,7 @@ export function openSlidesFile({ name, text }: FileText): KindFile | null {
 	return {
 		title,
 		schema: SLIDES_VERSION,
-		records: records.map((record) => ({ id: record.id, json: JSON.stringify(record) }))
+		records: records.map((record) => ({ id: record.id, json: JSON.stringify(record) })),
+		pictures
 	};
 }

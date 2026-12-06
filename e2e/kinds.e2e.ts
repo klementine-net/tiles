@@ -11,8 +11,10 @@ import {
 	name,
 	rail,
 	saved,
+	slideBox,
 	startTile,
-	trashFromPage
+	trashFromPage,
+	writeSlide
 } from './_lib.ts';
 
 /*
@@ -23,7 +25,7 @@ import {
 
 failOnPageErrors();
 
-test('a document: a note stands beside its passage from its first frame on, and is kept', async ({
+test('a document: a comment stands beside its passage from its first frame on, and is kept', async ({
 	page
 }) => {
 	test.setTimeout(60_000);
@@ -36,12 +38,12 @@ test('a document: a note stands beside its passage from its first frame on, and 
 		await page.keyboard.type(`Paragraph ${i} has a few words.`);
 		await page.keyboard.press('Enter');
 	}
-	const notes = page.getByRole('complementary', { name: 'Notes' });
+	const notes = page.getByRole('complementary', { name: 'Comments beside the text' });
 	const addNote = async (passage: string, text: string) => {
 		await page.getByText(passage).dblclick({ position: { x: 20, y: 10 } });
-		await page.getByRole('button', { name: 'Add note' }).first().click();
-		await expect(page.getByPlaceholder('Write a note')).toBeFocused();
-		await page.getByPlaceholder('Write a note').fill(text);
+		await page.getByRole('button', { name: 'Add comment' }).first().click();
+		await expect(page.getByPlaceholder('Write a comment')).toBeFocused();
+		await page.getByPlaceholder('Write a comment').fill(text);
 		await page.keyboard.press('Control+Enter');
 		await expect(notes.getByText(text)).toBeVisible();
 	};
@@ -53,7 +55,7 @@ test('a document: a note stands beside its passage from its first frame on, and 
 		const seen: number[] = [];
 		Object.assign(window, { seen });
 		const look = () => {
-			const cards = document.querySelectorAll('aside[aria-label="Notes"] .slot');
+			const cards = document.querySelectorAll('aside[aria-label="Comments beside the text"] .slot');
 			if (cards.length === 2)
 				seen.push(Math.abs(cards[1].getBoundingClientRect().top - Math.round(passage)));
 			requestAnimationFrame(look);
@@ -551,7 +553,7 @@ test('a page: an example to start from, its data shared live, its HTML edited; i
 	await deleteForGood(page, title);
 });
 
-test('slides: from an empty deck to a show; a slide is written as text, carries a chart, moves, goes and comes back', async ({
+test('slides: from an empty deck to a show; a slide is written on itself, carries a chart, moves, goes and comes back', async ({
 	page
 }) => {
 	const title = name('Slides');
@@ -559,39 +561,51 @@ test('slides: from an empty deck to a show; a slide is written as text, carries 
 	// empty: what a deck is made of, and the way to the first slide
 	await expect(page.getByText('No slides yet')).toBeVisible();
 	await page.getByRole('button', { name: 'Add slide' }).click();
-	// A slide with nothing on it says so in its middle.
-	const ghost = await page.locator('.stage .ghost').boundingBox();
-	const empty = await page.locator('.stage .fit').boundingBox();
+	// The slide is its own editor: the caret waits in a heading that says so in the slide's middle.
+	const stage = page.locator('.stage');
+	const slide = slideBox(page);
+	await expect(slide).toBeFocused();
+	const waiting = stage.locator('.is-editor-empty');
+	await expect(waiting).toHaveAttribute('data-placeholder', 'Title');
+	const ghost = await waiting.boundingBox();
+	const empty = await stage.locator('.fit').boundingBox();
 	expect(Math.abs(ghost!.y + ghost!.height / 2 - (empty!.y + empty!.height / 2))).toBeLessThan(4);
 
-	// A slide is written as text and drawn from it: a heading alone is a title slide.
-	const text = page.getByLabel('Text', { exact: true });
-	await expect(text).toBeFocused();
-	await text.fill('# Hello team');
-	const stage = page.locator('.stage');
+	// What is written picks the layout: a heading alone is a title slide.
+	await page.keyboard.type('Hello team');
 	await expect(stage.getByRole('heading', { name: 'Hello team' })).toBeVisible();
 	await expect(stage.locator('[data-layout="title"]')).toBeVisible();
 
-	// A second slide, with points, behind the first.
+	// A second slide, with points, behind the first; the caret stays through the change of layout.
 	const strip = page.getByRole('navigation', { name: 'Slides' });
+	const tools = page.getByRole('toolbar', { name: 'Slide tools' });
 	await strip.getByRole('button', { name: 'Add slide' }).click();
-	await expect(text).toBeFocused();
-	await text.fill('# Why now\n\n- Visits doubled\n- Sign-ups follow');
+	await expect(slide).toBeFocused();
+	await writeSlide(page, ['# Why now', '- Visits doubled', 'Sign-ups follow']);
+	await expect(slide).toBeFocused();
 	await expect(stage.getByRole('listitem')).toHaveCount(2);
-	await expect(page.getByText('Slide 2 of 2')).toBeVisible();
 	await expect(strip.getByRole('button', { name: 'Slide 2: Why now' })).toHaveAttribute(
 		'aria-current',
 		'true'
 	);
+	// The tools say what the line is, and change the words under the caret.
+	await expect(tools.getByRole('button', { name: /^Block type/ })).toHaveText('Text');
+	await expect(tools.getByRole('button', { name: 'Bulleted list' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.keyboard.press('Shift+Home');
+	await tools.getByRole('button', { name: 'Bold' }).click();
+	await expect(stage.locator('strong')).toHaveText('Sign-ups follow');
+	await expect(slide).toBeFocused();
+	await tools.getByRole('button', { name: 'Bold' }).click();
+	await expect(stage.locator('strong')).toHaveCount(0);
 
-	// A numbered point shows the number written, and bullets under it do not count.
-	await text.fill('# Why now\n\n3. Visits doubled\n   - in a month\n4. Sign-ups follow');
-	await expect(stage.getByRole('listitem')).toHaveText([
-		'3.Visits doubled',
-		'in a month',
-		'4.Sign-ups follow'
-	]);
-	await text.fill('# Why now\n\n- Visits doubled\n- Sign-ups follow');
+	// A numbered list starts at the number written, and the thumbnail shows it.
+	await writeSlide(page, ['# Why now', '3. Visits doubled', 'Sign-ups follow']);
+	await expect(stage.locator('ol')).toHaveAttribute('start', '3');
+	await expect(strip.locator('.thumb').nth(1).locator('.number')).toHaveText(['3.', '4.']);
+	await writeSlide(page, ['# Why now', '- Visits doubled', 'Sign-ups follow']);
 
 	// Dragged in the strip, a slide takes the place it is dropped at; dragged back, it is back.
 	const thumb = (label: string) =>
@@ -604,18 +618,22 @@ test('slides: from an empty deck to a show; a slide is written as text, carries 
 		targetPosition: { x: 40, y: 80 }
 	});
 	await expect(strip.getByRole('button').first()).toHaveAccessibleName('Slide 1: Hello team');
-	await expect(page.getByText('Slide 2 of 2')).toBeVisible();
+	await expect(strip.getByRole('button', { name: 'Slide 2: Why now' })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
 
 	// A chart on it, from rows typed here.
-	await page.getByRole('button', { name: 'Add a chart or table' }).click();
+	await tools.getByRole('button', { name: 'Add a chart or table' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add a chart or table' });
 	await dialog.getByRole('radio', { name: 'Typed here' }).click();
 	await dialog.getByRole('button', { name: 'Add a chart or table' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(stage.getByRole('img', { name: 'Why now' })).toBeVisible();
-	await expect(page.getByText('Bar chart on this slide')).toBeVisible();
-	// Taken off at once, and back with Undo.
-	await page.getByRole('button', { name: 'Remove the chart or table' }).click();
+	// The key says the slide has one, and holds what is done with it. Taken off at once, and
+	// back with Undo.
+	await tools.getByRole('button', { name: 'Chart or table' }).click();
+	await page.getByRole('menuitem', { name: 'Remove the chart or table' }).click();
 	await expect(stage.getByRole('img', { name: 'Why now' })).toHaveCount(0);
 	await page
 		.locator('[data-slot="toaster-item"]')
@@ -625,18 +643,18 @@ test('slides: from an empty deck to a show; a slide is written as text, carries 
 	await expect(stage.getByRole('img', { name: 'Why now' })).toBeVisible();
 
 	// It moves before the first, goes with Remove, and comes back with Undo, in its place.
-	await page.getByRole('button', { name: 'Move earlier' }).click();
-	await expect(page.getByText('Slide 1 of 2')).toBeVisible();
+	await tools.getByRole('button', { name: 'Move earlier' }).click();
 	await expect(strip.getByRole('button').first()).toHaveAccessibleName('Slide 1: Why now');
-	await page.getByRole('button', { name: 'Remove slide' }).click();
-	await expect(page.getByText('Slide 1 of 1')).toBeVisible();
+	await expect(strip.getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+	await tools.getByRole('button', { name: 'Remove slide' }).click();
+	await expect(strip.getByRole('button', { name: /^Slide \d/ })).toHaveCount(1);
 	await page
 		.locator('[data-slot="toaster-item"]')
 		.filter({ hasText: 'Slide 1: Why now' })
 		.getByRole('button', { name: 'Undo' })
 		.click();
 	await expect(strip.getByRole('button').first()).toHaveAccessibleName('Slide 1: Why now');
-	await expect(page.getByText('Slide 1 of 2')).toBeVisible();
+	await expect(strip.getByRole('button', { name: /^Slide \d/ })).toHaveCount(2);
 
 	// Print: every slide is laid out once more as a page of its own, and the layer goes when the
 	// print dialog closes. (The dialog is the browser's; here the page is told it has printed.)

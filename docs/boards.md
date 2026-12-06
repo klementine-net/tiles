@@ -1,6 +1,6 @@
 # Boards
 
-A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, frames.
+A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, pictures, frames.
 `src/lib/kinds/board/`.
 
 - **Engine:** `@klementine/svelte-draw` from npm. It brings the canvas and the engine and no
@@ -15,8 +15,11 @@ A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, fram
   follows the app's appearance.
 - **What a board holds:** a board takes only the
   kinds named in `src/lib/kinds/board/plugins.ts` (shapes, pen, lines and arrows, text, sticky notes,
-  frames, groups) and composes the engine's parts itself, so what the engine adds later (pages,
-  pictures) comes in only once the server, the agent tools and the sync carry it.
+  images, frames, groups) and composes the engine's parts itself, so what the engine adds later
+  (pages) comes in only once the server, the agent tools and the sync carry it.
+- **Pictures** are the engine's own images: a shape, and a record of type `asset` for what it shows. The
+  board gives the engine a store for files (`assets` in `view.svelte`): a file is kept as a picture
+  ([pictures.md](pictures.md)), the asset holds its reference, and `resolve` says where it is shown from.
 - **Agents:** `board_create`, `board_read`, `board_edit`. An agent writes plain shapes
   (`{ "type": "rectangle", "x", "y", "text", … }`, `src/lib/kinds/board/shapes.ts`) and the engine
   turns them into records on the server, so what an agent sends is always drawable.
@@ -29,4 +32,6 @@ A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, fram
   its new place over the 100 ms between updates (at once with reduced motion or without
   frames). This person's pointer and picks go out while the pointer is over the board and stop
   when it leaves. The engine's laser pointer is not among a board's tools.
-- **Not built:** notes (threads) on a board, pages, pictures.
+- **Comments** on a shape or on the whole board ([comments.md](comments.md)): a shape's open
+  threads show as a pin at its corner (`pins.svelte`), at the same size at every zoom.
+- **Not built:** pages.

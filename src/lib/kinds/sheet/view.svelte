@@ -1,21 +1,16 @@
 <script lang="ts">
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
-	import {
-		cellId,
-		Editor,
-		Grid,
-		toCsv,
-		type GridLabels,
-		type Peer
-	} from '@klementine/svelte-sheet';
-	import '@klementine/svelte-sheet/sheet.css';
+	import { cellId, Editor, parseRange, type Peer } from '@klementine/svelte-sheet';
+	import { useRoom } from '#lib/comments/room.svelte.js';
+	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import { toSheetFile } from './file.js';
+	import { csvFile, toSheetFile } from './file.js';
 	import { sheetSync } from './sync-rules.js';
 	import { useLive } from '../../live/use-live.svelte.js';
 	import FormulaBar from './formula-bar.svelte';
+	import SheetGrid from './grid.svelte';
 	import LiveFrame from '../../live/frame.svelte';
 	import TileAction from '../../live/tile-action.svelte';
 	import { hueOf } from '../../live/presence.svelte.js';
@@ -76,15 +71,32 @@
 		);
 	});
 
-	/** What the grid says, in the app's language. */
-	const labels: GridLabels = {
-		grid: m.sheet_grid_label(),
-		cell: (cell, value) => m.sheet_cell_value({ cell, value }),
-		emptyCell: (cell) => m.sheet_cell_empty({ cell }),
-		invalidCell: (cell, value) => m.sheet_cell_not_taken({ cell, value }),
-		noOptions: m.sheet_no_options(),
-		resizeColumn: (column) => m.sheet_resize_column({ column })
-	};
+	// Comments: on cells (asked for from the tools, about what is selected: „B2“ or „B2:D8“) or
+	// on the whole sheet. A press on what a thread is about selects those cells again.
+	const room = useRoom();
+	const panel = useSidePanel();
+	$effect(() =>
+		room.point({
+			// A sheet always has a selected cell: a comment is aimed at the selection from the tools.
+			picked: () => null,
+			show: (on) => {
+				const range = parseRange(on.detail ?? '');
+				if (!range) return;
+				editor.select({ row: range.top, col: range.left });
+				editor.select({ row: range.bottom, col: range.right }, true);
+				grid?.focus();
+			},
+			// The cells of a sheet are always there, written in or not.
+			has: () => true
+		})
+	);
+	function comment() {
+		editor.commit();
+		const { top, left } = editor.range;
+		const name = editor.rangeLabel;
+		room.ask({ record: cellId(top, left), about: name, detail: name });
+		if (panel?.view !== 'comments') panel?.show('comments');
+	}
 
 	const title = () => live.head?.title ?? m.kind_sheet();
 
@@ -99,13 +111,10 @@
 		);
 	}
 
-	/** The byte order mark: at the start of a CSV file it tells Excel the file is UTF-8. */
-	const BOM = String.fromCharCode(0xfeff);
-
 	/** The values as CSV, for any other program. */
 	function downloadCsv() {
 		editor.commit();
-		downloadFile(`${fileName(title(), 'sheet')}.csv`, BOM + toCsv(editor.sheet), 'text/csv');
+		downloadFile(`${fileName(title(), 'sheet')}.csv`, csvFile(editor.sheet), 'text/csv');
 	}
 </script>
 
@@ -137,11 +146,11 @@
 				if (!(event.target as Element).closest('[aria-haspopup], input')) event.preventDefault();
 			}}
 		>
-			<SheetToolbar {editor} onleave={() => grid?.focus()} />
+			<SheetToolbar {editor} onleave={() => grid?.focus()} oncomment={comment} />
 		</div>
 		<FormulaBar {editor} onleave={() => grid?.focus()} />
 		<div class="cells">
-			<Grid bind:this={grid} {editor} {labels} />
+			<SheetGrid bind:this={grid} {editor} />
 			<!-- empty: a sheet with nothing typed says how it fills -->
 			{#if editor.empty && !editing}<p class="hint">{m.sheet_empty()}</p>{/if}
 		</div>
@@ -166,27 +175,6 @@
 		flex: 1;
 		min-height: 0;
 		display: flex;
-	}
-	/* The grid is the engine's, in the app's colours: every colour it draws with is one of its
-	   own properties, set here from the theme's tokens, so it follows the app's light and dark
-	   and never the grid's own `scheme`. The one place that styles the engine's classes. */
-	.cells :global(.ks-root) {
-		--ks-ground: var(--surface);
-		--ks-head: var(--canvas-ground);
-		--ks-head-on: var(--cream-edge);
-		--ks-ink: var(--cream-ink);
-		--ks-ink-quiet: var(--cream-ink3);
-		--ks-line: var(--line);
-		--ks-line-strong: var(--line-strong);
-		--ks-select: var(--color-focus);
-		--ks-float: var(--shadow-float);
-		/* A small graph that rises, and one that falls: the theme's success and its signal red. */
-		--ks-up: var(--green-ink);
-		--ks-down: var(--danger-ink);
-	}
-	/* Someone's name on their cell is a caption of the app. */
-	.cells :global(.ks-peer-name) {
-		font-size: var(--text-caption);
 	}
 	.hint {
 		position: absolute;

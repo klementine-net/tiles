@@ -1,0 +1,11 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		// The built app is JavaScript nobody wrote: what it is stands in app.d.ts.
+		"allowJs": false,
+		"checkJs": false,
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": ["."]
+}

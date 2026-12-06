@@ -1,27 +1,31 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import type { Editor } from '@tiptap/core';
 	import { Store } from '@klementine/svelte-draw/core';
-	import ArrowDown from 'phosphor-svelte/lib/ArrowDown';
-	import ArrowUp from 'phosphor-svelte/lib/ArrowUp';
+	import { useQuery } from 'convex-svelte';
 	import CaretLeft from 'phosphor-svelte/lib/CaretLeft';
 	import CaretRight from 'phosphor-svelte/lib/CaretRight';
-	import ChartBar from 'phosphor-svelte/lib/ChartBar';
-	import ChartLine from 'phosphor-svelte/lib/ChartLine';
-	import Copy from 'phosphor-svelte/lib/Copy';
 	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import Play from 'phosphor-svelte/lib/Play';
 	import Plus from 'phosphor-svelte/lib/Plus';
-	import Table from 'phosphor-svelte/lib/Table';
 	import PresentationChart from 'phosphor-svelte/lib/PresentationChart';
-	import Trash from 'phosphor-svelte/lib/Trash';
 	import X from 'phosphor-svelte/lib/X';
-	import { inlineFaces } from '#lib/inline-fonts.js';
+	import { api } from '#convex/_generated/api.js';
+	import CommentPin from '#lib/comments/comment-pin.svelte';
+	import type { Note } from '#lib/comments/note.js';
+	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
 	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { bringPictures, picturesOf as pictureFiles } from '#lib/pictures/files.js';
+	import { usePictureSrc } from '#lib/pictures/src.js';
+	import { usePictures } from '#lib/pictures/use-pictures.js';
+	import { usePlace } from '#lib/place.svelte.js';
+	import { offerActions } from '#lib/screen-actions.svelte.js';
+	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { watchClose } from '#lib/registry/ui/close-watcher/index.js';
 	import {
@@ -39,17 +43,22 @@
 	import { makeRoom, moveBy } from '../keys.js';
 	import { useReorder } from '../reorder.svelte.js';
 	import { DECK_ENDING, toDeckFile } from './deck.js';
+	import DeckPrint from './deck-print.svelte';
 	import FigureDialog from './figure-dialog.svelte';
-	import { slideTitle } from './markdown.js';
+	import { parseSlide, slideTitle } from './markdown.js';
 	import { inOrder, slideId, SLIDES_LIMITS, type SlideData, type SlideRecord } from './model.js';
+	import { docOf, held, picturesOf, textOf } from './prose.js';
 	import Slide from './slide.svelte';
+	import SlideEditor from './slide-editor.svelte';
 	import { slidesSync } from './sync-rules.js';
+	import ToolBar from './tool-bar.svelte';
 
 	/**
-	 * One deck: slides the team and its agents write in place. A slide is written as text (a
-	 * heading, points, a statement) and drawn from it; it can carry a chart or a table that
-	 * reads rows of its own or a sheet's range, live. On the left the slides in their order, in
-	 * the middle the one being worked on, under it its text, its figure and its notes. What a
+	 * One deck: slides the team and its agents write in place. A slide is written (a heading,
+	 * points, a statement) and laid out from what is written; it can carry a chart or a table
+	 * that reads rows of its own or a sheet's range, live. Above the deck its row of tools, flat;
+	 * on the left the slides in their order; in the middle the one being worked on, which is its
+	 * own editor (a press on it puts the caret there), and under it its speaker notes. What a
 	 * person changes is saved as they go; what anyone else changes shows up without a reload.
 	 * „Present“ shows the deck over the whole screen. The frame around it (live-frame.svelte)
 	 * holds the bar and the states.
@@ -89,8 +98,52 @@
 		return words ? m.slides_slide_n_title({ n, title: words }) : m.slides_slide_n({ n });
 	};
 
-	let textField = $state<HTMLTextAreaElement | null>(null);
+	// ── Comments ───────────────────────────────────────────────────────────────────────────────
+	// A comment is on a slide (the one being worked on is what a new one would be on) or on the
+	// whole deck. A slide's open threads show as a pin on it, in the strip and on the stage.
+	const room = useRoom();
+	const panel = useSidePanel();
+	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
+	const pins = $derived.by(() => {
+		const bySlide: Record<string, Note[]> = {};
+		for (const note of notes.data ?? []) {
+			if (note.parentId || !note.on) continue;
+			(bySlide[note.on.record] ??= []).push(note);
+		}
+		return bySlide;
+	});
+	$effect(() =>
+		room.point({
+			picked: () => (slide ? { record: slide.id, about: nameOf(slide, index + 1) } : null),
+			show: (on) => {
+				if (store.get(on.record)) picked = on.record;
+			},
+			has: (on) => {
+				void changes;
+				return !live.loaded || store.get(on.record) !== undefined;
+			},
+			name: (on) => {
+				const at = slides.findIndex((one) => one.id === on.record);
+				return at < 0 ? undefined : nameOf(slides[at], at + 1);
+			}
+		})
+	);
+	function comment() {
+		room.ask();
+		if (panel?.view !== 'comments') panel?.show('comments');
+	}
+
 	let overflowing = $state(false);
+	/** The editor of the slide being worked on, while that slide is written on itself. */
+	let editor = $state<Editor | null>(null);
+	// A slide whose Markdown the editor would not write back the same (prose.ts) is changed as
+	// text, and never rewritten. Decided when the slide is picked, so the way it is worked on
+	// does not change under the hands working on it.
+	let asText = $state(false);
+	$effect(() => {
+		void picked;
+		asText = untrack(() => (slide ? !held(slide.text) : false));
+	});
 
 	const put = (record: SlideRecord) => store.put([record], 'user');
 
@@ -100,8 +153,10 @@
 		const next: SlideRecord = { id: slideId(), type: 'slide', order: orders[0], text: '' };
 		store.put([...rekeyed, next], 'user');
 		picked = next.id;
+		// The new slide's editor is there a moment after the slide is.
 		await tick();
-		textField?.focus();
+		await tick();
+		editor?.commands.focus('end');
 	}
 
 	function duplicate(one: SlideRecord) {
@@ -154,6 +209,64 @@
 		...(parts.notes ? { notes: parts.notes } : {}),
 		...(parts.data ? { data: parts.data } : {})
 	});
+	// ── Pictures ───────────────────────────────────────────────────────────────────────────────
+
+	const pictures = usePictures(() => live.head?.workspaceId);
+	const src = usePictureSrc();
+	/** How many pictures are on their way. */
+	let picturing = $state(0);
+
+	/** Keeps the files and writes each into the slide's text, after its words. */
+	async function addPictures(one: SlideRecord, files: File[]) {
+		for (const file of files) {
+			picturing++;
+			try {
+				const ref = await pictures.add(file);
+				const now = store.get(one.id);
+				if (!now) return;
+				const text = [now.text.trimEnd(), `![](${ref})`].filter(Boolean).join('\n\n');
+				if (text.length <= SLIDES_LIMITS.text) put({ ...now, text });
+			} catch (error) {
+				pictures.failed(error);
+			} finally {
+				picturing--;
+			}
+		}
+	}
+	async function choosePictures(one: SlideRecord) {
+		const files = await pictures.choose();
+		if (files.length > 0) await addPictures(one, files);
+	}
+	/** Pictures pasted or dropped onto the slide; anything else is the editor's own business. */
+	function takePictures(event: ClipboardEvent | DragEvent, one: SlideRecord) {
+		const files = pictureFiles(
+			event instanceof DragEvent ? event.dataTransfer : event.clipboardData
+		);
+		if (files.length === 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		void addPictures(one, files);
+	}
+	// A picture is taken off the slide at once; the toast puts it back, unless the slide was
+	// written on meanwhile.
+	function removePicture(one: SlideRecord, at: number, n: number) {
+		const blocks = parseSlide(one.text);
+		const kept = picturesOf(blocks).filter((_, i) => i !== at);
+		const text = textOf(docOf(blocks), kept);
+		put({ ...one, text });
+		toast({
+			verb: m.toast_removed(),
+			title: m.slides_picture_of({ n }),
+			action: {
+				label: m.action_undo(),
+				onClick: () =>
+					void live.change(one.id, (now) =>
+						now && now.text === text ? { ...now, text: one.text } : undefined
+					)
+			}
+		});
+	}
+
 	// The dialog for a slide's figure belongs to the slide it was opened on, whatever the deck
 	// does meanwhile.
 	let figureOpen = $state(false);
@@ -186,13 +299,30 @@
 	}
 	const figureName = (data: SlideData) =>
 		({ table: m.dash_kind_table, bar: m.dash_kind_bar, line: m.dash_kind_line })[data.as]();
-	const FIGURE_ICONS = { table: Table, bar: ChartBar, line: ChartLine };
 
 	// ── The show ───────────────────────────────────────────────────────────────────────────────
 
 	let presenting = $state(false);
 	let show = $state<HTMLElement | null>(null);
 	let presentKey = $state<HTMLButtonElement | null>(null);
+	// „Present“ is what a deck is for, not something about the tile: its key stands with the
+	// deck's tools at the top, not in the bar at the foot. Quick find (⌘K) is told here, first
+	// among the deck's actions, as the bar's keys tell it themselves.
+	const place = usePlace();
+	const presentable = $derived(live.loaded && slides.length > 0);
+	offerActions({
+		heading: () => place.filed?.title ?? '',
+		actions: () => [
+			{
+				id: 'present',
+				label: m.slides_present(),
+				icon: Play,
+				run: () => void present(),
+				disabled: !presentable,
+				takesFocus: true
+			}
+		]
+	});
 	const step = (by: -1 | 1) => {
 		const next = slides[index + by];
 		if (next) picked = next.id;
@@ -265,65 +395,17 @@
 	}
 
 	/** The deck as a Markdown file that opens without us. */
-	function download() {
+	async function download() {
+		const now = slides;
+		const files = await bringPictures(JSON.stringify(now), src);
 		downloadFile(
 			`${fileName(title(), 'slides')}${DECK_ENDING}`,
-			toDeckFile(title(), slides),
+			toDeckFile(title(), now, files),
 			'text/markdown'
 		);
 	}
 
-	// ── Print ──────────────────────────────────────────────────────────────────────────────────
-
-	/**
-	 * The deck on paper, or as a PDF from the browser's print dialog: one slide a page, at the
-	 * slide's own size, in light whatever the screen shows. While it prints, every slide is drawn
-	 * once more in a layer of its own under <body> (the app's columns clip what is inside them).
-	 */
-	let printing = $state(false);
-	const PAGE_RULE = 'print-slides-page';
-
-	async function print() {
-		if (printing) return;
-		printing = true;
-		const rule = document.createElement('style');
-		rule.id = PAGE_RULE;
-		// A page is a slide; and the app's face travels as data, since a face that is fetched was
-		// found missing once the page is laid out for paper.
-		rule.textContent = '@page { size: 1280px 720px; margin: 0; }' + inlineFaces('Tiles Print');
-		document.head.append(rule);
-		document.documentElement.classList.add('print-slides');
-		await tick();
-		// A figure that reads a sheet is on its way for a moment: wait for it, a few seconds at most.
-		for (let waited = 0; waited < 4000; waited += 100) {
-			if (!document.querySelector('.print-layer [data-waiting]')) break;
-			await new Promise((done) => setTimeout(done, 100));
-		}
-		// The slides' faces are loaded before the page is laid out for paper, or it prints in a
-		// stand-in face.
-		await document.fonts.ready;
-		window.print();
-	}
-
-	// The dialog is closed (printed or not): the layer goes.
-	$effect(() => {
-		const done = () => {
-			printing = false;
-			document.getElementById(PAGE_RULE)?.remove();
-			document.documentElement.classList.remove('print-slides');
-		};
-		window.addEventListener('afterprint', done);
-		return () => {
-			window.removeEventListener('afterprint', done);
-			done();
-		};
-	});
-
-	/** Moves the layer under <body>, out of the app's columns. */
-	const underBody = (node: HTMLElement) => {
-		document.body.append(node);
-		return () => node.remove();
-	};
+	let printer = $state<{ print(): Promise<void> } | null>(null);
 </script>
 
 <LiveFrame
@@ -331,28 +413,39 @@
 	errorTitle={m.slides_error_title()}
 	contentErrorTitle={m.slides_content_error_title()}
 >
-	{#snippet actions()}
-		<TileAction
-			bind:ref={presentKey}
-			id="present"
-			label={m.slides_present()}
-			icon={Play}
-			weight="fill"
-			variant="primary"
-			onselect={() => void present()}
-			disabled={!live.loaded || slides.length === 0}
-			takesFocus
+	{#snippet tools()}
+		<!-- the deck's tools, flat in the tile's head; they rest while there is no slide -->
+		<ToolBar
+			editor={slide && !asText ? editor : null}
+			figure={!!slide?.data}
+			picturing={picturing > 0}
+			first={index <= 0}
+			last={index === slides.length - 1}
+			full={full || !slide}
+			none={!slide}
+			onpicture={() => slide && void choosePictures(slide)}
+			onfigure={() => slide && openFigure(slide)}
+			onfigureremove={() => slide && removeFigure(slide, index + 1)}
+			oncomment={comment}
+			onduplicate={() => slide && duplicate(slide)}
+			onmove={(by) => slide && move(slide, by)}
+			onremove={() => slide && remove(slide, index + 1)}
+			bind:presentKey
+			{presentable}
+			onpresent={() => void present()}
 		/>
+	{/snippet}
+	{#snippet actions()}
 		<TileAction
 			id="download"
 			label={m.action_download()}
 			icon={DownloadSimple}
 			ways={[
-				{ id: 'deck', label: m.slides_download_deck(), run: download },
+				{ id: 'deck', label: m.slides_download_deck(), run: () => void download() },
 				{
 					id: 'pdf',
 					label: m.slides_download_pdf(),
-					run: () => void print(),
+					run: () => void printer?.print(),
 					disabled: slides.length === 0
 				}
 			]}
@@ -406,6 +499,7 @@
 									aria-label={nameOf(one, i + 1)}
 									onclick={() => (picked = one.id)}
 								></button>
+								<div class="pin"><CommentPin threads={pins[one.id] ?? []} /></div>
 							</div>
 						</li>
 					{/each}
@@ -415,107 +509,65 @@
 				</Button>
 			</nav>
 			<div class="main">
-				<div class="stage">
-					{#key slide.id}<Slide text={slide.text} data={slide.data} bind:overflowing />{/key}
+				<!-- pictures pasted or dropped on the slide are kept; anything else is the editor's -->
+				<div
+					class="stage"
+					onpastecapture={(event) => takePictures(event, slide)}
+					ondropcapture={(event) => takePictures(event, slide)}
+				>
+					{#key slide.id}
+						{#if asText}
+							<!-- a slide the editor cannot hold: drawn here, changed as text under it -->
+							<Slide text={slide.text} data={slide.data} bind:overflowing />
+						{:else}
+							<SlideEditor
+								text={slide.text}
+								data={slide.data}
+								label={nameOf(slide, index + 1)}
+								bind:editor
+								bind:overflowing
+								onwrite={(text) => {
+									const now = store.get(slide.id);
+									if (now) put({ ...now, text });
+								}}
+								onremovepicture={(at) => removePicture(slide, at, index + 1)}
+							/>
+						{/if}
+					{/key}
+					<div class="pin"><CommentPin threads={pins[slide.id] ?? []} /></div>
 				</div>
 				<div class="work">
-					<div class="head">
-						<p class="count" aria-live="polite">
-							{m.slides_count({ n: index + 1, total: slides.length })}
-						</p>
-						<Button
-							size="icon-sm"
-							variant="quiet"
-							aria-label={m.action_move_earlier()}
-							title={m.action_move_earlier()}
-							disabled={index === 0}
-							onclick={() => move(slide, -1)}
-						>
-							<ArrowUp aria-hidden="true" />
-						</Button>
-						<Button
-							size="icon-sm"
-							variant="quiet"
-							aria-label={m.action_move_later()}
-							title={m.action_move_later()}
-							disabled={index === slides.length - 1}
-							onclick={() => move(slide, 1)}
-						>
-							<ArrowDown aria-hidden="true" />
-						</Button>
-						<Button
-							size="icon-sm"
-							variant="quiet"
-							aria-label={m.action_duplicate()}
-							title={m.action_duplicate()}
-							disabled={full}
-							onclick={() => duplicate(slide)}
-						>
-							<Copy aria-hidden="true" />
-						</Button>
-						<Button
-							size="icon-sm"
-							variant="quiet"
-							aria-label={m.slides_remove()}
-							title={m.slides_remove()}
-							onclick={() => remove(slide, index + 1)}
-						>
-							<Trash aria-hidden="true" />
-						</Button>
-					</div>
-					<Field>
-						<FieldLabel for="slide-text">{m.slides_field_text()}</FieldLabel>
-						<Textarea
-							id="slide-text"
-							bind:ref={textField}
-							value={slide.text}
-							oninput={(event) => put({ ...slide, text: event.currentTarget.value })}
-							autogrow
-							class="max-h-72 min-h-28"
-							maxlength={SLIDES_LIMITS.text}
-							placeholder={m.slides_text_placeholder()}
-							aria-describedby="slide-text-hint"
-						/>
-						<FieldDescription id="slide-text-hint" role={overflowing ? 'status' : undefined}>
-							{overflowing ? m.slides_overflow() : m.slides_text_hint()}
-						</FieldDescription>
-					</Field>
-					<div class="figure-row">
-						{#if slide.data}
-							{@const FigureIcon = FIGURE_ICONS[slide.data.as]}
-							<p class="figure-name">
-								<FigureIcon aria-hidden="true" />{m.slides_figure_on({
-									kind: figureName(slide.data)
-								})}
-							</p>
-							<Button size="xs" variant="secondary" onclick={() => openFigure(slide)}
-								>{m.action_edit()}</Button
-							>
-							<Button
-								size="xs"
-								variant="quiet"
-								aria-label={m.slides_figure_remove()}
-								onclick={() => removeFigure(slide, index + 1)}>{m.action_remove()}</Button
-							>
-						{:else}
-							<Button size="xs" variant="secondary" onclick={() => openFigure(slide)}>
-								<ChartBar aria-hidden="true" />{m.slides_figure_add()}
-							</Button>
-						{/if}
-					</div>
-					<Field>
-						<FieldLabel for="slide-notes">{m.slides_field_notes()}</FieldLabel>
-						<Textarea
-							id="slide-notes"
-							value={slide.notes ?? ''}
-							oninput={(event) =>
-								put(withParts(slide, { notes: event.currentTarget.value, data: slide.data }))}
-							autogrow
-							class="max-h-48"
-							maxlength={SLIDES_LIMITS.notes}
-							placeholder={m.slides_notes_placeholder()}
-						/>
-					</Field>
+					{#if overflowing}
+						<!-- too full: what is beyond the slide's edge is cut off in the show -->
+						<p class="over" role="status">{m.slides_overflow()}</p>
+					{/if}
+					{#if asText}
+						<Field>
+							<FieldLabel for="slide-text">{m.slides_field_text()}</FieldLabel>
+							<Textarea
+								id="slide-text"
+								value={slide.text}
+								oninput={(event) => put({ ...slide, text: event.currentTarget.value })}
+								autogrow
+								class="max-h-72 min-h-28"
+								maxlength={SLIDES_LIMITS.text}
+								aria-describedby="slide-text-hint"
+							/>
+							<FieldDescription id="slide-text-hint">{m.slides_as_text()}</FieldDescription>
+						</Field>
+					{/if}
+					<Textarea
+						id="slide-notes"
+						aria-label={m.slides_field_notes()}
+						value={slide.notes ?? ''}
+						oninput={(event) =>
+							put(withParts(slide, { notes: event.currentTarget.value, data: slide.data }))}
+						autogrow
+						rows={2}
+						class="max-h-48 min-h-16"
+						maxlength={SLIDES_LIMITS.notes}
+						placeholder={m.slides_notes_placeholder()}
+					/>
 				</div>
 			</div>
 		</div>
@@ -532,14 +584,7 @@
 	/>
 {/if}
 
-{#if printing}
-	<!-- The deck for the printer: every slide, one a page, in light. Not seen on the screen. -->
-	<div class="print-layer" data-theme="light" aria-hidden="true" {@attach underBody}>
-		{#each slides as one (one.id)}
-			<div class="print-page"><Slide text={one.text} data={one.data} /></div>
-		{/each}
-	</div>
-{/if}
+<DeckPrint bind:this={printer} {slides} />
 
 {#if presenting && slide}
 	<!-- The show: the slide over the whole screen. Keys step through it; the corner ends it. -->
@@ -690,8 +735,9 @@
 	/* The slide, as large as the room allows while its text stays in view under it. */
 	.stage {
 		flex: none;
-		width: min(100%, max(22rem, (100dvh - 22rem) * 16 / 9));
+		width: min(100%, max(22rem, (100dvh - 18rem) * 16 / 9));
 		margin: 0 auto;
+		position: relative;
 		border-radius: 16px;
 		box-shadow: var(--shadow-line);
 		overflow: hidden;
@@ -699,39 +745,25 @@
 	.work {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		width: min(100%, 54rem);
+		gap: 12px;
+		width: min(100%, max(22rem, (100dvh - 18rem) * 16 / 9));
 		margin: 0 auto;
 	}
-	.head {
-		display: flex;
-		align-items: center;
-		gap: 2px;
+	/* A slide's comments: a pin at its top right corner, in the strip and on the stage. */
+	.pin {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		z-index: 1;
 	}
-	.count {
-		flex: 1;
+	.stage .pin {
+		top: 12px;
+		right: 12px;
+	}
+	.over {
 		margin: 0;
 		color: var(--cream-ink2);
 		font-size: var(--text-label);
-		font-variant-numeric: tabular-nums;
-	}
-	.figure-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-	}
-	.figure-name {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		margin: 0 4px 0 0;
-		color: var(--cream-ink2);
-		font-size: var(--text-label);
-	}
-	.figure-name :global(svg) {
-		width: 16px;
-		height: 16px;
 	}
 
 	/* A phone: the slides in a row along the top, the slide, its text. */
@@ -782,42 +814,6 @@
 		}
 		.stage {
 			width: 100%;
-		}
-	}
-
-	/* On the screen the print layer is laid out at a slide's size, out of sight. */
-	.print-layer {
-		position: fixed;
-		top: 0;
-		left: -200vw;
-		width: 1280px;
-		pointer-events: none;
-		font-family: 'Tiles Print', var(--font-sans);
-	}
-	.print-page {
-		width: 1280px;
-		height: 720px;
-		overflow: hidden;
-		break-inside: avoid;
-	}
-	/* A page each; no break behind the last, or an empty page follows it. */
-	.print-page:not(:last-child) {
-		break-after: page;
-	}
-	@media print {
-		/* The app never scrolls its window; on paper the deck runs over as many pages as it has. */
-		:global(html.print-slides),
-		:global(html.print-slides body) {
-			height: auto;
-			overflow: visible;
-			background: white;
-		}
-		/* The app's own root carries `display: contents` on the element itself, hence !important. */
-		:global(html.print-slides body > *:not(.print-layer)) {
-			display: none !important;
-		}
-		.print-layer {
-			position: static;
 		}
 	}
 

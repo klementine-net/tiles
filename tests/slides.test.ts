@@ -734,3 +734,33 @@ test('a deck file opens as a new deck; any other Markdown is not a deck’s', ()
 		'file_invalid'
 	);
 });
+
+test('a slide’s pictures stand beside its words, and pick the layout', () => {
+	const one = 'picture:k1-1200x800';
+	const two = 'picture:k2-90x70';
+	const layout = (text: string, data = false) => slideLayout(parseSlide(text), data);
+	assert.deepEqual(parseSlide(`# Plan\n\n- one ![A *jar*](${one}) more\n\n![](${two} "t")`), [
+		{ type: 'heading', level: 1, inline: [{ text: 'Plan' }] },
+		{
+			type: 'list',
+			ordered: false,
+			items: [{ inline: [{ text: 'one   more' }], depth: 0 }]
+		},
+		{ type: 'picture', picture: { ref: one, name: 'k1', w: 1200, h: 800 }, alt: 'A jar' },
+		{ type: 'picture', picture: { ref: two, name: 'k2', w: 90, h: 70 }, alt: '' }
+	]);
+	assert.equal(layout(`![](${one})`), 'picture');
+	assert.equal(layout(`# Plan\n![](${one})`), 'headed');
+	assert.equal(layout(`# Plan\n\nWords\n\n![](${one})`), 'beside');
+	assert.equal(layout(`![](${one})`, true), 'beside');
+	assert.equal(layout('# Plan'), 'title');
+	// In code it is code; with an address elsewhere it is its description, and nothing is loaded.
+	assert.equal(parseSlide(`\`\`\`\n![](${one})\n\`\`\``)[0].type, 'code');
+	assert.deepEqual(parseSlide('![A jar](https://example.com/a.png)'), [
+		{ type: 'paragraph', inline: [{ text: 'A jar' }] }
+	]);
+	// What a slide is called and found by.
+	assert.equal(slideTitle(`![The counter](${one})`), 'The counter');
+	assert.equal(plainText(`# Plan\n![The counter](${one})`), 'Plan\nThe counter');
+	assert.equal(slideTitle(`![](${one})`), '');
+});

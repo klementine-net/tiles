@@ -18,27 +18,38 @@ A **tile** is one thing a team works on. Every tile has a kind:
 
 | Kind                            | What it is                                                                       |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with notes in the margin beside their passages |
+| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with comments in the margin beside its words   |
 | [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                   |
-| [Board](docs/boards.md)         | A whiteboard: shapes, pen, lines and arrows, text, sticky notes, frames          |
-| [Slides](docs/slides.md)        | A deck written as Markdown; what is written picks each slide's layout            |
+| [Board](docs/boards.md)         | A whiteboard: shapes, pen, arrows, text, sticky notes, pictures, frames          |
+| [Slides](docs/slides.md)        | A deck written on its slides, kept as Markdown; the words pick each layout       |
 | [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that read a sheet or a SQL query   |
 | [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML |
 
 - **Live.** Every kind is kept as records in one shared store, so two people, or a person and
   an agent, change different parts of one tile at the same time, and every open screen follows
   only what changes. [docs/live.md](docs/live.md)
-- **The frame.** Home, projects, a sidebar with each person's pins, search over titles and the
-  words inside tiles (⌘K), the Trash, version history, and files in and out (Markdown, CSV,
-  JSON). [docs/frame.md](docs/frame.md)
-- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty-two tools: one
-  that lists the tiles, four for documents, three for each other kind (`<kind>_create`,
-  `<kind>_read`, `<kind>_edit`), and two more for dashboards (their connections, a query run).
+- **The frame.** Home, a sidebar with the tiles in their folders and each person's pins, every
+  tile by kind, search over titles and the words inside tiles (⌘K), the Trash, version history,
+  and files in and out (Markdown, CSV, JSON). [docs/frame.md](docs/frame.md)
+- **Comments** on every kind: on a thing in a tile (a passage, a slide, a shape, cells, a card)
+  or on the whole tile, each with a number. An agent reads and answers them; a person marks
+  them as done. [docs/comments.md](docs/comments.md)
+- **Pictures** in documents, slides and boards: pasted, dropped, chosen, or drawn by an agent. They
+  go along in a file and in a shared copy. [docs/pictures.md](docs/pictures.md)
+- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty-six tools: one
+  that lists the tiles, two for comments, four for documents, three for each other kind (`<kind>_create`,
+  `<kind>_read`, `<kind>_edit`), two more for dashboards (their connections, a query run), and two
+  for pictures (`picture_add`, `picture_read`).
+  In the desktop app one more puts a tile on your screen when you ask for it (`tiles_show`).
   [Connect an agent](#connect-an-agent)
 - **Data from databases.** A dashboard's card can run a SQL query on a database through its
   MCP server, the same kind of connector agents use: a workspace's connections are added in
   Settings, their tokens stay on the server, and Tiles runs only queries that read.
   [docs/dashboards.md](docs/dashboards.md)
+- **Share by link** (off for now). A copy of a tile for someone without Tiles: they open the
+  link, look at it and save it, with no account. It is there for 30 days, and nothing leaves
+  until you press Share and make a link. Tiles offers Share only when `SHARE_URL` names a
+  sharing service, such as one of your own from `share/`. [docs/sharing.md](docs/sharing.md)
 - **Three ways to run it:** as one server with its database beside it, as a desktop window
   around that server, and for development.
 - English and German, light and dark. How the screens are laid out, and why:
@@ -94,21 +105,23 @@ pnpm build
 pnpm desktop       # builds the shell with cargo and opens the window
 ```
 
-A Tauri window around the one server, with tabs: one page of the app per tab. It needs Rust.
+A Tauri window around the one server, with tabs: one page of the app per tab. Closed, it stays in
+the tray, so your agents still reach it. It needs Rust.
 `pnpm desktop:package` makes the installers for the system it runs on; only the Linux package
 has been run so far. [docs/desktop.md](docs/desktop.md)
 
 ## Connect an agent
 
 Any MCP client that speaks Streamable HTTP with a bearer token can work on a workspace's
-tiles. In Settings, Agents: name the token (after the agent or the machine), create it, and
-run the command for your client. The token is shown once; only its hash is kept, and Revoke
-ends it at once.
+tiles. Home offers it under „Connect your agent“ until an agent of yours has made its first
+tile: choose the agent, run the command it shows, ask for something. More agents connect in
+Settings, Agents, with a token you name (after the agent or the machine). A token is shown
+once; only its hash is kept, and Revoke in Settings ends it at once.
 
-**Claude Code** keeps the token in its own MCP settings:
+**Claude Code** keeps the token in its own MCP settings, with `--scope user` for every folder:
 
 ```sh
-claude mcp add --transport http tiles https://<host>/mcp --header "Authorization: Bearer <token>"
+claude mcp add --scope user --transport http tiles https://<host>/mcp --header "Authorization: Bearer <token>"
 ```
 
 **Codex** reads the token from an environment variable, so the `export` line belongs in the
@@ -119,12 +132,14 @@ export TILES_TOKEN="<token>"
 codex mcp add tiles --url https://<host>/mcp --bearer-token-env-var TILES_TOKEN
 ```
 
-Settings shows both with the real host and token filled in. The tools: `tiles_list` (the
-workspace's tiles); for documents `document_write` (a new one, or a whole new text for one),
+Tiles shows both with the real host and token filled in. The tools: `tiles_list` (the
+workspace's tiles); `comments_read` and `comment_answer` (what people asked for on a tile of
+any kind, and the agent's answer); for documents `document_write` (a new one, or a whole new text for one),
 `document_read` (its blocks with their ids), `document_edit` (change blocks by id) and
-`document_notes` (the notes people left); for a sheet, a board, slides, a dashboard and a page
+`document_notes` (the comments on its passages); for a sheet, a board, slides, a dashboard and a page
 `<kind>_create`, `<kind>_read` and `<kind>_edit`; for a dashboard also `dashboard_connections`
-(the databases its cards can query) and `dashboard_run` (run a card's query, or try one). Each
+(the databases its cards can query) and `dashboard_run` (run a card's query, or try one); for
+pictures `picture_add` and `picture_read`; in the desktop app also `tiles_show` (bring the window forward on a tile, when you ask to see it). Each
 kind's page under [docs/](docs/) says what its tools take. An edit can carry the revision of the agent's last read, and is then
 refused when it would write over something that changed since.
 
@@ -144,6 +159,7 @@ pnpm test:database # a dashboard card's query against a real Postgres (needs Doc
 pnpm check         # svelte-check
 pnpm build         # for Node
 pnpm build:worker && pnpm exec wrangler deploy --dry-run   # for a Worker; uploads nothing
+pnpm share:build   # the sharing service; then `pnpm share:e2e` for its browser tests
 ```
 
 CI runs all of them. `pnpm e2e` runs the end-to-end tests in the Chrome installed on the
@@ -156,11 +172,13 @@ delete them; a run that fails can leave tiles named „E2E …“ in the local w
 
 ```
 convex/                 the database's functions: the schema, people and workspaces, projects, tiles
-                        (the frame), live + agent (what is inside a tile), notes, tokens, pins, search,
+                        (the frame), live + agent (what is inside a tile), notes (comments), tokens, pins, search,
                         history, purge + crons, connections + queries (a dashboard's databases);
                         lib/access (who reaches what), lib/live
 src/lib/kinds/          one folder per kind (document, sheet, board, slides, dashboard, page), the
                         contract a kind fulfils, the registries that name the kinds, and what kinds share
+src/lib/pictures/       pictures in tiles: the reference, a file told by its bytes, in and out of files
+src/lib/comments/       comments on every kind: a thread, its pin, what a tile's screen points at
 src/lib/charts/         line, bar, sparkline, legend, tooltip, and the arithmetic under them
 src/lib/live/           what live kinds share: sync, the conflict check, presence, the frame around a
                         live screen, another tile's table on a screen
@@ -171,10 +189,12 @@ src/lib/registry/ui/    the design system's components (installed by its CLI, no
 src/lib/klementine/     the design system's theme (not edited here)
 src/lib/shell/          appearance, page change, keyboard shortcuts and the ? sheet
 src/lib/components/     parts every screen uses: the bar, a tile's menu, dialogs, the load error
-src/routes/             Home, a project, a tile, the Trash, sign-in, /mcp, /api/*, the desktop window
+src/routes/             Home, All tiles, a folder, a tile, the Trash, sign-in, /mcp, /api/*, the desktop
+                        window
 server/                 the app as one process (Node only): the launcher, the database program (found
                         or fetched), the database beside the app, the one port, the gate (who may
                         ask), the proxy to the database
+share/                  the sharing service: the page behind a shared tile's link (docs/sharing.md)
 src-tauri/              the desktop app's shell (Rust, Tauri 2)
 messages/               every word on the screen, in English and German
 tests/, e2e/            node tests; end-to-end tests (Playwright)
@@ -202,7 +222,7 @@ are built on [bits-ui](https://bits-ui.com), the keyboard shortcuts run on
 [TanStack Hotkeys](https://tanstack.com/hotkeys) and the icons are
 [Phosphor](https://phosphoricons.com).
 
-The notes in a document's margin follow the review room of
+The comments in a document's margin follow the review room of
 [roughdraft](https://github.com/Lex-Inc/roughdraft), and the function that places them is
 ported from it (MIT). The sidebar and the Settings dialog follow the shape Notion and AFFiNE
 made familiar. Tiles is an independent project and is not affiliated with any of them.

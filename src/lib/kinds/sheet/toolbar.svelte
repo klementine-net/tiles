@@ -3,6 +3,7 @@
 	import ArrowUUpLeft from 'phosphor-svelte/lib/ArrowUUpLeft';
 	import ArrowUUpRight from 'phosphor-svelte/lib/ArrowUUpRight';
 	import CaretDown from 'phosphor-svelte/lib/CaretDown';
+	import ChatCircleText from 'phosphor-svelte/lib/ChatCircleText';
 	import TextAlignCenter from 'phosphor-svelte/lib/TextAlignCenter';
 	import TextAlignLeft from 'phosphor-svelte/lib/TextAlignLeft';
 	import TextAlignRight from 'phosphor-svelte/lib/TextAlignRight';
@@ -43,7 +44,16 @@
 	 * the press from taking the focus); after a menu closes or a field is left, `onleave` hands
 	 * them back.
 	 */
-	let { editor, onleave }: { editor: Editor; onleave: () => void } = $props();
+	let {
+		editor,
+		onleave,
+		oncomment
+	}: {
+		editor: Editor;
+		onleave: () => void;
+		/** Opens the comments on the field for a new one, about the selected cells. */
+		oncomment: () => void;
+	} = $props();
 
 	let mod = $state('Ctrl');
 	onMount(() => {
@@ -208,6 +218,21 @@
 		</ToolHint>
 		<ToolbarSeparator />
 		<KindTools {editor} {onleave} />
+		<ToolbarSeparator />
+		<!-- a comment on the selected cells -->
+		<ToolHint label={m.action_add_note()}>
+			{#snippet control(props)}
+				<ToolbarButton
+					{...props}
+					size="icon"
+					aria-label={m.action_add_note()}
+					aria-haspopup="dialog"
+					onclick={oncomment}
+				>
+					<ChatCircleText aria-hidden="true" />
+				</ToolbarButton>
+			{/snippet}
+		</ToolHint>
 	</Toolbar>
 </TooltipProvider>
 

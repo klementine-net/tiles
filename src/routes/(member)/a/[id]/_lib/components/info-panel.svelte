@@ -12,7 +12,7 @@
 
 	/**
 	 * The panel beside a tile, on its Info: what it is, where it is filed, who made it and when,
-	 * who changed it last and when, and (a document) its notes.
+	 * who changed it last and when, and how many comments it has.
 	 */
 	let {
 		id,
@@ -76,18 +76,16 @@
 					<span class="quiet" title={dateTime(i.changedAt)}>{ago(i.changedAt)}</span>
 				</dd>
 			</div>
-			{#if i.kind === 'document'}
-				<div>
-					<dt>{m.panel_notes()}</dt>
-					<dd>
-						{#if i.noteCount === 0}
-							<span class="quiet">{m.panel_notes_none()}</span>
-						{:else}
-							{m.panel_notes_count({ open: i.openNoteCount, all: i.noteCount })}
-						{/if}
-					</dd>
-				</div>
-			{/if}
+			<div>
+				<dt>{m.panel_notes()}</dt>
+				<dd>
+					{#if i.noteCount === 0}
+						<span class="quiet">{m.panel_notes_none()}</span>
+					{:else}
+						{m.panel_notes_count({ open: i.openNoteCount, all: i.noteCount })}
+					{/if}
+				</dd>
+			</div>
 		</dl>
 	{/if}
 </PanelFrame>

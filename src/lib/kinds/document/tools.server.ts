@@ -31,7 +31,11 @@ const DOCUMENT_TOOLS: Tool[] = [
 			type: 'object',
 			properties: {
 				title: { type: 'string', description: 'Short title shown above the document.' },
-				markdown: { type: 'string', description: 'The document as Markdown.' },
+				markdown: {
+					type: 'string',
+					description:
+						'The document as Markdown. A picture: `![caption](picture:…)` on a line of its own, with the reference picture_add answers.'
+				},
 				blocks: {
 					type: 'array',
 					description:
@@ -333,4 +337,8 @@ function callDocumentTool(
 	return undefined;
 }
 
-export const documentTools: KindTools = { tools: DOCUMENT_TOOLS, call: callDocumentTool };
+export const documentTools: KindTools = {
+	tools: DOCUMENT_TOOLS,
+	pictures: true,
+	call: callDocumentTool
+};

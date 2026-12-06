@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { startFakeMcp } from '../tests/fake-mcp.ts';
-import { deleteForGood, startTile, trashFromPage } from './_lib.ts';
+import { deleteForGood, startTile, trashFromPage, writeSlide } from './_lib.ts';
 
 /*
  * The frame for people who do not use a pointer or do not see the screen, as far as a machine
@@ -52,7 +52,7 @@ const rail = (page: Page) => page.getByRole('navigation', { name: 'Tiles' });
 
 async function home(page: Page) {
 	await page.goto('/');
-	await expect(rail(page).getByText('Projects', { exact: true })).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: 'All tiles' })).toBeVisible();
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -70,7 +70,7 @@ for (const theme of ['light', 'dark'] as const) {
 		const find = page.getByRole('dialog', { name: 'Find' });
 		await expect(find.getByRole('option').first()).toBeVisible();
 		expect(await findings(page), '⌘K').toEqual([]);
-		await find.getByPlaceholder('Find a tile, a project or an action').fill(title);
+		await find.getByPlaceholder('Find a tile, a folder or an action').fill(title);
 		await expect(find.getByRole('option', { name: `New document „${title}“` })).toBeVisible();
 		expect(await findings(page), '⌘K typed into').toEqual([]);
 		await find.getByRole('option', { name: `New document „${title}“` }).click();
@@ -87,7 +87,7 @@ for (const theme of ['light', 'dark'] as const) {
 		await expect(find.getByRole('option', { name: 'Move to trash' })).toBeVisible();
 		expect(await findings(page), '⌘K on a tile').toEqual([]);
 		await find.getByRole('option', { name: 'Move to', exact: true }).click();
-		await expect(find.getByRole('option', { name: 'No project' })).toBeVisible();
+		await expect(find.getByRole('option', { name: 'No folder' })).toBeVisible();
 		expect(await findings(page), '⌘K, the ways of an action').toEqual([]);
 		await page.keyboard.press('Escape');
 		await expect(find).toBeHidden();
@@ -277,9 +277,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 		// A slide with points and a chart: the strip, the stage and what is under it.
 		await page.getByRole('button', { name: 'Add slide' }).click();
-		await page
-			.getByLabel('Text', { exact: true })
-			.fill('# Why now\n\n- Visits doubled\n- **Sign-ups** follow');
+		await writeSlide(page, ['# Why now', '- Visits doubled', '**Sign-ups** follow']);
 		await page.getByRole('button', { name: 'Add a chart or table' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Add a chart or table' });
 		await dialog.getByRole('radio', { name: 'Typed here' }).click();
@@ -328,17 +326,17 @@ for (const theme of ['light', 'dark'] as const) {
 		// A project's page: its name at the top, the bar at the foot, its menu open.
 		const project = `E2E Axe project ${theme} ${run}`;
 		await home(page);
-		await rail(page).getByRole('button', { name: 'New project' }).click();
-		await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-		await page.getByRole('button', { name: 'Create project' }).click();
+		await rail(page).getByRole('button', { name: 'New folder' }).click();
+		await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+		await page.getByRole('button', { name: 'Create folder' }).click();
 		await page.waitForURL(/\/p\//);
 		await expect(page.getByRole('heading', { level: 1, name: project })).toBeVisible();
 		expect(await findings(page), 'a project').toEqual([]);
-		await page.getByRole('button', { name: 'Actions for this project' }).click();
-		await expect(page.getByRole('menuitem', { name: 'Remove project' })).toBeVisible();
+		await page.getByRole('button', { name: 'Actions for this folder' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Remove folder' })).toBeVisible();
 		expect(await findings(page), 'the project menu').toEqual([]);
-		await page.getByRole('menuitem', { name: 'Remove project' }).click();
-		await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+		await page.getByRole('menuitem', { name: 'Remove folder' }).click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 		await page.waitForURL((url) => url.pathname === '/');
 	});
 }

@@ -1,13 +1,23 @@
 import {
 	box,
+	createId,
 	GEO_KINDS,
+	type AssetRecord,
 	type Diff,
 	type DrawRecord,
 	type Editor,
 	type ShapeRecord
 } from '@klementine/svelte-draw/core';
 import { ArtifactError } from '../../live/error.ts';
-import { checkShape, checkStyle, isShapeId, PAGE_ID } from './format.ts';
+import { readRef, type PictureRef } from '../../pictures/ref.ts';
+import {
+	checkAsset,
+	checkShape,
+	checkStyle,
+	isShapeId,
+	PAGE_ID,
+	type BoardRecord
+} from './format.ts';
 
 /*
  * The shapes an agent reads and writes. The engine's records are exact but wordy; an agent
@@ -17,17 +27,28 @@ import { checkShape, checkStyle, isShapeId, PAGE_ID } from './format.ts';
  *   { "type": "rectangle", "x": 0, "y": 0, "w": 200, "h": 120, "text": "Lock flavour", "fill": "tint", "color": "yellow" }
  *   { "type": "arrow", "from": "<shape id>", "to": "<shape id>" }
  *   { "type": "text", "x": 0, "y": -60, "text": "Launch timeline", "size": "l" }
+ *   { "type": "picture", "x": 0, "y": 200, "picture": "picture:…", "text": "The counter" }
  *
  * `type` is a closed outline (rectangle, ellipse, diamond, …), `text`, `note` (a sticky note),
- * `line`, `arrow` or `frame`. `x`/`y` are the top-left corner on the page (inside a frame: in the frame, with
+ * `line`, `arrow`, `frame` or `picture` (its file was added before, `picture_add`). `x`/`y` are the top-left corner on the page (inside a frame: in the frame, with
  * `parent` its id). A line runs from `x`/`y` to `x2`/`y2`; `from`/`to` attach an end to a shape.
  */
 
-export const SIMPLE_TYPES = [...GEO_KINDS, 'text', 'note', 'line', 'arrow', 'frame'] as const;
+export const SIMPLE_TYPES = [
+	...GEO_KINDS,
+	'text',
+	'note',
+	'line',
+	'arrow',
+	'frame',
+	'picture'
+] as const;
 type SimpleType = (typeof SIMPLE_TYPES)[number];
 
 const STYLE_KEYS = ['color', 'fill', 'size', 'look', 'font', 'align', 'opacity'] as const;
 const MAX_TEXT = 20_000;
+/** The longest side (page units) a picture gets when no size is given. */
+const PICTURE_SIDE = 560;
 
 /** A shape as an agent sees it. `rev` is the board revision it last changed at. */
 export type SimpleShape = {
@@ -40,6 +61,7 @@ export type SimpleShape = {
 	x2?: number;
 	y2?: number;
 	text?: string;
+	picture?: string;
 	from?: string;
 	to?: string;
 	parent?: string;
@@ -85,6 +107,39 @@ function text(input: Record<string, unknown>, where: string): string | undefined
 	}
 	return v;
 }
+
+/** The picture an input names by its reference. */
+function picture(input: Record<string, unknown>, where: string): PictureRef | undefined {
+	if (input.picture === undefined) return undefined;
+	const ref = readRef(input.picture);
+	if (!ref) {
+		throw new ArtifactError(
+			'shape_invalid',
+			`${where}: \`picture\` must be a reference as picture_add answers it ("picture:…").`
+		);
+	}
+	return ref;
+}
+
+/** What an image on the board shows: the engine's record for it. Answers its id. */
+function putAsset(editor: Editor, { ref, w, h }: PictureRef, name: string): string {
+	const asset: AssetRecord = {
+		id: createId('asset'),
+		type: 'asset',
+		name,
+		mime: '',
+		w,
+		h,
+		src: ref
+	};
+	editor.store.put([asset]);
+	return asset.id;
+}
+
+const assetOf = (editor: Editor, shape: ShapeRecord): AssetRecord | undefined => {
+	const record = editor.store.get(shape.props.assetId);
+	return record?.type === 'asset' ? record : undefined;
+};
 
 /** The style keys an input names, checked. */
 function styleOf(input: Record<string, unknown>, where: string) {
@@ -221,6 +276,18 @@ function addOne(editor: Editor, input: unknown, n: number): string {
 			props: { ...size, ...(words !== undefined ? { text: words } : {}) }
 		}).id;
 	}
+	if (type === 'picture') {
+		const own = picture(input, where);
+		if (!own) throw new ArtifactError('shape_invalid', `${where}: a picture needs \`picture\`.`);
+		const scale = Math.min(1, PICTURE_SIDE / Math.max(own.w, own.h));
+		// One side given, the other follows.
+		const both = {
+			w: w ?? (h === undefined ? own.w * scale : (h * own.w) / own.h),
+			h: h ?? (w === undefined ? own.h * scale : (w * own.h) / own.w)
+		};
+		const assetId = putAsset(editor, own, words ?? '');
+		return editor.createShape({ ...base, kind: 'image', x, y, props: { assetId, ...both } }).id;
+	}
 	if (type === 'frame') {
 		return editor.createShape({
 			...base,
@@ -303,9 +370,9 @@ function updateOne(editor: Editor, input: unknown, n: number) {
 		}
 		if (words !== undefined) {
 			if (shape.kind === 'frame') props.name = words;
-			else if (shape.kind === 'geo' || shape.kind === 'text' || shape.kind === 'note')
-				props.text = words;
-			else throw new ArtifactError('shape_invalid', `${where}: a ${shape.kind} has no text.`);
+			else if (['geo', 'text', 'note'].includes(shape.kind)) props.text = words;
+			else if (shape.kind !== 'image')
+				throw new ArtifactError('shape_invalid', `${where}: a ${shape.kind} has no text.`);
 			if (shape.kind === 'text' && !words) {
 				throw new ArtifactError(
 					'shape_invalid',
@@ -313,6 +380,17 @@ function updateOne(editor: Editor, input: unknown, n: number) {
 				);
 			}
 		}
+	}
+
+	// What an image shows and what it is called are another record of the engine's.
+	const other = picture(input, where);
+	if (other && shape.kind !== 'image') {
+		throw new ArtifactError('shape_invalid', `${where}: a ${shape.kind} shows no picture.`);
+	}
+	if (shape.kind === 'image' && (other || words !== undefined)) {
+		const now = assetOf(editor, shape);
+		const shown = other ?? readRef(now?.src);
+		if (shown) props.assetId = putAsset(editor, shown, words ?? now?.name ?? '');
 	}
 
 	const rotation = number(input, 'rotation', where);
@@ -350,7 +428,7 @@ function list(value: unknown, name: string): unknown[] {
 export function applyOps(
 	editor: Editor,
 	ops: BoardOps
-): { put: ShapeRecord[]; remove: string[]; added: string[] } {
+): { put: BoardRecord[]; remove: string[]; added: string[] } {
 	const remove = list(ops.remove, 'remove');
 	const add = list(ops.add, 'add');
 	const update = list(ops.update, 'update');
@@ -392,9 +470,10 @@ export function applyOps(
 		...Object.values(changes.added),
 		...Object.values(changes.updated).map(([, to]) => to)
 	]
-		.filter((r): r is ShapeRecord => r.type === 'shape')
-		// The engine built these, and the check is the one every stored shape passes.
-		.map((r) => checkShape(editor, r));
+		// The engine built these, and the check is the one every stored record passes.
+		.flatMap((r): BoardRecord[] =>
+			r.type === 'shape' ? [checkShape(editor, r)] : r.type === 'asset' ? [checkAsset(r)] : []
+		);
 	return { put, remove: Object.keys(changes.removed), added };
 }
 
@@ -418,6 +497,11 @@ export function describeShapes(editor: Editor, revs?: ReadonlyMap<string, number
 			out.size = shape.style.size;
 		} else if (shape.kind === 'note') {
 			if (shape.props.text) out.text = shape.props.text;
+		} else if (shape.kind === 'image') {
+			out.type = 'picture';
+			const asset = assetOf(editor, shape);
+			if (asset) out.picture = asset.src;
+			if (asset?.name) out.text = asset.name;
 		} else if (shape.kind === 'frame') {
 			out.text = shape.props.name;
 		} else if (shape.kind === 'draw') {

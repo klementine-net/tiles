@@ -2,7 +2,7 @@
 
 A deck is slides in an order, one record per slide (`slide`: its `text`, optional speaker
 `notes`, an optional figure in `data`, a fractional `order`). A slide is written, not laid out:
-its text is Markdown, and what is written picks the layout (`markdown.ts`): a heading alone is
+its text is kept as Markdown, and what is written picks the layout (`markdown.ts`): a heading alone is
 a title slide, one quote a statement, a heading with points a content slide, and a figure
 takes the room under the heading. `src/lib/kinds/slides/`.
 
@@ -13,18 +13,43 @@ takes the room under the heading. `src/lib/kinds/slides/`.
   the slide keeps, or a range of a sheet in the same workspace, followed live. It reads the
   table as a dashboard's card does and resolves its own states; a thumbnail shows the figure's
   glyph only, so a strip of slides does not follow a sheet each.
-- **People:** the slides stand on the left (along the top on a phone), the one being worked on
-  in the middle, under it its text, „Add a chart or table“ and its speaker notes; a line says
-  when more is written than the slide holds. The current slide moves earlier or later, is
-  duplicated or removed (with Undo). „Present“ shows the deck over the whole screen: arrows,
-  Space and Page keys step, Home and End jump, Escape or the corner key ends it and the focus
-  is back on „Present“. A slide can also be dragged to another place in the strip (the
-  pointer's shortcut for the two arrow keys; `src/lib/kinds/reorder.svelte.ts`). Notes are not
-  shown during the show (no presenter view yet), and two people writing in the same slide at
-  once is last write wins. During the show the keyboard is the show's (the app's shortcuts
-  rest), Enter and Space press the key that has the focus, and a deck emptied by someone else
-  ends it. The slide being worked on is held by its id, so a slide put in front of it by
-  someone else never moves what is being typed into another slide.
+- **People:** above the deck stands its row of tools, flat (`tool-bar.svelte`): what the line
+  is (text, a heading, a statement, code), bold, italic, code, a link, the two lists, a
+  picture, the slide's chart or table, a comment on the slide; at the row's end what is done
+  with the slide as a whole (a copy, earlier, later, gone, with Undo); and after the tools,
+  apart from them and always in view, „Present“, the row's one filled key (its glyph on a
+  phone). The slides stand on the
+  left (along the top on a phone), the one being worked on in the middle, and under it its
+  speaker notes.
+- **The slide is the editor** (`slide-editor.svelte`): a press on it puts the caret there, and
+  what is typed is laid out as it will be shown, so the layout changes under the words (a
+  heading alone is a title slide until a second line stands under it). `# `, `- `, `1. ` and
+  `> ` at a line's start do what the tools do. What is kept stays the slide's Markdown
+  (`prose.ts` turns it into the editor's document and back), so agents, the file, a shared
+  copy and search read what they read before. Opening a deck, looking at its slides and
+  moving the caret write nothing. An empty slide waits with a heading that says „Title“.
+- **A slide the editor cannot hold** (a list numbered 1, 1, 1; a link around code) would not
+  come back from it as it was written. Such a slide is drawn as it is and changed as text in a
+  field under it, and the editor never rewrites it (`held`, tested on every case in
+  `tests/slides-prose.test.ts`). What the editor writes is its own spelling of Markdown: a
+  slide a person changes on the slide is written anew in it, with its pictures after the words.
+- **Too full:** a line under the slide says when more is written than it holds. **The show:**
+  „Present“ shows the deck over the whole screen: arrows, Space and Page keys step, Home and
+  End jump, Escape or the corner key ends it and the focus is back on „Present“. A slide can
+  also be dragged to another place in the strip (the pointer's shortcut for the two arrow
+  keys; `src/lib/kinds/reorder.svelte.ts`). Notes are not shown during the show (no presenter
+  view yet), and two people writing in the same slide at once is last write wins. During the
+  show the keyboard is the show's (the app's shortcuts rest), Enter and Space press the key
+  that has the focus, and a deck emptied by someone else ends it. The slide being worked on is
+  held by its id, so a slide put in front of it by someone else never moves what is being
+  typed into another slide.
+- **Comments** on a slide or on the whole deck ([comments.md](comments.md)): a slide's open
+  threads show as a pin on it, in the strip and on the stage.
+- **Pictures** (`![what it shows](picture:…)`, [pictures.md](pictures.md)): beside the words in a column of
+  their own; under a heading alone, or by themselves, they take the slide. Each is shown whole.
+  The picture key, a paste or a drop on the slide adds one; on the slide being worked on each
+  has a key that takes it off (with Undo). What a picture shows cannot be written on the slide
+  yet; an agent, or the deck's file, can.
 - **Markdown** (`markdown.ts`): a numbered point shows the number written in front of it (a
   list may start at 3; bullets under a point do not count). The reader looks ahead a bounded
   way (a link's text 1,000 characters, its address 2,100, links in links six deep), and the

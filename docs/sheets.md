@@ -47,6 +47,9 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   works out without deep recursion; numbers are carried at full precision and read at 15
   digits. **The formula language is the same for every reader:** English function names, a
   decimal point, `,` or `;` between arguments. No dates.
+- **Comments** on the selected cells or on the whole sheet ([comments.md](comments.md)), from
+  the key at the end of the tools. A comment names its cells („B2:C5“); a press on it in the
+  panel selects them again.
 - **Screen:** `view.svelte` with the tools (undo, redo, bold, italic, alignment, number
   format, decimals, kind of cell), the entry bar and the grid (the engine's `Grid`; only the
   rows and columns in view are drawn). Selection by pointer and arrows, typing, Enter and Tab, Delete, copy, cut and paste

@@ -1,3 +1,4 @@
+import { putPictures } from '../../pictures/markdown.ts';
 import type { Block, Run } from './blocks.ts';
 
 /*
@@ -147,6 +148,8 @@ export function blockMarkdown(block: Block): string {
 			return '---';
 		case 'table-row':
 			return tableRow(block);
+		case 'picture':
+			return `![${escapeText(block.text.replace(/\s+/g, ' ').trim(), false)}](${block.picture})`;
 	}
 }
 
@@ -208,3 +211,13 @@ export function blocksToMarkdown(blocks: Block[]): string {
 	}
 	return out.join('\n\n') + (out.length ? '\n' : '');
 }
+
+/**
+ * A document as its file: the title as the first heading, then its blocks, then its pictures
+ * (by name, as `data:` addresses): the file holds them itself.
+ */
+export const documentFile = (
+	title: string,
+	blocks: Block[],
+	pictures: ReadonlyMap<string, string> = new Map()
+) => putPictures(`# ${title}\n\n${blocksToMarkdown(blocks)}`, pictures);

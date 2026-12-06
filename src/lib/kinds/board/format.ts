@@ -12,12 +12,15 @@ import {
 	SCHEMA_VERSION,
 	SIZES,
 	Store,
+	type AssetRecord,
 	type DrawRecord,
 	type PageRecord,
 	type ShapeRecord,
 	type ShapeStyle
 } from '@klementine/svelte-draw/core';
 import { ArtifactError } from '../../live/error.ts';
+import { readDataUrl } from '../../pictures/bytes.ts';
+import { pictureRef, readRef } from '../../pictures/ref.ts';
 import { pickPlugins } from './plugins.ts';
 
 /*
@@ -42,8 +45,10 @@ import { pickPlugins } from './plugins.ts';
  * `version` is the engine's record version (its SCHEMA_VERSION). `records` are the engine's
  * records (records.ts): the one page, then the shapes in no particular order. `index` is the
  * stacking order among siblings, `parentId` the page or the frame or group a shape sits in.
- * A board has one page and no pictures yet; a file with more is refused, not cut down.
- * Downloading a board and pushing the file back gives the same board.
+ * A picture is a shape of kind `image` and a record of type `asset` for what it shows, as the
+ * engine has them. On a board the asset's `src` is the picture's reference (src/lib/pictures); in
+ * a file it is the file itself, as a `data:` address. A board has one page; a file with more is
+ * refused, not cut down. Downloading a board and pushing the file back gives the same board.
  */
 
 export const BOARD_FORMAT = 'tiles-board';
@@ -55,12 +60,15 @@ export type BoardFile = {
 	title: string;
 	/** The engine's record version the file was written with. */
 	version: number;
-	records: (PageRecord | ShapeRecord)[];
+	records: (PageRecord | AssetRecord | ShapeRecord)[];
 };
 
-/** An editor with no screen, on the board's shapes: the server works on a board through this. */
-export function boardEditor(shapes: ShapeRecord[] = []): Editor {
-	return new Editor({ plugins: pickPlugins(corePlugins), store: new Store<DrawRecord>(shapes) });
+/** What a board keeps: its shapes, and what its images show. */
+export type BoardRecord = ShapeRecord | AssetRecord;
+
+/** An editor with no screen, on the board's records: the server works on a board through this. */
+export function boardEditor(records: BoardRecord[] = []): Editor {
+	return new Editor({ plugins: pickPlugins(corePlugins), store: new Store<DrawRecord>(records) });
 }
 
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
@@ -124,6 +132,7 @@ const NUMBER_PROPS: Record<string, readonly string[]> = {
 	frame: ['w', 'h'],
 	text: ['w', 'h'],
 	note: ['w', 'h'],
+	image: ['w', 'h'],
 	line: ['dx', 'dy']
 };
 
@@ -180,6 +189,9 @@ export function checkShape(editor: Editor, value: unknown): ShapeRecord {
 	if (value.kind === 'geo' && !(GEO_KINDS as readonly unknown[]).includes(props.geo)) {
 		throw new ArtifactError('shape_invalid', `${where}: unknown geo "${String(props.geo)}".`);
 	}
+	if (value.kind === 'image' && typeof props.assetId !== 'string') {
+		throw new ArtifactError('shape_invalid', `${where}: \`props.assetId\` must be text.`);
+	}
 	if (value.kind === 'draw' && !Array.isArray(props.points)) {
 		throw new ArtifactError('shape_invalid', `${where}: \`props.points\` must be a list.`);
 	}
@@ -200,6 +212,30 @@ export function checkShape(editor: Editor, value: unknown): ShapeRecord {
 		...(value.locked ? { locked: true } : {}),
 		style: checkStyle(value.style, where),
 		props
+	};
+}
+
+/** What an image shows, checked: its picture's reference, its name in words, and its size. */
+export function checkAsset(value: unknown): AssetRecord {
+	if (!isObject(value) || !isShapeId(value.id)) {
+		throw new ArtifactError('shape_invalid', 'An asset needs an id.');
+	}
+	const picture = readRef(value.src);
+	if (!picture) {
+		throw new ArtifactError(
+			'shape_invalid',
+			`Asset ${value.id}: \`src\` must be a picture's reference.`
+		);
+	}
+	const text = (v: unknown, most: number) => (typeof v === 'string' ? v.slice(0, most) : '');
+	return {
+		id: value.id,
+		type: 'asset',
+		name: text(value.name, 2000),
+		mime: text(value.mime, 100),
+		w: isNumber(value.w) && value.w > 0 ? value.w : picture.w,
+		h: isNumber(value.h) && value.h > 0 ? value.h : picture.h,
+		src: picture.ref
 	};
 }
 
@@ -229,10 +265,44 @@ export function checkShapes(values: unknown): ShapeRecord[] {
 }
 
 /**
- * Reads a board file (the object, or its JSON text), or a document file of the engine itself.
- * Throws `file_invalid` or `shape_invalid`.
+ * What the images in a file show, each picture named by number; its file comes beside them. One
+ * that is named by a reference (an agent's file) keeps it. Throws `file_invalid`, or what is wrong
+ * with a picture.
  */
-export function parseBoardFile(input: unknown): { title?: string; shapes: ShapeRecord[] } {
+function takeAssets(values: unknown[]): {
+	assets: AssetRecord[];
+	pictures: Record<string, string>;
+} {
+	const pictures: Record<string, string> = {};
+	const refs = new Map<string, string>();
+	const assets = values.map((value) => {
+		const src = isObject(value) ? value.src : undefined;
+		if (typeof src !== 'string') {
+			throw new ArtifactError('file_invalid', 'A picture’s file is not in the file.');
+		}
+		if (!readRef(src) && !refs.has(src)) {
+			const { w, h } = readDataUrl(src);
+			const name = String(refs.size + 1);
+			pictures[name] = src;
+			refs.set(src, pictureRef(name, w, h));
+		}
+		return checkAsset({ ...(value as object), src: refs.get(src) ?? src });
+	});
+	return { assets, pictures };
+}
+
+/**
+ * Reads a board file (the object, or its JSON text), or a document file of the engine itself.
+ * Throws `file_invalid`, `shape_invalid`, or what is wrong with a picture in it.
+ */
+export function parseBoardFile(input: unknown): {
+	title?: string;
+	shapes: ShapeRecord[];
+	/** What its images show. */
+	assets: AssetRecord[];
+	/** The files of the pictures it brings, as `data:` addresses by the name its assets use. */
+	pictures: Record<string, string>;
+} {
 	let file = input;
 	if (typeof input === 'string') {
 		try {
@@ -262,13 +332,8 @@ export function parseBoardFile(input: unknown): { title?: string; shapes: ShapeR
 	if (pages.length > 1) {
 		throw new ArtifactError('file_invalid', 'A board holds one page for now; this file has more.');
 	}
-	if (records.some((r) => typeOf(r) === 'asset')) {
-		throw new ArtifactError(
-			'file_invalid',
-			'A board holds no pictures for now; this file has some.'
-		);
-	}
-	const others = records.filter((r) => typeOf(r) !== 'page');
+	const { assets, pictures } = takeAssets(records.filter((r) => typeOf(r) === 'asset'));
+	const others = records.filter((r) => typeOf(r) !== 'page' && typeOf(r) !== 'asset');
 	// The file's page becomes the board's one page, whatever its id was.
 	const pageId = pages[0]?.id;
 	const shapes = others.map((r) =>
@@ -276,24 +341,49 @@ export function parseBoardFile(input: unknown): { title?: string; shapes: ShapeR
 			? { ...r, parentId: PAGE_ID }
 			: r
 	);
+	const checked = checkShapes(shapes);
+	const known = new Set(assets.map(({ id }) => id));
+	if (checked.some((shape) => shape.kind === 'image' && !known.has(shape.props.assetId))) {
+		throw new ArtifactError('file_invalid', 'A picture’s file is not in the file.');
+	}
 	return {
 		title: typeof file.title === 'string' && file.title.trim() ? file.title : undefined,
-		shapes: checkShapes(shapes)
+		shapes: checked,
+		assets,
+		pictures
 	};
 }
 
 /**
- * The board as a file: its page, then its shapes sorted by id, so the same board always gives
- * the same file. Records a board does not hold (another page, a picture) are left out.
+ * The board as a file: its page, what its images show, then its shapes, each sorted by id, so the
+ * same board always gives the same file. Records a board does not hold (another page), and what no
+ * image shows any more, are left out. `pictures` are the files by name, as `data:` addresses; a
+ * picture without one keeps its reference, which the workspace it came from still knows.
  */
-export function toBoardFile(title: string, records: readonly DrawRecord[]): BoardFile {
+export function toBoardFile(
+	title: string,
+	records: readonly DrawRecord[],
+	pictures: ReadonlyMap<string, string> = new Map()
+): BoardFile {
 	const page: PageRecord = records.find(
 		(r): r is PageRecord => r.type === 'page' && r.id === PAGE_ID
 	) ?? { id: PAGE_ID, type: 'page', name: 'Page 1', index: indexBetween() };
-	const shapes = records
-		.filter((r): r is ShapeRecord => r.type === 'shape')
-		.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-	return { format: BOARD_FORMAT, title, version: SCHEMA_VERSION, records: [page, ...shapes] };
+	const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+	const shapes = records.filter((r): r is ShapeRecord => r.type === 'shape').sort(byId);
+	const shown = new Set(shapes.filter((s) => s.kind === 'image').map((s) => s.props.assetId));
+	const assets = records
+		.filter((r): r is AssetRecord => r.type === 'asset' && shown.has(r.id))
+		.sort(byId)
+		.map((asset) => ({
+			...asset,
+			src: pictures.get(readRef(asset.src)?.name ?? '') ?? asset.src
+		}));
+	return {
+		format: BOARD_FORMAT,
+		title,
+		version: SCHEMA_VERSION,
+		records: [page, ...assets, ...shapes]
+	};
 }
 
 /** The engine's record version boards are written with. */

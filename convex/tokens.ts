@@ -5,7 +5,10 @@ import { requireMember } from './lib/auth';
 import { fail } from './lib/errors';
 import { sha256hex } from './lib/hash';
 
-/** A workspace's live agent tokens (revoked ones are left out). */
+/**
+ * A workspace's live agent tokens (revoked ones are left out), oldest first. `mine`: the caller
+ * made it, so it is their own agent's.
+ */
 export const list = query({
 	args: { workspaceId: v.id('workspaces') },
 	returns: v.array(
@@ -13,18 +16,25 @@ export const list = query({
 			id: v.id('tokens'),
 			name: v.string(),
 			createdAt: v.number(),
-			lastUsedAt: v.optional(v.number())
+			lastUsedAt: v.optional(v.number()),
+			mine: v.boolean()
 		})
 	),
 	handler: async (ctx, { workspaceId }) => {
-		await requireMember(ctx, workspaceId);
+		const { user } = await requireMember(ctx, workspaceId);
 		const rows = await ctx.db
 			.query('tokens')
 			.withIndex('by_workspace', (q) => q.eq('workspaceId', workspaceId))
 			.take(200);
 		return rows
 			.filter((t) => !t.revokedAt)
-			.map((t) => ({ id: t._id, name: t.name, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt }));
+			.map((t) => ({
+				id: t._id,
+				name: t.name,
+				createdAt: t.createdAt,
+				lastUsedAt: t.lastUsedAt,
+				mine: t.createdBy === user._id
+			}));
 	}
 });
 

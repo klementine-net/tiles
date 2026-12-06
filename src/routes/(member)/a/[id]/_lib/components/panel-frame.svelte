@@ -5,16 +5,24 @@
 	import { useSidePanel } from '#lib/side-panel.svelte.js';
 
 	/**
-	 * The panel beside a tile, around what it shows (Info, History): a header as tall as the
-	 * bar with its name and the × that closes it, then its body, which scrolls by itself. On a
-	 * narrow window it covers the tile.
+	 * The panel beside a tile, around what it shows (Comments, Info, History): a header as tall
+	 * as the bar with its name and the × that closes it, then its body, which scrolls by itself,
+	 * and, with `foot`, what stays at its foot whatever the body holds (the field for a new
+	 * comment). On a narrow window it covers the tile.
 	 */
 	let {
 		title,
 		closeLabel,
 		onclose,
+		foot,
 		children
-	}: { title: string; closeLabel: string; onclose: () => void; children: Snippet } = $props();
+	}: {
+		title: string;
+		closeLabel: string;
+		onclose: () => void;
+		foot?: Snippet;
+		children: Snippet;
+	} = $props();
 
 	const panel = useSidePanel();
 </script>
@@ -32,6 +40,7 @@
 		</Button>
 	</header>
 	<div class="body">{@render children()}</div>
+	{#if foot}<div class="foot">{@render foot()}</div>{/if}
 </aside>
 
 <style>
@@ -77,6 +86,11 @@
 		min-height: 0;
 		overflow-y: auto;
 		padding: 20px;
+	}
+	.foot {
+		flex: none;
+		padding: 12px 14px 14px;
+		border-top: 1px solid var(--cream-edge);
 	}
 	/* A narrow window: the panel covers the tile, closed by its ×. */
 	@media (max-width: 860px) {

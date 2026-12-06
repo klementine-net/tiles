@@ -1,4 +1,5 @@
 <script lang="ts">
+	import './picture.css';
 	import type { ComponentProps } from 'svelte';
 	import TextT from 'phosphor-svelte/lib/TextT';
 	import TextHOne from 'phosphor-svelte/lib/TextHOne';
@@ -9,6 +10,7 @@
 	import ListNumbers from 'phosphor-svelte/lib/ListNumbers';
 	import ListChecks from 'phosphor-svelte/lib/ListChecks';
 	import Quotes from 'phosphor-svelte/lib/Quotes';
+	import Image from 'phosphor-svelte/lib/Image';
 	import Minus from 'phosphor-svelte/lib/Minus';
 	import {
 		Editor,
@@ -37,11 +39,14 @@
 		'aria-label': ariaLabel,
 		'aria-describedby': ariaDescribedby,
 		contentClass,
+		onpicture,
 		...restProps
 	}: Omit<ComponentProps<typeof Editor>, 'children' | 'value'> & {
 		value?: EditorDoc;
 		'aria-label': string;
 		contentClass?: string;
+		/** Opens the chooser for pictures. */
+		onpicture: () => void;
 	} = $props();
 
 	// A row's other names, from one comma-separated message („todo, task, checklist“).
@@ -100,6 +105,12 @@
 				>---</EditorBlockMenuShortcut
 			>
 		</EditorBlockMenuItem>
+		<!-- The line it was asked for on stays, without what was typed; the picture takes its place. -->
+		<EditorBlockMenuItem
+			block="paragraph"
+			keywords={words(m.editor_keywords_picture())}
+			onSelect={onpicture}><Image aria-hidden="true" />{m.editor_picture()}</EditorBlockMenuItem
+		>
 		<EditorBlockMenuItem block="code-block" keywords={words(m.editor_keywords_code_block())}>
 			<CodeBlock aria-hidden="true" />{m.editor_code_block()}<EditorBlockMenuShortcut
 				>```</EditorBlockMenuShortcut

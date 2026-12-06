@@ -94,6 +94,10 @@ for (const path of ['build', 'server', 'convex', 'src/lib']) {
 for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', 'LICENSE']) {
 	copyFileSync(join(root, file), join(app, file));
 }
+// What pnpm-workspace.yaml says is patched: the install below asks for the files.
+if (existsSync(join(root, 'patches'))) {
+	cpSync(join(root, 'patches'), join(app, 'patches'), { recursive: true });
+}
 
 // The packages the app needs at run time, as plain folders: no development tools, no install
 // scripts (esbuild's own program comes as a package of its own for this system), no links.

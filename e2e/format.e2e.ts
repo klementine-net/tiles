@@ -32,6 +32,12 @@ test('a document’s tools stand in its head: block type, marks and a link act o
 	await expect(bold).toHaveAttribute('data-state', 'on');
 	// The press left the selection in the paper: typing goes on there.
 	await expect(paper).toBeFocused();
+	// A second press takes the mark off again, a third puts it back.
+	await bold.click();
+	await expect(paper.locator('strong')).toHaveCount(0);
+	await expect(bold).toHaveAttribute('data-state', 'off');
+	await bold.click();
+	await expect(paper.locator('strong')).toHaveText('Plain words');
 
 	// The block's kind, from the menu at the row's start.
 	await tools.getByRole('button', { name: /^Block type/ }).click();

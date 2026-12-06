@@ -36,6 +36,12 @@ export async function memberArtifact(
 	return { artifact, user };
 }
 
+/**
+ * Who may share a tile by link, and end its link: for now every member who reaches it. Said
+ * once, here, so a narrower rule (the workspace's owners only) is one change.
+ */
+export const sharedByMember = (ctx: Ctx, id: string) => memberArtifact(ctx, id);
+
 /** The project behind an id for the calling person; see `memberArtifact`. */
 export async function memberProject(
 	ctx: Ctx,

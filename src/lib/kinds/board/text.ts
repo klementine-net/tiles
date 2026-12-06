@@ -1,6 +1,9 @@
-/** A board's words: the text on its shapes (notes, labels, text) and its frames' names. */
+/**
+ * A board's words: the text on its shapes (notes, labels, text), its frames' names, and what its
+ * pictures are called.
+ */
 export function boardText(record: unknown): string {
-	const props = (record as { props?: { text?: unknown; name?: unknown } } | null)?.props;
-	if (!props) return '';
-	return [props.text, props.name].filter((v): v is string => typeof v === 'string').join(' ');
+	const r = record as { type?: unknown; name?: unknown; props?: Record<string, unknown> } | null;
+	const words = r?.type === 'asset' ? [r.name] : [r?.props?.text, r?.props?.name];
+	return words.filter((v): v is string => typeof v === 'string').join(' ');
 }

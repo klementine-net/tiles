@@ -13,6 +13,9 @@
  *   CONVEX_BIN        the database program; else the one kept on this machine, fetched once
  *   CONVEX_PORT       the database's own port on this machine (3210), and CONVEX_SITE_PORT (3211)
  *   ORIGIN            the app's public address, when the host's proxy does not say it
+ *   SHARE_URL         the sharing service tiles are shared to by link (docs/sharing.md); unset
+ *                     or `off`: no tile can be shared by link (sharing is off for now)
+ *   TILES_APP         the desktop app's program, when it started this (window.ts)
  *
  * Listening on this machine only, nobody signs in: whoever opens it is its one person.
  */
@@ -24,8 +27,10 @@ import { startBackend, type RunningBackend } from './backend.ts';
 import { isLoopbackAddress, type Mode } from './gate.ts';
 import { databaseProgram } from './program.ts';
 import { LIMITS } from '../src/lib/errors.ts';
+import { setShowWindow } from '../src/lib/server/window.ts';
 import { computerName } from './person.ts';
 import { serve } from './serve.ts';
+import { windowOf } from './window.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const env = process.env;
@@ -87,7 +92,10 @@ async function main(): Promise<void> {
 			KINDE_ISSUER_URL: 'unconfigured',
 			KINDE_CLIENT_ID: 'unconfigured',
 			DEV_USER_ID: 'owner',
-			...(person ? { DEV_USER_NAME: person } : {})
+			...(person ? { DEV_USER_NAME: person } : {}),
+			// Where tiles are shared to by link, when the person shares one (convex/lib/share.ts).
+			// Sharing is off for now: only a service named here turns it on.
+			SHARE_URL: env.SHARE_URL || 'off'
 		}
 	});
 
@@ -96,6 +104,8 @@ async function main(): Promise<void> {
 	// development shell's) would send the browser to another database than the agents'.
 	env.CONVEX_INTERNAL_URL = backend.url;
 	delete env.PUBLIC_CONVEX_URL;
+	// An agent can bring the desktop app's window forward, where there is one (tiles_show).
+	setShowWindow(windowOf(env));
 	let server;
 	try {
 		server = await serve({

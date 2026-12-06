@@ -3,7 +3,6 @@
 	import { useConvexClient, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
-	import { Copier } from '#lib/clipboard.svelte.js';
 	import LoadError from '#lib/components/load-error.svelte';
 	import { LIMITS } from '#lib/errors.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
@@ -15,14 +14,14 @@
 	import { Input } from '#lib/registry/ui/input/index.js';
 	import { ItemGroup } from '#lib/registry/ui/item/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
+	import { AGENT_WAYS, connectText, newToken, type AgentWay } from '../../connect.js';
+	import CopyBlock from '../copy-block.svelte';
 	import TokenRow from './token-row.svelte';
 
 	let { workspaceId }: { workspaceId: Id<'workspaces'> } = $props();
 
 	const client = useConvexClient();
 	const tokens = useQuery(api.tokens.list, () => ({ workspaceId }));
-	const claudeCopier = new Copier();
-	const codexCopier = new Copier();
 
 	let name = $state('');
 	let creating = $state(false);
@@ -34,30 +33,12 @@
 		made && (!tokens.data || tokens.data.some((t) => t.id === made?.id)) ? made.token : null
 	);
 
-	// The two ways in: Claude Code keeps the token in its own settings; Codex reads it from an
-	// environment variable (`--bearer-token-env-var`), so its first line goes into the shell profile.
-	const url = $derived(`${page.url.origin}/mcp`);
-	const claude = $derived(
-		fresh
-			? `claude mcp add --transport http tiles ${url} --header "Authorization: Bearer ${fresh}"`
-			: ''
-	);
-	const codex = $derived(
-		fresh
-			? `export TILES_TOKEN="${fresh}"\ncodex mcp add tiles --url ${url} --bearer-token-env-var TILES_TOKEN`
-			: ''
-	);
-	const ways = $derived([
-		{ label: m.tokens_claude(), note: '', text: claude, copier: claudeCopier },
-		{ label: m.tokens_codex(), note: m.tokens_codex_note(), text: codex, copier: codexCopier }
-	]);
-
-	// 32 random bytes, base64url, with a prefix secret scanners can recognise.
-	function newToken(): string {
-		const bytes = crypto.getRandomValues(new Uint8Array(32));
-		const b64 = btoa(String.fromCharCode(...bytes));
-		return 'tiles_' + b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-	}
+	/** Every way in: its name, and what else to know about what it copies. */
+	const WAYS: Record<AgentWay, { label: () => string; note?: () => string }> = {
+		claude: { label: m.tokens_claude },
+		codex: { label: m.tokens_codex, note: m.tokens_codex_note },
+		other: { label: m.connect_other, note: m.connect_other_note }
+	};
 
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
@@ -97,7 +78,7 @@
 		<Button type="submit" variant="primary" loading={creating}>{m.tokens_create()}</Button>
 	</form>
 
-	<!-- The new token, once: the commands to connect Claude Code or Codex, each ready to copy. -->
+	<!-- The new token, once: what each agent needs to connect, ready to copy. -->
 	{#if fresh}
 		<Card role="status">
 			<CardContent class="gap-3 py-1">
@@ -105,19 +86,12 @@
 					<CardTitle lang={getLocale()}>{m.tokens_fresh_title()}</CardTitle>
 					<CardSub>{m.tokens_fresh_body()}</CardSub>
 				</div>
-				{#each ways as way (way.label)}
+				{#each AGENT_WAYS as way (way)}
+					{@const { label, note } = WAYS[way]}
 					<div class="flex flex-col gap-1.5">
-						<span class="text-label font-semibold">{way.label}</span>
-						{#if way.note}<span class="text-caption text-cream-ink-2">{way.note}</span>{/if}
-						<code
-							class="block rounded-sm bg-cream-sunk p-3 font-mono text-caption break-all whitespace-pre-wrap"
-							>{way.text}</code
-						>
-						<div>
-							<Button size="sm" variant="secondary" onclick={() => way.copier.copy(way.text)}>
-								{way.copier.copied ? m.action_copied() : m.action_copy()}
-							</Button>
-						</div>
+						<span id="way-{way}" class="text-label font-semibold">{label()}</span>
+						{#if note}<span class="text-caption text-cream-ink-2">{note()}</span>{/if}
+						<CopyBlock describedby="way-{way}" text={connectText(way, page.url.origin, fresh)} />
 					</div>
 				{/each}
 			</CardContent>

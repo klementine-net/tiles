@@ -5,6 +5,7 @@
 	import type { Editor } from '@klementine/svelte-draw';
 	import { Toolbar, ToolbarButton } from '#lib/registry/ui/toolbar/index.js';
 	import { TooltipProvider } from '#lib/registry/ui/tooltip/index.js';
+	import { cn } from '#lib/utils.js';
 	import ToolHint from '../../components/tool-hint.svelte';
 	import type { BoardLabels } from './labels.js';
 
@@ -25,7 +26,11 @@
 </script>
 
 <TooltipProvider>
-	<Toolbar aria-label={labels.zoom} class={className}>
+	<!-- flat, as every tool of a tile stands on its ground -->
+	<Toolbar
+		aria-label={labels.zoom}
+		class={cn('rounded-none bg-transparent p-0 shadow-none', className)}
+	>
 		<ToolHint label={labels.zoomOut}>
 			{#snippet control(props)}
 				<ToolbarButton
@@ -42,7 +47,7 @@
 			{#snippet control(props)}
 				<ToolbarButton
 					{...props}
-					aria-label="{labels.zoomReset} ({percent}%)"
+					aria-label="{percent}%, {labels.zoomReset}"
 					class="w-16 justify-center tabular-nums"
 					onclick={() => editor.resetZoom()}
 				>

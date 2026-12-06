@@ -95,7 +95,8 @@ export async function openFile(file: ChosenFile, readers: FileReader[]): Promise
 			opened = await read({ name: file.name, text });
 		} catch (e) {
 			if (!(e instanceof ArtifactError)) throw e;
-			throw new ImportError(e.code === 'artifact_too_large' ? 'too_big' : 'unreadable', e.message);
+			const tooBig = e.code === 'artifact_too_large' || e.code === 'picture_too_large';
+			throw new ImportError(tooBig ? 'too_big' : 'unreadable', e.message);
 		}
 		if (!opened) continue;
 		if (opened.records.length > LIMITS.liveRecords) {
@@ -110,7 +111,7 @@ export async function openFile(file: ChosenFile, readers: FileReader[]): Promise
 		const title = (opened.title ?? file.name.slice(0, file.name.length - ext.length))
 			.trim()
 			.slice(0, LIMITS.title);
-		return { kind, title: title || undefined, schema: opened.schema, records: opened.records };
+		return { ...opened, kind, title: title || undefined };
 	}
 	throw new ImportError('unknown', 'The file is no kind’s own.');
 }

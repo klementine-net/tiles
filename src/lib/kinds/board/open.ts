@@ -18,10 +18,11 @@ export function openBoardFile({ text }: FileText): KindFile | null {
 	const engines =
 		f.format === undefined && Array.isArray(f.records) && typeof f.version === 'number';
 	if (f.format !== BOARD_FORMAT && !engines) return null;
-	const { title, shapes } = parseBoardFile(file);
+	const { title, shapes, assets, pictures } = parseBoardFile(file);
 	return {
 		title,
 		schema: SCHEMA_VERSION,
-		records: shapes.map((shape) => ({ id: shape.id, json: JSON.stringify(shape) }))
+		records: [...assets, ...shapes].map((r) => ({ id: r.id, json: JSON.stringify(r) })),
+		pictures
 	};
 }

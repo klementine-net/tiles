@@ -154,7 +154,8 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   dashboard) and a range, every row or summed up, or a connection and its SQL (the fields are
   shared with a slide's
   figure, which also takes rows typed into it: `src/lib/kinds/table-source-fields.svelte`). A
-  card's menu: Edit, Run again (a query), Show as table, its width, Move earlier and later,
+  card's menu: Edit, Comment ([comments.md](comments.md); a card's open threads show as a pin
+  beside its menu's key), Run again (a query), Show as table, its width, Move earlier and later,
   Remove (with Undo). A card can also be dragged by its head to another place (the pointer's
   shortcut for the two „Move“ items).
 - **Agents:** `dashboard_create`, `dashboard_read` (a card that follows a sheet comes with the

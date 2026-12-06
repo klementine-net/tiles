@@ -5,6 +5,8 @@
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import { useConvexClient, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
+	import type { Note } from '#lib/comments/note.js';
+	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
 	import TileAction from '#lib/live/tile-action.svelte';
@@ -27,11 +29,13 @@
 		EmptyTitle
 	} from '#lib/registry/ui/empty/index.js';
 	import { toast } from '#lib/registry/ui/toast/index.js';
+	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { makeRoom } from '../keys.js';
 	import { useReorder } from '../reorder.svelte.js';
 	import { isLinked, KIND_TABLES, type Table } from '../tables.js';
 	import Card from './card.svelte';
 	import CardDialog from './card-dialog.svelte';
+	import CardGrid from './card-grid.svelte';
 	import { DASHBOARD_ENDING, toDashboardFile } from './file.js';
 	import { CARD_ICONS, CARD_LABELS, cardName } from './labels.js';
 	import {
@@ -66,6 +70,43 @@
 		return inOrder(store.snapshot());
 	});
 	const live = useLive(() => id, { store, ...dashboardSync });
+
+	// Comments: on a card (asked for from its menu) or on the whole dashboard. A card's open
+	// threads show as a pin on it.
+	const room = useRoom();
+	const panel = useSidePanel();
+	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
+	const onCards = $derived.by(() => {
+		const byCard: Record<string, Note[]> = {};
+		for (const note of notes.data ?? []) {
+			if (note.parentId || !note.on) continue;
+			(byCard[note.on.record] ??= []).push(note);
+		}
+		return byCard;
+	});
+	$effect(() =>
+		room.point({
+			// A dashboard has no picked card: a comment is aimed at one from the card's own menu.
+			picked: () => null,
+			show: (on) =>
+				document
+					.querySelector(`[data-card="${CSS.escape(on.record)}"]`)
+					?.scrollIntoView({ block: 'nearest' }),
+			has: (on) => {
+				void changes;
+				return !live.loaded || store.get(on.record) !== undefined;
+			},
+			name: (on) => {
+				void changes;
+				const card = store.get(on.record);
+				return card && (card.title.trim() || cardName(card.kind));
+			}
+		})
+	);
+	function comment(card: CardRecord) {
+		room.ask({ record: card.id, about: card.title.trim() || cardName(card.kind) });
+		if (panel?.view !== 'comments') panel?.show('comments');
+	}
 
 	const full = $derived(cards.length >= DASHBOARD_LIMITS.cards);
 
@@ -237,7 +278,7 @@
 			</Empty>
 		{:else}
 			<!-- data: the cards in their order, three columns on a desk, fewer where it is narrow -->
-			<div class="cards">
+			<CardGrid>
 				{#each cards as card, i (card.id)}
 					<div class="place" style:--span={card.width} animate:glide in:arrive out:leave>
 						<Card
@@ -246,7 +287,9 @@
 							{connections}
 							first={i === 0}
 							last={i === cards.length - 1}
+							comments={onCards[card.id]}
 							onedit={() => edit(card)}
+							oncomment={() => comment(card)}
 							onmove={(by) => move(card, by)}
 							onwidth={(width) => store.put([{ ...card, width }], 'user')}
 							onremove={() => remove(card)}
@@ -259,7 +302,7 @@
 						/>
 					</div>
 				{/each}
-			</div>
+			</CardGrid>
 		{/if}
 	</div>
 </LiveFrame>
@@ -282,37 +325,6 @@
 		overflow-y: auto;
 		padding: 20px 24px 48px;
 		container: dashboard / inline-size;
-	}
-	.cards {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
-		max-width: 76rem;
-		margin: 0 auto;
-	}
-	/* A card's place in the grid: what slides when the order changes. The card fills it. */
-	.place {
-		grid-column: span var(--span);
-		display: grid;
-		min-width: 0;
-	}
-	/* Two columns where three get tight: a card three wide takes both. */
-	@container dashboard (width < 56rem) {
-		.cards {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		.place {
-			grid-column: span min(var(--span), 2);
-		}
-	}
-	/* A phone: one column, every card the full width. */
-	@container dashboard (width < 36rem) {
-		.cards {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.place {
-			grid-column: auto;
-		}
 	}
 	@media (width < 40rem) {
 		.page {

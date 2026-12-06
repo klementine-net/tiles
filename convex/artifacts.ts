@@ -8,6 +8,7 @@ import { EMPTY_PAGE, ifReachable, memberArtifact, projectIn } from './lib/access
 import { requireMember } from './lib/auth';
 import { fail } from './lib/errors';
 import { actorName, copyRecords, liveOf, startLive, writeRecords, type Actor } from './lib/live';
+import { SHARE_GRACE_MS, shareOf } from './lib/share';
 import { deleteArtifact } from './purge';
 import { artifactKind, liveKind } from './schema';
 
@@ -77,18 +78,25 @@ export const list = query({
 });
 
 /**
- * The same list as `list`, page by page, so Home and a project reach every tile, not only the
- * newest 100 (`list` stays as it is for ⌘K's recent tiles and the agents). A workspace or a
- * project the caller cannot reach (any more) lists nothing; the screen around the list says so.
+ * The same list as `list`, page by page, so every tile is reached, not only the newest 100
+ * (`list` stays as it is for ⌘K's recent tiles and the agents). Exactly one of: every tile of
+ * the workspace; with `projectId` the ones filed in that folder; with `kind` the ones of that
+ * kind (All tiles' filter); with `loose` the ones filed in no folder (the rail). A workspace or
+ * a folder the caller cannot reach (any more) lists nothing; the screen around the list says so.
  */
 export const listPage = query({
 	args: {
 		workspaceId: v.id('workspaces'),
 		projectId: v.optional(v.string()),
+		kind: v.optional(artifactKind),
+		loose: v.optional(v.boolean()),
 		paginationOpts: paginationOptsValidator
 	},
 	returns: paginationResultValidator(row),
-	handler: async (ctx, { workspaceId, projectId, paginationOpts }) => {
+	handler: async (ctx, { workspaceId, projectId, kind, loose, paginationOpts }) => {
+		if ([projectId !== undefined, kind !== undefined, loose === true].filter(Boolean).length > 1) {
+			throw fail('argument_invalid', 'One of projectId, kind and loose at a time.');
+		}
 		const reached = await ifReachable(
 			requireMember(ctx, workspaceId).then(async () => ({
 				inProject: await projectIn(ctx, workspaceId, projectId)
@@ -96,21 +104,23 @@ export const listPage = query({
 		);
 		if (!reached) return EMPTY_PAGE;
 		const { inProject } = reached;
-		const result = inProject
-			? await ctx.db
-					.query('artifacts')
-					.withIndex('by_project_and_status_and_updated_at', (q) =>
-						q.eq('projectId', inProject).eq('status', 'active')
+		const tiles = ctx.db.query('artifacts');
+		const found = inProject
+			? tiles.withIndex('by_project_and_status_and_updated_at', (q) =>
+					q.eq('projectId', inProject).eq('status', 'active')
+				)
+			: kind
+				? tiles.withIndex('by_workspace_and_status_and_kind_and_updated_at', (q) =>
+						q.eq('workspaceId', workspaceId).eq('status', 'active').eq('kind', kind)
 					)
-					.order('desc')
-					.paginate(paginationOpts)
-			: await ctx.db
-					.query('artifacts')
-					.withIndex('by_workspace_and_status_and_updated_at', (q) =>
-						q.eq('workspaceId', workspaceId).eq('status', 'active')
-					)
-					.order('desc')
-					.paginate(paginationOpts);
+				: loose
+					? tiles.withIndex('by_workspace_and_project_and_status_and_updated_at', (q) =>
+							q.eq('workspaceId', workspaceId).eq('projectId', undefined).eq('status', 'active')
+						)
+					: tiles.withIndex('by_workspace_and_status_and_updated_at', (q) =>
+							q.eq('workspaceId', workspaceId).eq('status', 'active')
+						);
+		const result = await found.order('desc').paginate(paginationOpts);
 		return { ...result, page: result.page.map(toRow) };
 	}
 });
@@ -145,6 +155,8 @@ export const head = query({
 		kind: artifactKind,
 		title: v.string(),
 		template: v.boolean(),
+		/** How many threads of comments are open (the key in the tile's bar says so). */
+		openNoteCount: v.number(),
 		project: v.optional(v.object({ id: v.id('projects'), name: v.string() }))
 	}),
 	handler: async (ctx, args) => {
@@ -156,6 +168,7 @@ export const head = query({
 			kind: artifact.kind,
 			title: artifact.title,
 			template: artifact.status === 'template',
+			openNoteCount: artifact.openNoteCount,
 			project: project ? { id: project._id, name: project.name } : undefined
 		};
 	}
@@ -306,6 +319,12 @@ export const trash = mutation({
 			trashedFrom: artifact.status,
 			trashedAt: Date.now()
 		});
+		// What was thrown away is not left open to whoever has its link (an Undo in time keeps it).
+		if (await shareOf(ctx, artifact._id)) {
+			await ctx.scheduler.runAfter(SHARE_GRACE_MS, internal.sharing.left, {
+				artifactId: artifact._id
+			});
+		}
 		return null;
 	}
 });

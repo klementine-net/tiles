@@ -24,8 +24,11 @@ export const DATABASE_PATH = '/convex';
 export const SIGN_IN_PATH = '/sign-in';
 export const SIGN_OUT_PATH = '/sign-out';
 
-/** What an agent asks with a token of its own, so no session is needed. */
-const TOKEN_DOORS = ['/mcp', '/api/push'];
+/**
+ * What an agent asks with a token of its own, or at an address it was given for one picture
+ * (src/routes/api/pictures), so no session is needed.
+ */
+const TOKEN_DOORS = ['/mcp', '/api/push', '/api/pictures'];
 
 /** What the sign-in page loads before anyone has signed in: the app's built files. */
 const OPEN_PREFIXES = ['/_app/'];

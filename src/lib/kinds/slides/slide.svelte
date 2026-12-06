@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { usePictureSrc } from '#lib/pictures/src.js';
 	import Figure from './figure.svelte';
 	import { parseSlide, slideLayout, slideTitle, type Inline, type ListItem } from './markdown.js';
 	import type { SlideData } from './model.js';
@@ -7,7 +8,8 @@
 	/**
 	 * One slide, drawn. A slide is written, not laid out: its text is Markdown, and what is
 	 * written picks the layout (a heading alone is a title slide, one quote a statement, a
-	 * heading with points a content slide, a table or a chart takes the room under the heading).
+	 * heading with points a content slide, a table or a chart takes the room under the heading,
+	 * pictures stand beside the words or take the slide).
 	 * It is always drawn 1280 by 720 and scaled to the width it is given, so the stage, a
 	 * thumbnail and the show are the same slide. `compact` is for a thumbnail: nothing in it
 	 * takes a press, and a figure shows as its glyph.
@@ -33,7 +35,11 @@
 	let width = $state(0);
 	let page = $state<HTMLElement | null>(null);
 
+	const src = usePictureSrc();
 	const blocks = $derived(parseSlide(text));
+	const pictures = $derived(blocks.filter((block) => block.type === 'picture'));
+	/** Pictures whose file did not come, by reference. */
+	let missing = $state<Record<string, true>>({});
 	const layout = $derived(slideLayout(blocks, data !== undefined));
 	const title = $derived(slideTitle(text));
 
@@ -79,6 +85,54 @@
 	{/each}
 {/snippet}
 
+<!-- What is written, block by block, and the table or chart under it. -->
+{#snippet said()}
+	{#each blocks as block, b (b)}
+		{#if block.type === 'heading'}
+			{#if block.level === 1}
+				<h2 class="h1">{@render run(block.inline)}</h2>
+			{:else if block.level === 2}
+				<h3 class="h2">{@render run(block.inline)}</h3>
+			{:else}
+				<h4 class="h3">{@render run(block.inline)}</h4>
+			{/if}
+		{:else if block.type === 'paragraph'}
+			<p>{@render run(block.inline)}</p>
+		{:else if block.type === 'quote'}
+			<blockquote>{@render run(block.inline)}</blockquote>
+		{:else if block.type === 'code'}
+			<pre><code>{block.text}</code></pre>
+		{:else if block.type === 'list' && block.ordered}
+			<ol>{@render points(block.items)}</ol>
+		{:else if block.type === 'list'}
+			<ul>{@render points(block.items)}</ul>
+		{/if}
+	{/each}
+	{#if data}<Figure {data} {compact} label={title || m.slides_figure()} />{/if}
+{/snippet}
+
+<!-- The pictures, each whole, as large as the room they are given. -->
+{#snippet gallery()}
+	<div class="pictures" data-count={Math.min(pictures.length, 4)}>
+		{#each pictures as { picture, alt }, i (i)}
+			{@const address = src(picture.ref)}
+			{#if address && !missing[picture.ref]}
+				<img
+					src={address}
+					{alt}
+					width={picture.w}
+					height={picture.h}
+					draggable="false"
+					onerror={() => (missing[picture.ref] = true)}
+				/>
+			{:else}
+				<!-- missing: its file is not there any more -->
+				<p class="missing">{alt || m.err_picture_not_found()}</p>
+			{/if}
+		{/each}
+	</div>
+{/snippet}
+
 <div
 	class="fit"
 	bind:clientWidth={width}
@@ -97,28 +151,9 @@
 			<!-- empty: nothing written on it yet -->
 			<p class="ghost">{m.slides_slide_empty()}</p>
 		{:else}
-			{#each blocks as block, b (b)}
-				{#if block.type === 'heading'}
-					{#if block.level === 1}
-						<h2 class="h1">{@render run(block.inline)}</h2>
-					{:else if block.level === 2}
-						<h3 class="h2">{@render run(block.inline)}</h3>
-					{:else}
-						<h4 class="h3">{@render run(block.inline)}</h4>
-					{/if}
-				{:else if block.type === 'paragraph'}
-					<p>{@render run(block.inline)}</p>
-				{:else if block.type === 'quote'}
-					<blockquote>{@render run(block.inline)}</blockquote>
-				{:else if block.type === 'code'}
-					<pre><code>{block.text}</code></pre>
-				{:else if block.ordered}
-					<ol>{@render points(block.items)}</ol>
-				{:else}
-					<ul>{@render points(block.items)}</ul>
-				{/if}
-			{/each}
-			{#if data}<Figure {data} {compact} label={title || m.slides_figure()} />{/if}
+			{#if layout === 'beside'}<div class="words">{@render said()}</div>
+			{:else if layout !== 'picture'}{@render said()}{/if}
+			{#if pictures.length > 0}{@render gallery()}{/if}
 		{/if}
 	</div>
 </div>
@@ -321,5 +356,84 @@
 		margin: 32px 0 0;
 		color: var(--cream-ink2);
 		font-size: 28px;
+	}
+
+	/* Pictures: each whole and as large as its room. Alone they have the whole slide; under a
+	   heading what it leaves; beside words the right half. */
+	.pictures {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		gap: 24px;
+		min-width: 0;
+		min-height: 0;
+	}
+	.pictures[data-count='4'] {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: none;
+		grid-auto-rows: minmax(0, 1fr);
+	}
+	.pictures img {
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		object-fit: contain;
+	}
+	.missing {
+		display: grid;
+		place-items: center;
+		margin: 0;
+		padding: 24px;
+		max-width: none;
+		border-radius: 24px;
+		background: var(--cream-recess);
+		color: var(--cream-ink2);
+		font-size: 26px;
+		text-align: center;
+	}
+	.slide[data-layout='picture'] {
+		padding: 0;
+	}
+	.slide[data-layout='picture'] .pictures,
+	.slide[data-layout='headed'] .pictures {
+		flex: 1 1 0;
+	}
+	.slide[data-layout='headed'] {
+		padding-bottom: 56px;
+	}
+	.slide[data-layout='beside'] {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		gap: 56px;
+		padding-right: 56px;
+	}
+	.words {
+		display: flex;
+		flex-direction: column;
+		justify-content: safe center;
+		min-height: 0;
+	}
+	.words > :global(*) {
+		flex: none;
+	}
+	.words > :global(:last-child) {
+		margin-bottom: 0;
+	}
+	.words > :global(.figure) {
+		flex: 1 1 0;
+		min-height: 220px;
+	}
+	.slide[data-layout='beside'] blockquote {
+		font-size: 40px;
+	}
+	/* Two pictures beside words stand one over the other. */
+	.slide[data-layout='beside'] .pictures:not([data-count='4']) {
+		grid-auto-flow: row;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: none;
+		grid-auto-rows: minmax(0, 1fr);
 	}
 </style>

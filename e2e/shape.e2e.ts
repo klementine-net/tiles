@@ -95,7 +95,7 @@ test('a board’s tools stand in a flat row above the canvas, and their keys sti
 	await expect(shapes).toHaveCount(1);
 
 	// The zoom, at the row's end.
-	const percent = zoom.getByRole('button', { name: /^Back to 100%/ });
+	const percent = zoom.getByRole('button', { name: /Back to 100%$/ });
 	const before = await percent.innerText();
 	await zoom.getByRole('button', { name: 'Zoom in' }).click();
 	await expect(percent).not.toHaveText(before);
@@ -129,9 +129,9 @@ test('a project and the Trash begin with their name; where they sit and what is 
 }) => {
 	const project = name('Shaped');
 	await home(page);
-	await rail(page).getByRole('button', { name: 'New project' }).click();
-	await page.getByRole('dialog', { name: 'New project' }).getByLabel('Name').fill(project);
-	await page.getByRole('button', { name: 'Create project' }).click();
+	await rail(page).getByRole('button', { name: 'New folder' }).click();
+	await page.getByRole('dialog', { name: 'New folder' }).getByLabel('Name').fill(project);
+	await page.getByRole('button', { name: 'Create folder' }).click();
 	await page.waitForURL(/\/p\//);
 
 	// The project: its name is the one heading, at the top; nothing stands above it.
@@ -147,11 +147,11 @@ test('a project and the Trash begin with their name; where they sit and what is 
 	await expect(foot.getByRole('navigation', { name: 'Path' })).toContainText(project);
 
 	// Its menu is in that bar, and opens upwards from it.
-	await foot.getByRole('button', { name: 'Actions for this project' }).click();
-	const remove = page.getByRole('menuitem', { name: 'Remove project' });
+	await foot.getByRole('button', { name: 'Actions for this folder' }).click();
+	const remove = page.getByRole('menuitem', { name: 'Remove folder' });
 	expect((await remove.boundingBox())!.y).toBeLessThan(bar.y);
 	await remove.click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove project' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove folder' }).click();
 	await page.waitForURL((url) => url.pathname === '/');
 
 	// The Trash: the same shape.

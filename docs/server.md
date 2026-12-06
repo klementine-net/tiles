@@ -42,7 +42,9 @@ address is fixed when the app is built.
 - **Agents** connect to `http://localhost:3000/mcp` with a token from Settings, Agents.
 - **Variables**, all optional: `PORT` (3000), `HOST` (127.0.0.1), `DATA_DIR`, `CONVEX_BIN`,
   `CONVEX_PORT` and `CONVEX_SITE_PORT` (3210 and 3211, the database's own ports on this
-  machine), `ORIGIN` (the app's public address, when a proxy in front does not say it).
+  machine), `ORIGIN` (the app's public address, when a proxy in front does not say it),
+  `SHARE_URL` (the service tiles are shared to by link; unset or `off`, none and no Share:
+  [sharing.md](sharing.md)).
 - **Two builds of one app:** `pnpm build` is for Node, `pnpm build:worker` (`ADAPTER=cloudflare`)
   for a Cloudflare Worker. Server code in `src/` must run in both; `server/` is Node only.
 - **Proven on Linux:** a first start on a machine that never had the program (an empty home

@@ -26,7 +26,16 @@ export const BLOCK_ID = 'blockId';
 export const TABLE_ROW = 'tableRow';
 
 /** The editor's nodes that are one block each. */
-export const BLOCK_NODES = ['paragraph', 'heading', 'codeBlock', 'horizontalRule'] as const;
+export const BLOCK_NODES = [
+	'paragraph',
+	'heading',
+	'codeBlock',
+	'horizontalRule',
+	'picture'
+] as const;
+
+/** The attribute of a picture's node that names its file. */
+export const PICTURE = 'picture';
 
 const TASK_OPEN = '☐ ';
 const TASK_DONE = '☑ ';
@@ -124,6 +133,13 @@ export function blocksToProse(blocks: Block[]): ProseNode {
 				break;
 			case 'hr':
 				content.push({ type: 'horizontalRule', attrs: { [BLOCK_ID]: block.id } });
+				break;
+			case 'picture':
+				content.push({
+					type: 'picture',
+					attrs: { [PICTURE]: block.picture, [BLOCK_ID]: block.id },
+					...(block.text ? { content: [{ type: 'text', text: block.text }] } : {})
+				});
 				break;
 			case 'list-item': {
 				const kind = listKind(block);
@@ -249,6 +265,11 @@ export function proseToBlocks(doc: ProseNode): Block[] {
 			}
 			case 'horizontalRule':
 				out.push({ id: idOf(node), type: 'hr', runs: [], text: '' });
+				break;
+			case 'picture':
+				out.push(
+					make(node, 'picture', runsOf(node.content), { picture: String(node.attrs?.[PICTURE]) })
+				);
 				break;
 			case 'bulletList':
 			case 'orderedList':

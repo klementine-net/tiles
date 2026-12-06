@@ -5,6 +5,7 @@ import { KIND_RECORDS, RECORD_TYPES, type LiveKind } from '../../src/lib/kinds/r
 import { scheduleRefresh } from '../search';
 import { scheduleCheckpoint } from './history';
 import { fail } from './errors';
+import { notePictures } from './pictures';
 
 /**
  * What both sides of a live artifact (a board, a sheet) share: a member's browser
@@ -240,6 +241,7 @@ export async function writeRecords(
 			`A ${artifact.kind} holds at most ${LIMITS.liveRecords} records.`
 		);
 	}
+	await notePictures(ctx, artifact, latest.values());
 	await cleanRemovals(ctx, live, rev);
 	return bump(ctx, live, by, count);
 }
@@ -317,6 +319,7 @@ export async function copyRecords(
 	let chars = 0;
 	let last: string | undefined;
 	let more = false;
+	const copied: { json: string }[] = [];
 	for await (const row of source) {
 		if (rows >= COPY_ROWS || chars + row.json.length > COPY_CHARS) {
 			more = true;
@@ -329,10 +332,12 @@ export async function copyRecords(
 			rev,
 			by
 		});
+		copied.push(row);
 		rows++;
 		chars += row.json.length;
 		last = row.recordId;
 	}
+	await notePictures(ctx, to.artifact, copied);
 	if (rows > 0) await bump(ctx, to, by, to.head.recordCount + rows);
 	return more ? last : undefined;
 }

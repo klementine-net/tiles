@@ -49,11 +49,9 @@ test('the ? sheet lists the shortcuts under their headings, with their keys', as
 	await startDocument(page, title);
 	const dialog = await openFind(page);
 	await dialog.getByRole('option', { name: 'Keyboard shortcuts' }).click();
-	await expect(capsOf(sheet(page), 'Add a note to the selected words').locator('kbd')).toHaveText([
-		'Ctrl',
-		'Alt',
-		'M'
-	]);
+	await expect(
+		capsOf(sheet(page), 'Add a comment to the selected words').locator('kbd')
+	).toHaveText(['Ctrl', 'Alt', 'M']);
 	await expect(sheet(page).getByText('Let go of the thread')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(sheet(page)).toBeHidden();
@@ -64,7 +62,7 @@ test('the ? sheet lists the shortcuts under their headings, with their keys', as
 test('a plain key typed into a field stays in it; Ctrl+K reaches through', async ({ page }) => {
 	await home(page);
 	const dialog = await openFind(page);
-	const field = dialog.getByPlaceholder('Find a tile, a project or an action');
+	const field = dialog.getByPlaceholder('Find a tile, a folder or an action');
 	await expect(field).toBeFocused();
 	for (const key of ['g', 't', '?']) await page.keyboard.press(key);
 	await expect(field).toHaveValue('gt?');

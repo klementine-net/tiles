@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store, type DrawRecord, type ShapeRecord } from '@klementine/svelte-draw/core';
+import {
+	corePlugins,
+	Editor,
+	Store,
+	type AssetRecord,
+	type DrawRecord,
+	type ShapeRecord
+} from '@klementine/svelte-draw/core';
 import {
 	boardEditor,
 	checkShapes,
@@ -11,9 +18,12 @@ import {
 import { BOARD_PLUGINS } from '../src/lib/kinds/board/plugins.ts';
 import { boardSync } from '../src/lib/kinds/board/sync-rules.ts';
 import { applyOps, describeShapes } from '../src/lib/kinds/board/shapes.ts';
+import { boardText } from '../src/lib/kinds/board/text.ts';
 import { changedSince } from '../src/lib/live/conflict.ts';
 import { ArtifactError } from '../src/lib/live/error.ts';
 import { LiveSync, type RecordInput, type ServerState } from '../src/lib/live/sync.ts';
+import { dataUrl, readPicture } from '../src/lib/pictures/bytes.ts';
+import { sample } from './picture-samples.ts';
 
 const code = (fn: () => unknown) => {
 	try {
@@ -281,7 +291,7 @@ test('a file that is not a board, holds more than a board can, or a broken shape
 	);
 	assert.equal(
 		code(() => parseBoardFile({ ...file, records: [page, { ...shape, kind: 'image' }] })),
-		'shape_invalid'
+		'file_invalid'
 	);
 	assert.equal(
 		code(() => checkShapes([{ ...shape, kind: 'hologram' }])),
@@ -323,10 +333,10 @@ function applyOpsShapes(): DrawRecord[] {
 
 test('a board holds the kinds it names, and no kind the engine grew since', () => {
 	const editor = boardEditor();
-	for (const kind of ['geo', 'draw', 'line', 'text', 'note', 'frame', 'group'])
+	for (const kind of ['geo', 'draw', 'line', 'text', 'note', 'image', 'frame', 'group'])
 		assert.ok(editor.hasUtil(kind), kind);
-	for (const kind of ['image']) assert.equal(editor.hasUtil(kind), false, kind);
-	assert.equal(BOARD_PLUGINS.length, 10);
+	for (const kind of ['link']) assert.equal(editor.hasUtil(kind), false, kind);
+	assert.equal(BOARD_PLUGINS.length, 11);
 });
 
 test('an edit conflicts with every changed shape it writes over, named or not', () => {
@@ -644,4 +654,77 @@ test('leaving the board still sends what was not sent yet', async () => {
 	// After leaving, what the server says changes nothing here.
 	b.sync.receive({ rev: 99, records: [] });
 	assert.deepEqual(b.shapes(), ['ink@0']);
+});
+
+test('a picture is the engine’s image, and what it shows a record beside it', () => {
+	const ref = 'picture:k1-1200x800';
+	const editor = boardEditor();
+	const { put, added } = applyOps(editor, {
+		add: [
+			{ id: 'p1', type: 'picture', x: 10, y: 20, picture: ref, text: 'The counter' },
+			{ id: 'p2', type: 'picture', x: 0, y: 0, picture: ref, w: 300 },
+			{ id: 'a1', type: 'arrow', from: 'p1', to: 'p2' }
+		]
+	});
+	assert.deepEqual(added, ['p1', 'p2', 'a1']);
+	const image = (id: string) => editor.getShape(id)!;
+	const asset = (id: string) => editor.store.get(image(id).props.assetId) as AssetRecord;
+	assert.equal(image('p1').kind, 'image');
+	assert.deepEqual([image('p1').props.w, image('p1').props.h], [560, (560 * 800) / 1200]);
+	assert.deepEqual([image('p2').props.w, image('p2').props.h], [300, 200]);
+	assert.deepEqual([asset('p1').src, asset('p1').name], [ref, 'The counter']);
+	assert.equal(put.filter((r) => r.type === 'asset').length, 2);
+	const seen = describeShapes(editor).find((s) => s.id === 'p1')!;
+	assert.deepEqual([seen.type, seen.picture, seen.text], ['picture', ref, 'The counter']);
+	assert.equal(boardText(asset('p1')), 'The counter');
+	for (const bad of [{}, { picture: 'https://example.com/a.png' }, { picture: 7 }]) {
+		assert.equal(
+			code(() => applyOps(boardEditor(), { add: [{ type: 'picture', x: 0, y: 0, ...bad }] })),
+			'shape_invalid'
+		);
+	}
+	assert.equal(
+		code(() => applyOps(editor, { update: [{ id: 'a1', picture: ref }] })),
+		'shape_invalid'
+	);
+	// Another picture, and other words, one at a time.
+	applyOps(editor, { update: [{ id: 'p2', picture: 'picture:k2-30x20' }] });
+	applyOps(editor, { update: [{ id: 'p2', text: 'Other' }] });
+	assert.deepEqual([asset('p2').src, asset('p2').name], ['picture:k2-30x20', 'Other']);
+
+	// The sync takes both records, and nothing that shows something from an address.
+	const { carries, read, waits } = boardSync(editor);
+	const of = (r: AssetRecord) => read(JSON.stringify(r), r.id);
+	assert.ok(carries(asset('p1')) && carries(image('p1')) && of(asset('p1')));
+	assert.equal(of({ ...asset('p1'), src: 'https://example.com/a.png' }), undefined);
+	assert.ok(waits({ ...asset('p1'), src: 'data:image/png;base64,AA==' }) && !waits(asset('p1')));
+
+	// With its files it is the engine's own document, and reads back as the same board.
+	const { type, bytes } = readPicture(sample('webp'));
+	const url = dataUrl(type, bytes);
+	const file = toBoardFile('A board', editor.store.snapshot(), new Map([['k1', url]]));
+	const inFile = file.records.filter((r) => r.type === 'asset');
+	assert.deepEqual(
+		inFile.map((r) => [r.name, r.src]).sort(),
+		[
+			['Other', 'picture:k2-30x20'],
+			['The counter', url]
+		],
+		'what no image shows any more is left out'
+	);
+	const engine = new Editor({ plugins: corePlugins });
+	engine.loadDocument(JSON.parse(JSON.stringify(file.records)));
+	assert.equal((engine.store.get(image('p1').props.assetId) as AssetRecord).src, url);
+	const back = parseBoardFile(JSON.stringify(file));
+	assert.deepEqual(back.pictures, { 1: url });
+	const again = boardEditor([...back.assets, ...back.shapes]);
+	const pictured = describeShapes(again).filter((s) => s.picture);
+	assert.deepEqual(pictured.map((s) => [s.id, s.picture, s.text]).sort(), [
+		['p1', 'picture:1-12x8', 'The counter'],
+		['p2', 'picture:k2-30x20', 'Other']
+	]);
+	assert.deepEqual(
+		toBoardFile('A board', again.store.snapshot(), new Map(Object.entries(back.pictures))),
+		file
+	);
 });

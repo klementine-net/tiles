@@ -3,6 +3,7 @@ import { api } from '#convex/_generated/api.js';
 import { codeOf } from '#lib/i18n.js';
 import { isLinked, KIND_TABLES, type Table, type TableSource } from '#lib/kinds/tables.js';
 import { ArtifactError } from './error.js';
+import { tablesAreStill } from './still-tables.js';
 
 /**
  * A table source on a screen (src/lib/kinds/tables.ts): the rows a card or a slide keeps
@@ -28,6 +29,7 @@ const NONE: Table = [];
 
 /** Call it while the component is set up. A source left out is an empty, ready table. */
 export function useTable(source: () => TableSource | undefined): TableView {
+	if (tablesAreStill()) return stillTable(source);
 	const linked = $derived.by(() => {
 		const s = source();
 		return s && isLinked(s) ? s : undefined;
@@ -99,3 +101,19 @@ export function useTable(source: () => TableSource | undefined): TableView {
 		}
 	};
 }
+
+/** The rows as they are; a source that names another tile has nothing to show here. */
+const stillTable = (source: () => TableSource | undefined): TableView => ({
+	get state() {
+		return isLinked(source()) ? 'failed' : 'ready';
+	},
+	get table() {
+		const s = source();
+		return s && !isLinked(s) ? s.rows : NONE;
+	},
+	get code() {
+		return isLinked(source()) ? 'artifact_not_found' : undefined;
+	},
+	cut: 0,
+	from: undefined
+});

@@ -1,5 +1,5 @@
 /**
- * Notes as threads: each root note with its replies (oldest first), roots in the order given.
+ * Comments as threads: each first comment with its replies (oldest first), in the order given.
  * A reply whose root is missing is dropped.
  */
 export type ThreadNote = { id: string; parentId?: string; createdAt: number };
