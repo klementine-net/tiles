@@ -5,7 +5,7 @@
 	     icon is a copy of this file (node scripts/icons.mjs writes it). -->
 	<rect x="0" y="0" width="1024" height="1024" rx="240" fill="#1b1916" />
 	<rect x="128" y="128" width="320" height="320" rx="64" fill="#f2efe7" />
-	<rect x="576" y="128" width="320" height="320" rx="64" fill="#f26b1d" />
+	<rect x="576" y="128" width="320" height="320" rx="64" fill="#ff8432" />
 	<rect x="128" y="576" width="320" height="320" rx="64" fill="#f2efe7" />
 	<rect x="576" y="576" width="320" height="320" rx="64" fill="#f2efe7" />
 </svg>

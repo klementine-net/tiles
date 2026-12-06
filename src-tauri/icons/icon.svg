@@ -4,7 +4,7 @@
 	     from this drawing and icon-small.svg: node scripts/icons.mjs -->
 	<rect x="64" y="64" width="896" height="896" rx="208" fill="#1b1916" />
 	<rect x="216" y="216" width="276" height="276" rx="56" fill="#f2efe7" />
-	<rect x="532" y="216" width="276" height="276" rx="56" fill="#f26b1d" />
+	<rect x="532" y="216" width="276" height="276" rx="56" fill="#ff8432" />
 	<rect x="216" y="532" width="276" height="276" rx="56" fill="#f2efe7" />
 	<rect x="532" y="532" width="276" height="276" rx="56" fill="#f2efe7" />
 	<!-- Her face as it was drawn on the turned tile, set straight and moved to the tile's middle. -->
