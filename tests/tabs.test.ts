@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BRIDGE, fromTab, toTab } from '../src/lib/desktop/bridge.ts';
 import {
 	activated,
+	brought,
 	closed,
 	fresh,
 	kept,
@@ -284,4 +285,19 @@ test('a tab’s page takes two kinds of word from the window: a place of this ap
 		type: 'key',
 		key: 'rail'
 	});
+});
+
+test('a page brought forward comes in the tab that is on it, else in a new one', () => {
+	const state = row('/', '/a/one?panel=info', '/a/two', '/a/one');
+	assert.equal(brought(state, '/a/two').active, 't3');
+	assert.equal(brought(state, '/a/one').active, 't2');
+	assert.equal(brought(state, '/').active, 't1');
+	// The tab in front is on it already: it stays, whatever stands before it.
+	assert.equal(brought({ ...state, active: 't4' }, '/a/one').active, 't4');
+	const more = brought(state, '/a/three');
+	assert.equal(more.tabs.length, 5);
+	assert.equal(more.tabs.at(-1)!.url, '/a/three');
+	assert.equal(more.active, more.tabs.at(-1)!.id);
+	// Not a page of this app: nothing moves.
+	for (const url of ['https://x', '//x', '/desktop']) assert.equal(brought(state, url), state);
 });

@@ -9,6 +9,7 @@
 	import { shellWindow, type ShellWindow } from '#lib/desktop/shell.js';
 	import {
 		activated,
+		brought,
 		closed,
 		HOME,
 		kept,
@@ -268,10 +269,19 @@
 				void enter();
 			} else key(which);
 		};
+		// The shell brought the window forward on a page (a person asked their agent to see it).
+		const asked = (event: Event) => {
+			const url = (event as CustomEvent<unknown>).detail;
+			if (!win || !ownPath(url)) return;
+			apply(brought(win, url));
+			void enter();
+		};
+		window.addEventListener('tiles:show', asked);
 		window.addEventListener('message', heard);
 		window.addEventListener('storage', stored);
 		window.addEventListener('keydown', pressed);
 		return () => {
+			window.removeEventListener('tiles:show', asked);
 			window.removeEventListener('message', heard);
 			window.removeEventListener('storage', stored);
 			window.removeEventListener('keydown', pressed);

@@ -65,6 +65,18 @@ export function opened(
 }
 
 /**
+ * A page brought forward from outside the window (src-tauri/src/background.rs): the tab that is
+ * on it comes to the front (the one already there first), else a new one at the end.
+ */
+export function brought(state: Tabs, url: string): Tabs {
+	if (!ownPath(url)) return state;
+	const on = state.tabs.filter((t) => t.url.split(/[?#]/)[0] === url);
+	const tab = on.find((t) => t.id === state.active) ?? on[0];
+	if (!tab) return opened(state, url);
+	return tab.id === state.active ? state : { ...state, active: tab.id };
+}
+
+/**
  * Without one tab. When it was in front, its right neighbour comes forward, else its left one.
  * The window never has no tab: closing the last one leaves a new tab on Home.
  */

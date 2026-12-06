@@ -3,7 +3,8 @@
 //! the server already answers, else on a small bundled page while this app starts the server
 //! and waits for it. It never stops waiting, so an answer that comes late (a first start that
 //! sets up the database, a firewall that asked about the app) still brings the page up. The
-//! server it started stops when the app quits, and its database with it.
+//! server it started stops when the app quits, and its database with it. Closing the window is
+//! not quitting: the app stays in the tray, and the agents still reach it (background.rs).
 //!
 //! The window has no system title bar: the app's row of tabs is the title bar (on a Mac the
 //! system's three buttons stay, over the row). So the pages may do what a title bar does and
@@ -12,18 +13,24 @@
 //! this program's bridge is only in the window's own page, and there is nothing in it to call
 //! but those four.
 
+mod background;
+
 use std::{
     fs::File,
     io::{ErrorKind, Read, Write},
     net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 
 use tauri::{
     webview::DownloadEvent, AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
 };
 use tauri_plugin_window_state::StateFlags;
 
@@ -54,6 +61,10 @@ const STOP_PATIENCE: Duration = Duration::from_secs(12);
 
 /// The server this app started, if it started one.
 struct Server(Mutex<Option<Child>>);
+
+/// Whether the app's page is up. Until then there is nothing to keep running: closing the
+/// window of a start that hangs or failed quits.
+struct Up(AtomicBool);
 
 /// What is on the port. Every outcome of one request is exactly one of these.
 enum Probe {
@@ -159,6 +170,8 @@ fn start_server(app_dir: &Path, node: &str, data: &Path, log: &Path) -> std::io:
         .env("CONVEX_PORT", DATABASE_PORT)
         .env("CONVEX_SITE_PORT", DATABASE_SITE_PORT)
         .env("DATA_DIR", data)
+        // What the server runs to bring the window forward for an agent (server/window.ts).
+        .env("TILES_APP", std::env::current_exe().unwrap_or_default())
         .stdin(Stdio::null())
         .stdout(out)
         .stderr(err);
@@ -296,6 +309,7 @@ fn bring_up(handle: AppHandle) {
         let open = matches!(found, Probe::Ours)
             || (matches!(started, Started::Running) && said_open(&log_path));
         if open {
+            handle.state::<Up>().0.store(true, Ordering::Relaxed);
             if let Some(window) = handle.get_webview_window("main") {
                 if let Err(e) = window.navigate(server_url()) {
                     eprintln!("Tiles: couldn't open the app's page: {e}");
@@ -392,7 +406,7 @@ fn download_place(handle: &AppHandle, suggested: &Path) -> PathBuf {
 
 /// For checking the window from outside while it is being built (debug builds only): the file
 /// `TILES_SHELL_EVAL` names is run in the window's page whenever it changes. A file that says
-/// `//quit` quits the app the way closing its window does.
+/// `//quit` quits the app the way the tray's „Quit“ does.
 #[cfg(debug_assertions)]
 fn eval_on_change(handle: AppHandle) {
     let Some(file) = std::env::var_os("TILES_SHELL_EVAL").map(PathBuf::from) else {
@@ -419,13 +433,10 @@ fn eval_on_change(handle: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        // Opening the app again brings this window forward: a second app would start a second
-        // server on the same data.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+        // Opening the app again brings this window forward, on the page it names if it names
+        // one: a second app would start a second server on the same data.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            background::reveal(app, background::page_asked(&args));
         }))
         // The window reopens at the size and place it was left, and maximised if it was. The
         // plugin restores when the window is created, not when a page loads, so the move from
@@ -437,10 +448,14 @@ pub fn run() {
                 .build(),
         )
         .manage(Server(Mutex::new(None)))
+        .manage(Up(AtomicBool::new(false)))
         .setup(|app| {
+            #[cfg(not(target_os = "macos"))]
+            background::tray::put(app.handle());
             // The server's page when it already answers; else the bundled page at once, and
             // the server is brought up beside it.
             let ours = matches!(probe(), Probe::Ours);
+            app.state::<Up>().0.store(ours, Ordering::Relaxed);
             let url = if ours {
                 WebviewUrl::External(server_url())
             } else {
@@ -487,11 +502,25 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Tiles failed to start");
 
-    app.run(|handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(|handle, event| match event {
+        // The row's own key and the system's ways to close the window all come through here.
+        RunEvent::WindowEvent {
+            event: WindowEvent::CloseRequested { api, .. },
+            ..
+        } => {
+            let up = handle.state::<Up>().0.load(Ordering::Relaxed);
+            if up && background::hide(handle, &data_dir(handle)) {
+                api.prevent_close();
+            }
+        }
+        // A click on the app in the Dock.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => background::reveal(handle, None),
+        RunEvent::Exit => {
             if let Some(child) = handle.state::<Server>().0.lock().unwrap().take() {
                 stop_server(child);
             }
         }
+        _ => (),
     });
 }

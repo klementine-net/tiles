@@ -24,7 +24,7 @@ const homeInTab = (page: Page) => front(page).getByRole('button', { name: 'Impor
 
 async function openWindow(page: Page) {
 	await page.goto('/desktop');
-	await expect(railOf(page).getByText('Projects', { exact: true })).toBeVisible();
+	await expect(railOf(page).getByRole('link', { name: 'All tiles' })).toBeVisible();
 	await expect(homeInTab(page)).toBeVisible();
 }
 
@@ -39,7 +39,7 @@ async function startDocumentInTab(page: Page, title: string) {
 	await intoTab(page);
 	await page.keyboard.press('Control+k');
 	const find = front(page).getByRole('dialog', { name: 'Find' });
-	await find.getByPlaceholder('Find a tile, a project or an action').fill(title);
+	await find.getByPlaceholder('Find a tile, a folder or an action').fill(title);
 	await find.getByRole('option', { name: `New document „${title}“` }).click();
 	await expect(front(page).getByRole('heading', { name: title }).first()).toBeVisible();
 }
@@ -153,7 +153,17 @@ test('more tabs than fit: the row scrolls inside itself, the tab in front is in 
 	await page.setViewportSize({ width: 900, height: 820 });
 	await openWindow(page);
 	const add = page.getByRole('button', { name: 'New tab' });
-	for (let i = 0; i < 7; i++) {
+	// While there is room, a tab is as wide as the next whatever its title, and „New tab“ stands
+	// right after the last one: the row is as wide as its tabs, never as wide as their titles.
+	const lone = (await tabs(page).first().boundingBox())!;
+	expect(lone.width).toBe(220);
+	expect((await add.boundingBox())!.x - (lone.x + lone.width)).toBe(4);
+	// With the last tab in front too: the row is not a pixel longer than its tabs.
+	await add.click();
+	await expect(homeInTab(page)).toBeVisible();
+	const last = (await tabs(page).last().boundingBox())!;
+	expect((await add.boundingBox())!.x - (last.x + last.width)).toBe(4);
+	for (let i = 0; i < 6; i++) {
 		await add.click();
 		await expect(homeInTab(page)).toBeVisible();
 	}
@@ -462,7 +472,7 @@ test('a page of the app in a browser has its own rail and no tabs, and lists no 
 }) => {
 	await page.goto('/');
 	const plain = page.getByRole('navigation', { name: 'Tiles' });
-	await expect(plain.getByText('Projects', { exact: true })).toBeVisible();
+	await expect(plain.getByRole('link', { name: 'All tiles' })).toBeVisible();
 	await expect(page.getByRole('tablist', { name: 'Open tabs' })).toHaveCount(0);
 	// No Back and Forward in the rail: the browser has its own.
 	await expect(plain.getByRole('button', { name: 'Back' })).toHaveCount(0);
@@ -490,3 +500,28 @@ for (const theme of ['light', 'dark'] as const) {
 		).toEqual([]);
 	});
 }
+
+test('the desktop window: a page the shell brings forward comes in its tab, else in a new one', async ({
+	page
+}) => {
+	await openWindow(page);
+	const show = (url: string) =>
+		page.evaluate((detail) => {
+			window.dispatchEvent(new CustomEvent('tiles:show', { detail }));
+		}, url);
+	// The Trash stands in for a tile: any page of the app is brought the same way.
+	await show('/trash');
+	await expect(tabs(page)).toHaveCount(2);
+	await expect(selected(page)).toHaveText('Trash');
+	await expect(front(page).getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
+	await show('/');
+	await expect(selected(page)).toHaveText('Home');
+	await show('/trash');
+	await expect(selected(page)).toHaveText('Trash');
+	await expect(tabs(page)).toHaveCount(2);
+	// Not a page of this app: nothing moves.
+	await show('https://example.com/');
+	await show('//example.com');
+	await expect(tabs(page)).toHaveCount(2);
+	await expect(selected(page)).toHaveText('Trash');
+});

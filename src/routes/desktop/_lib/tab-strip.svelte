@@ -408,7 +408,8 @@
 		align-items: center;
 		gap: 2px;
 	}
-	/* Tabs share the width and shrink to a floor; past that the row scrolls sideways. */
+	/* Every tab is as wide as the next, whatever its title: 220px while there is room, then they
+	   share what there is and shrink to a floor; past that the row scrolls sideways. */
 	.tabs {
 		display: flex;
 		align-items: center;
@@ -441,10 +442,17 @@
 		display: flex;
 		align-items: center;
 		flex: 0 1 220px;
+		/* The row is as wide as its tabs, and WebKit (the desktop window) takes that from each
+		   tab's `width`, not from its `flex-basis`: without it the row was as wide as the uncut
+		   titles, and a long one left a gap between the last tab and the „+“. */
+		width: 220px;
 		/* its floor; `flex-shrink` alone would let a scrolling row squeeze it to nothing */
 		min-width: 104px;
 		height: 34px;
 		border-radius: 10px;
+		/* The ×'s hit area is larger than the ×: it ends at the tab's edge. Past it, it made the
+		   row 2px longer than its tabs, and the row moved by that with the last tab in front. */
+		overflow: clip;
 	}
 	.tab:hover {
 		color: var(--cream-ink);

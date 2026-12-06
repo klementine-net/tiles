@@ -16,12 +16,25 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+# `tray-icon`: the icon that stays when the window is closed (src/background.rs).
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 # The window reopens at the size and place it was left, maximised if it was.
 tauri-plugin-window-state = "2"
 # Opening the app a second time brings the first window forward instead of starting a second
 # server on the same data.
 tauri-plugin-single-instance = "2"
+
+# The icon in the tray and its one notification speak the system's language. A Mac has neither:
+# there the app stays in the Dock.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+notify-rust = "4"
+sys-locale = "0.3"
+
+# Bringing the window forward on Wayland, and asking whether the desktop shows tray icons. The
+# versions tauri and its single-instance plugin use.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+zbus = "5"
 
 # The server this app starts: SIGTERM to its whole group on quit, and on Linux it dies with the
 # app when the app is killed rather than quit (prctl).

@@ -15,12 +15,29 @@ A Tauri window around the one server of [server.md](server.md) (`src-tauri/`, Ru
 Rust's cargo on the PATH).
 It opens at once on a small bundled page, starts `server/start.ts` with the data in the
 system's folder for the app (`~/.local/share/com.simon-lund.tiles/data` on Linux, or
-`TILES_DATA_DIR`), and moves to the app when the server says it is open. Quitting stops the
-server and its database; so does killing the app (Linux). Opening it a second time brings the
-first window forward. Its own ports are 47610 (the app, and `http://localhost:47610/mcp` for
+`TILES_DATA_DIR`), and moves to the app when the server says it is open. Closing the window
+keeps all of it running (In the background, below). Quitting stops the server and its database;
+so does killing the app (Linux). Opening it a second time brings the first window forward. Its
+own ports are 47610 (the app, and `http://localhost:47610/mcp` for
 agents) and 47611, 47612 (the database), fixed so that what the browser keeps and the address
 an agent was given stay valid.
 
+- **In the background** (`src-tauri/src/background.rs`): closing the window hides it, and the
+  server goes on, so the person's agents still reach their tiles. Tiles stays in the system tray:
+  its icon's menu opens the window again, with its tabs as they were, or quits; a click on the
+  icon opens it too (Windows; a Linux tray knows only the menu). The first time, a notification
+  says that it keeps running. Both speak the system's language, German or English. On a Mac
+  there is no tray icon: the app stays in the Dock, and a click there opens the window. Where no
+  icon could be seen, closing the window quits, so there is always a way back: on a Linux
+  desktop without a tray (GNOME by itself shows none, Ubuntu's does), and while a first start
+  has not got as far as the app.
+- **An agent brings it forward:** `tiles_show` puts the window in front, on one tile or on Home,
+  in the tab that has it or a new one; its description tells the agent to call it only when the
+  person asks to see something. Only a server the desktop app started lists it. The token is
+  checked first, then the server runs the app a second time with `--show` and the page
+  (`server/window.ts`), which reaches the first one as any second launch does. `tiles --show /`
+  does the same from a terminal. It shows Home or a tile and nothing else. On Wayland a window
+  may not raise itself, so one that stands behind others is closed and opened again.
 - **The window** (`src/routes/desktop/_lib/desktop-window.svelte`): at the left, full
   height, the rail, the window's own and one for all tabs. Beside it the row of tabs, and
   under the row one page of the app per tab, each in a frame of its own and drawn without a
@@ -39,6 +56,8 @@ an agent was given stay valid.
   a restart. Back undoes the last move in the window, and the tab it happened in comes to the
   front. The same page works in a browser at `/desktop`, which is how the browser tests
   drive it. Search or Settings, opened over a tab's page, do not cover the rail.
+- **A tab's width** is 220px whatever its title (a longer one ends in an ellipsis), so „+“
+  stands right after the last tab.
 - **More tabs than fit:** they shrink to 104px each, then the row scrolls inside itself and
   never pushes its end („+“, the window's keys) out of the window. The tab in front is
   brought into view, a plain wheel over the row moves it sideways, and an end where tabs go
@@ -67,7 +86,7 @@ an agent was given stay valid.
   its three buttons stay, over the row's start): the row's free room moves the window, and at
   its end are the keys to minimise, maximise and close; the rail's head, in the same strip,
   moves the window too. That is all the pages may ask of the
-  shell (`src-tauri/capabilities/default.json`: move, minimise, maximise, close; no files, no
+  shell (`src-tauri/capabilities/default.json`: move, minimise, maximise, close, which hides it; no files, no
   shell, no menus, no other windows), and only the window's own page has the bridge to ask
   with: inside a page tile's sandboxed frame there is none. The window goes to this app's own
   address and nowhere else; another site's address is refused and nothing is opened for it.
@@ -87,7 +106,15 @@ an agent was given stay valid.
   window takes a tab's words from its tabs' own pages only, not from a frame inside one
   (`e2e/desktop.e2e.ts`). The tabs themselves are proven in Chrome (`e2e/desktop.e2e.ts`, with
   axe in light and dark) and their rules in `tests/tabs.test.ts`.
+- **Proven, closing and coming back** (Linux, on a virtual display with a session bus of its
+  own and no network but this machine's): the window closed, the server and the agent door
+  answer; `tiles_show`, a second launch and the menu's „Open Tiles“ each bring the window back
+  with its tabs; a wrong token and a tile that is not there move nothing; „Quit Tiles“ ends the
+  server; with no tray on the bus, closing quits. The tray and the notifications there were the
+  test's own programs.
 - **Not working or not verified:**
+  - The tray icon and the notification as a real desktop draws them, and whether GNOME on
+    Wayland puts the window in front when an agent shows a tile.
   - The bundled page's words while the server fetches its database program: the shell's code
     for them passes its compiler, and a node test holds the log lines it waits for, but the
     window has not been opened on a machine without the program.
@@ -99,7 +126,8 @@ an agent was given stay valid.
   - A real display (NVIDIA and Wayland) has shown the window with the system's title bar,
     which the row of tabs has since replaced.
   - Moving and resizing the window by its own row could not be tried on the virtual display.
-  - macOS and Windows (the title bar's code for them is written and never run).
+  - macOS and Windows (the code for their title bar, the Dock and the tray is written and
+    never run).
 
 ## Packages
 
