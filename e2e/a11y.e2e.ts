@@ -1,7 +1,16 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { startFakeMcp } from '../tests/fake-mcp.ts';
-import { deleteForGood, startTile, trashFromPage, writeSlide } from './_lib.ts';
+import {
+	checklist,
+	deleteForGood,
+	importDashboard,
+	importPage,
+	openTileMenu,
+	startTile,
+	trashFromPage,
+	writeSlide
+} from './_lib.ts';
 
 /*
  * The frame for people who do not use a pointer or do not see the screen, as far as a machine
@@ -79,8 +88,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 		// A tile's page: bare, with Info, with its menu open, with the History.
 		await expect(page.getByRole('heading', { name: title }).first()).toBeVisible();
-		// Loaded: until then its Export key is off, and a key that is off is paler on purpose.
-		await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
+		await expect(page.locator('[data-editor-owner]')).toBeVisible();
 		expect(await findings(page), 'a document').toEqual([]);
 		// ⌘K on a tile: the tile's own actions stand first; then narrowed to one action's ways.
 		await page.keyboard.press('Control+k');
@@ -94,10 +102,12 @@ for (const theme of ['light', 'dark'] as const) {
 		await page.getByRole('button', { name: 'Info', exact: true }).click();
 		await expect(page.getByRole('complementary', { name: 'Info' })).toBeVisible();
 		expect(await findings(page), 'Info').toEqual([]);
-		await page.getByRole('button', { name: `Actions for ${title}` }).click();
-		await expect(page.getByRole('menuitem', { name: 'Version history' })).toBeVisible();
+		// The tile menu, from a right-click on its name.
+		await openTileMenu(page, title);
 		expect(await findings(page), 'the tile menu').toEqual([]);
-		await page.getByRole('menuitem', { name: 'Version history' }).click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		await page.locator('footer.bar').getByRole('button', { name: 'Version history' }).click();
 		await expect(page.getByRole('complementary', { name: 'Version history' })).toBeVisible();
 		expect(await findings(page), 'History').toEqual([]);
 
@@ -114,9 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
 		await expect(settings).toBeHidden();
 
 		// The Trash, with the document in it; then it goes for good.
-		await page.getByRole('button', { name: `Actions for ${title}` }).click();
-		await page.getByRole('menuitem', { name: 'Move to trash' }).click();
-		await page.waitForURL((url) => !url.pathname.startsWith('/a/'));
+		await trashFromPage(page, title);
 		await page.goto('/trash');
 		const row = page.locator('[data-slot="item"]').filter({ hasText: title });
 		await expect(row).toBeVisible();
@@ -146,10 +154,19 @@ for (const theme of ['light', 'dark'] as const) {
 			return settings;
 		};
 		try {
+			// A sheet in the workspace, for the card dialog's sheet: made here, gone at the end.
+			const sheetTitle = `E2E Axe numbers ${theme} ${run}`;
+			const sheetId = await startTile(page, 'sheet', sheetTitle);
+			// Two cards an agent put on as notes; the dialog makes them a chart and a number.
 			const title = `E2E Axe dashboard ${theme} ${run}`;
-			await startTile(page, 'dashboard', title);
-			await expect(page.getByText('Nothing on this dashboard yet')).toBeVisible();
-			expect(await findings(page), 'an empty dashboard').toEqual([]);
+			await importDashboard(page, title, [
+				{ kind: 'text', title: 'Visits and sign-ups', width: 2, text: '' },
+				{ kind: 'text', title: 'Visits in all', text: '' }
+			]);
+			const edit = async (card: string) => {
+				await page.getByRole('button', { name: `Actions for the card ${card}` }).click();
+				await page.getByRole('menuitem', { name: 'Edit' }).click();
+			};
 
 			// The workspace's connection, added in Settings.
 			const settings = await settingsOn();
@@ -164,14 +181,10 @@ for (const theme of ['light', 'dark'] as const) {
 			await page.keyboard.press('Escape');
 			await expect(settings).toBeHidden();
 
-			// The card dialog, a sheet and a query; it adds the chart the other screens use.
-			const addKey = page.locator('button[aria-haspopup="menu"]', { hasText: 'Add card' });
-			await addKey.last().click();
-			await expect(page.getByRole('menuitem', { name: 'Bar chart' })).toBeVisible();
-			expect(await findings(page), 'the menu of card kinds').toEqual([]);
-			await page.getByRole('menuitem', { name: 'Bar chart' }).click();
-			const dialog = page.getByRole('dialog', { name: 'Add a card' });
-			await dialog.getByLabel('Title').fill('Visits and sign-ups');
+			// The card dialog, a sheet and a query; it makes the chart the other screens use.
+			await edit('Visits and sign-ups');
+			const dialog = page.getByRole('dialog', { name: 'Edit card' });
+			await dialog.getByRole('radio', { name: 'Bar chart' }).click();
 			expect(await findings(page), 'the card dialog, a sheet').toEqual([]);
 			await dialog.getByRole('radio', { name: 'Summed up' }).click();
 			expect(await findings(page), 'the card dialog, a sheet summed up').toEqual([]);
@@ -180,18 +193,17 @@ for (const theme of ['light', 'dark'] as const) {
 			await page.getByRole('option', { name: dbName }).click();
 			await dialog.getByLabel('SQL').fill('select month, visits, signups from traffic');
 			expect(await findings(page), 'the card dialog, a query').toEqual([]);
-			await dialog.getByRole('button', { name: 'Add card' }).click();
+			await dialog.getByRole('button', { name: 'Save' }).click();
 			await expect(dialog).toBeHidden();
 
 			// A number beside it, then the chart as it is, as a table, and with its menu open.
-			await addKey.click();
-			await page.getByRole('menuitem', { name: 'Number' }).click();
-			await dialog.getByLabel('Title').fill('Visits in all');
+			await edit('Visits in all');
+			await dialog.getByRole('radio', { name: 'Number' }).click();
 			await dialog.getByRole('radio', { name: 'From a query' }).click();
 			await dialog.getByRole('combobox', { name: 'Connection' }).click();
 			await page.getByRole('option', { name: dbName }).click();
 			await dialog.getByLabel('SQL').fill('select sum(visits) as total from traffic');
-			await dialog.getByRole('button', { name: 'Add card' }).click();
+			await dialog.getByRole('button', { name: 'Save' }).click();
 			await expect(dialog).toBeHidden();
 			const chart = page.getByRole('article', { name: 'Visits and sign-ups' });
 			await expect(chart.getByRole('img')).toBeVisible();
@@ -219,6 +231,9 @@ for (const theme of ['light', 'dark'] as const) {
 
 			await trashFromPage(page, title);
 			await deleteForGood(page, title);
+			await page.goto(`/a/${sheetId}`);
+			await trashFromPage(page, sheetTitle);
+			await deleteForGood(page, sheetTitle);
 		} finally {
 			const settings = await settingsOn();
 			const row = settings.locator('[data-slot="item"]').filter({ hasText: dbName });
@@ -242,23 +257,20 @@ for (const theme of ['light', 'dark'] as const) {
 		await page.addInitScript((t) => localStorage.setItem('tiles.theme', t), theme);
 		const title = `E2E Axe page ${theme} ${run}`;
 		await startTile(page, 'page', title);
-		await expect(page.getByText('This page has no screen yet')).toBeVisible();
+		await expect(page.getByText('Ask your agent to build this page')).toBeVisible();
 		expect(await findings(page), 'an empty page').toEqual([]);
+		await trashFromPage(page, title);
+		await deleteForGood(page, title);
 
-		// The example in its frame, with something on its list: the stylesheet a page starts
-		// with is checked along with it.
-		await page.getByRole('button', { name: 'Start from an example' }).click();
+		// A page with a list, as an agent writes it, with something on its list: the stylesheet
+		// a page starts with is checked along with it.
+		await importPage(page, title, checklist());
 		const app = page.frameLocator('iframe');
 		await app.getByPlaceholder('Add something').fill('Oat milk');
 		await app.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(app.getByRole('listitem')).toContainText('Oat milk');
 		await app.getByRole('checkbox', { name: 'Oat milk' }).check();
 		expect(await findings(page), 'a page with its example').toEqual([]);
-
-		await page.getByRole('button', { name: 'Edit HTML' }).click();
-		await expect(page.getByLabel('The page’s HTML')).toBeVisible();
-		expect(await findings(page), 'the HTML editor').toEqual([]);
-		await page.getByRole('button', { name: 'Cancel' }).click();
 
 		await trashFromPage(page, title);
 		await deleteForGood(page, title);
@@ -310,7 +322,7 @@ for (const theme of ['light', 'dark'] as const) {
 		await startTile(page, 'board', title);
 		const tools = page.getByRole('toolbar', { name: 'Tools' });
 		await expect(tools).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
+		await expect(page.locator('[data-editor-owner]')).toBeVisible();
 		expect(await findings(page), 'an empty board').toEqual([]);
 		await tools.getByRole('button', { name: 'Style' }).click();
 		await expect(page.getByRole('group', { name: 'Style' })).toBeVisible();

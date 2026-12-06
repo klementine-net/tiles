@@ -34,7 +34,8 @@ there, with the name it had.
 ## On the screen
 
 - **The panel** beside the tile (`comments-panel.svelte`, the third view next to Info and
-  History, opened by the key in the tile's bar, which says how many are open): the answered
+  History, opened by its key in the tile's footer; the key is a glyph, and how many are open
+  is in its name, for whoever hears it, not on it): the answered
   threads first, then the open ones, by number; the resolved ones folded away. Above each
   thread what it is on; a press on that shows the thing where the tile's screen can (the slide
   comes to the stage, the shape into view, the cells are selected). While a thread waits for

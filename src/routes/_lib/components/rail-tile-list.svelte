@@ -1,20 +1,18 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { usePaginatedQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
-	import { KIND } from '#lib/kinds/index.js';
 	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
-	import { startTileDrag } from '#lib/tile-drag.js';
+	import RailTile from './rail-tile.svelte';
 
 	/**
 	 * Tiles in the rail, changed last first: the ones filed in a folder (`projectId`), or the
 	 * ones filed in none. The first `count` of them; when there are more, the last row leads to
-	 * the place that lists every one (`more`). Each is a place, and can be dragged onto a
-	 * folder or the Trash like a row of a list. The rail styles the rows (`nav-item`).
+	 * the place that lists every one (`more`). Each is a place with the tile menu
+	 * (rail-tile.svelte), and can be dragged onto a folder or the Trash like a row of a list.
 	 */
 	let {
 		workspaceId,
@@ -59,22 +57,8 @@
 	<!-- data: changed last first -->
 	<ul>
 		{#each shown as tile (tile.id)}
-			{@const Icon = KIND[tile.kind].icon}
-			{@const href = resolve('/(member)/a/[id]', { id: tile.id })}
 			<li animate:glide in:arrive out:leave>
-				<a
-					class="nav-item sub"
-					{href}
-					aria-current={current(href)}
-					ondragstart={(event) =>
-						startTileDrag(
-							event,
-							{ id: tile.id, title: tile.title, projectId: tile.projectId },
-							href
-						)}
-				>
-					<Icon size={16} aria-hidden="true" /><span class="truncate">{tile.title}</span>
-				</a>
+				<RailTile {tile} {workspaceId} filed={{ projectId: tile.projectId }} {current} />
 			</li>
 		{/each}
 		{#if more}

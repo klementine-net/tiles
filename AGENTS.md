@@ -69,7 +69,10 @@ you work on, then this.
   per device): the wordmark, the workspace, Search (⌘K), Home and Settings, then the person's
   pinned tiles and the workspace's tiles scrolling by themselves (the way to All tiles, the
   folders, each opening in place, then the tiles filed in none), the Trash, and the account
-  initial with the appearance key at the foot. A folder is a `project` in the data and in
+  initial with the appearance key at the foot. A tile's row has the tile menu: its ⋯ key
+  always shows on the open tile, on the others while pointed at or focused; a right-click
+  opens the same menu, a double click renames, and a name cut off is whole in a hint (only
+  then; a tab's name too). A folder is a `project` in the data and in
   addresses; only the word on the screen is „folder“. Columns scroll themselves. A tile's
   page can show the side panel (Comments, Info or History) beside it
   (`src/lib/side-panel.svelte.ts`).
@@ -84,35 +87,48 @@ you work on, then this.
   name. A tile's screen begins with the tile: at most the kind's own tools stand above it,
   **flat** on the view's ground and always there (a document's formats, a sheet's tools, a
   board's tools with its look behind one key, a deck's tools; never a bar that floats over the
-  content, never a capsule). With the rail hidden, the key that
+  content, never a capsule; a dashboard and a page, which an agent fills, have none). With the
+  rail hidden, the key that
   shows it sits at the top left: a row of tools leaves room for it (`--screen-lead`), a tile
   without one gets a row's room there (`--screen-lead-row`).
 - **The slim footer** (`src/lib/components/bar.svelte`, 28px; 40px on a phone) is the
   window's quiet line about the thing that is open, on every screen but Home: the trail
   (Home › folder, quiet links) and the name (semibold ink; not a second `h1` where the content
   has one), then one quiet state line (saving, else who changed it last) that gives way first
-  when room runs out, the faces of who else is here (each in its person hue), and what is done
-  with the thing as a whole (Export, Share, Comments, Info, the menu; a folder's menu, the
-  Trash's „Empty trash“). **Everything in it is one type size,** the smallest
+  when room runs out, the faces of who else is here (each in its person hue), and its keys: on
+  a tile the panel's three and nothing else (Comments, Version history, Info; the count of
+  open comments is in the key's name, not on it), a folder's menu, the Trash's „Empty trash“.
+  A right-click on a tile's name there opens the tile menu, a double click renames it.
+  **Everything in it is one type size,** the smallest
   (`text-caption`): the name is told by its ink and weight, and so is a state that needs
   attention (not saved, waiting), never by a larger size. **Its keys have no shape and no
   word:** a glyph alone (`variant="quiet" size="icon-sm"`) with its name as the hint over it,
   never a filled key and never a primary one; only a key with no glyph anyone would know
   („Empty trash“) stays a word. **What a screen is for is not in it:** a deck's „Present“
-  stands with the deck's tools at the top, as the row's one filled key. When room runs out
+  stands with the deck's tools at the top, as the row's one filled key, and so do a kind's own
+  keys. When room runs out
   the state line goes first, then the name shortens; the keys never leave the window. On a
   phone the trail folds into a back caret, which shortens before the name does. A missing or
   broken screen's bar shows only the trail; its body says what happened.
 - **On a phone, words and a button never share a row** on a page or in a dialog: the words first,
   the button under them on a row of its own (a dialog's keys stack; `e2e/sharing.e2e.ts` measures
   it for Share). The slim footer is the one row that still holds both.
-- **What a screen offers is said once:** a kind's key in the bar is a `TileAction`
-  (`src/lib/live/tile-action.svelte`), which draws the key and offers the same action to ⌘K;
-  a menu or a lone key offers with `offerActions` (`src/lib/screen-actions.svelte.ts`), and
-  so does a key that stands with a kind's own tools (a deck's „Present“, from its view). Never
-  put a bare Button into a bar's actions: ⌘K would not know it, and `e2e/actions.e2e.ts`
-  compares every kind's bar with ⌘K's rows. An action that opens a layer or an editor says
-  `takesFocus`; ways that are the person's own names (folders) say `named`.
+- **One tile menu** (`src/lib/components/tile-menu/`, `docs/frame.md`): the same rows wherever
+  a tile is named (its row in the rail or a list, its tab, its name in the footer; a
+  right-click, or a row's ⋯ key), made from one list (`TileActions`): Rename, Move to, Pin to
+  sidebar, Pin tab (desktop), Copy link, Duplicate, Save as template, Export with the kind's
+  ways, Move to trash. Never build a tile menu of one's own; a new action for every tile goes
+  into that list. A kind's file is made by its view, which offers its ways (`offerExport`);
+  the kind declares them in its registry entry (`exports`). A tile trashed from any of them is
+  said to every page (`src/lib/trashed.ts`); the tile's own page hears it and leaves.
+- **What a screen offers is said once:** a kind's own key is a `TileAction`
+  (`src/lib/live/tile-action.svelte`, in the frame's `actions` row at the top), which draws
+  the key and offers the same action to ⌘K; a menu or a lone key offers with `offerActions`
+  (`src/lib/screen-actions.svelte.ts`), and so does a key that stands with a kind's own tools
+  (a deck's „Present“, from its view). Never put a bare Button into a screen's actions: ⌘K
+  would not know it, and `e2e/actions.e2e.ts` compares every kind's screen with ⌘K's rows. An
+  action that opens a layer or an editor says `takesFocus`; ways that are the person's own
+  names (folders) say `named`.
 - **A document** is the paper and, beside it, the margin of threads at the height of their
   passages, in one scroll area. The paper is the view's own ground, not a card, and it is the
   editor (no Edit mode); a comment on the selected words starts from the document's format row.
@@ -135,7 +151,8 @@ you work on, then this.
 - **Headless first:** Hyades (`@klementine/hyades` from npm, its own repository) holds modules
   in plain TypeScript (no DOM, no Svelte) that many apps can use to build a SvelteKit and Tauri
   app. Tabs are the first (`@klementine/hyades/tabs`: the row as data, a drag as numbers);
-  `src/lib/desktop/tabs.ts` adds what is this app's (opening, closing, a restart). A new module
+  `src/lib/desktop/tabs.ts` adds what is this app's (opening, closing, a restart; pinned tabs
+  for now, which belong in Hyades' tabs next). A new module
   of that kind goes to Hyades with its tests; the Svelte file measures, feeds it and draws.
   Logic about what this app holds (a sheet's rows summed up, `src/lib/kinds/aggregate.ts`)
   stays here, plain and with a node test.
@@ -199,7 +216,9 @@ you work on, then this.
   (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal` there, and
   it never hides where no tray icon could bring it back. The window's tabs are web code
   (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep
-  working inside a frame of this app (`frame-ancestors 'self'`). To look at the window without
+  working inside a frame of this app (`frame-ancestors 'self'`). A tab's right-click menu is
+  the tile menu with „Pin tab“ (docs/desktop.md); a page asks the window to pin a tab only
+  through the bridge, which takes a path of this app and nothing else. To look at the window without
   a person, run it on a virtual display with the Wayland session taken out of its environment
   (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11`), or it opens on the real screen.
 - Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with

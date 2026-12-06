@@ -1,63 +1,39 @@
 <script lang="ts">
 	import { Store } from '@klementine/svelte-draw/core';
 	import ChartBar from 'phosphor-svelte/lib/ChartBar';
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
-	import Plus from 'phosphor-svelte/lib/Plus';
 	import { useConvexClient, useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Note } from '#lib/comments/note.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
+	import AskAgent from '#lib/components/ask-agent.svelte';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
-	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { isQuery } from '#lib/queries/sql.js';
-	import { Button } from '#lib/registry/ui/button/index.js';
-	import {
-		DropdownMenu,
-		DropdownMenuContent,
-		DropdownMenuItem,
-		DropdownMenuTrigger
-	} from '#lib/registry/ui/dropdown-menu/index.js';
-	import {
-		Empty,
-		EmptyContent,
-		EmptyDescription,
-		EmptyHeader,
-		EmptyMedia,
-		EmptyTitle
-	} from '#lib/registry/ui/empty/index.js';
 	import { toast } from '#lib/registry/ui/toast/index.js';
 	import { useSidePanel } from '#lib/side-panel.svelte.js';
-	import { makeRoom } from '../keys.js';
 	import { useReorder } from '../reorder.svelte.js';
 	import { isLinked, KIND_TABLES, type Table } from '../tables.js';
 	import Card from './card.svelte';
 	import CardDialog from './card-dialog.svelte';
 	import CardGrid from './card-grid.svelte';
 	import { DASHBOARD_ENDING, toDashboardFile } from './file.js';
-	import { CARD_ICONS, CARD_LABELS, cardName } from './labels.js';
-	import {
-		CARD_KINDS,
-		cardId,
-		DASHBOARD_LIMITS,
-		inOrder,
-		type CardKind,
-		type CardRecord
-	} from './model.js';
+	import { cardName } from './labels.js';
+	import { inOrder, type CardRecord } from './model.js';
 	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { moveCard, type CardInput } from './ops.js';
 	import { dashboardSync } from './sync-rules.js';
 
 	/**
-	 * One dashboard: cards the team and its agents arrange in place. Each card is a number, a
-	 * chart, a table or a note; the data cards read a sheet's range, live, or run a query
-	 * through one of the workspace's connections.
-	 * What a person changes (a new card, an edit, its width, its place, taking it off) is saved as
-	 * they go; what anyone else changes shows up without a reload. The frame around it
-	 * (live-frame.svelte) holds the bar and the states; this adds the cards, „Add card“ and
-	 * Export.
+	 * One dashboard: cards an agent puts on and the team arranges in place. Each card is a
+	 * number, a chart, a table or a note; the data cards read a sheet's range, live, or run a
+	 * query through one of the workspace's connections.
+	 * What a person changes (a card's edit, its width, its place, taking it off) is saved as they
+	 * go; what anyone else changes shows up without a reload. The frame around it
+	 * (live-frame.svelte) holds the bar at the foot and the states; this adds the cards, the line
+	 * for the agent while there are none, and its file for the tile menu's Export.
 	 */
 	let { id }: { id: string } = $props();
 
@@ -108,8 +84,6 @@
 		if (panel?.view !== 'comments') panel?.show('comments');
 	}
 
-	const full = $derived(cards.length >= DASHBOARD_LIMITS.cards);
-
 	// The workspace's connections by id, for „From …“ under a card that runs a query.
 	const connectionList = useQuery(api.connections.list, () =>
 		live.head && cards.some((card) => isQuery(card.data))
@@ -120,33 +94,17 @@
 		new Map((connectionList.data ?? []).map((c) => [c.id as string, c.name]))
 	);
 
-	// The dialog: a new card of a kind, or one card to change.
-	let dialog = $state<{ open: boolean; kind: CardKind; card?: CardRecord }>({
-		open: false,
-		kind: 'stat'
-	});
-	const add = (kind: CardKind) => (dialog = { open: true, kind });
-	// The kinds of card to add, as the bar's key, the empty dashboard's key and ⌘K list them.
-	const cardWays = CARD_KINDS.map((kind) => ({
-		id: kind,
-		label: CARD_LABELS[kind](),
-		icon: CARD_ICONS[kind],
-		run: () => void add(kind)
-	}));
-	const edit = (card: CardRecord) => (dialog = { open: true, kind: card.kind, card });
+	// The dialog a card is changed in (an agent puts cards on; a person edits them).
+	let dialog = $state<{ open: boolean; card?: CardRecord }>({ open: false });
+	const edit = (card: CardRecord) => (dialog = { open: true, card });
 
 	function save(input: CardInput) {
+		if (!dialog.card) return;
 		// The card as it is now keeps its place and its width: the dialog changes neither, and
-		// someone may have moved or widened it while the dialog was open.
-		const editing = dialog.card && store.get(dialog.card.id);
-		if (editing) {
-			const { id: cardId, order, width } = editing;
-			store.put([{ id: cardId, type: 'card', order, ...input, width } as CardRecord], 'user');
-			return;
-		}
-		const { orders, rekeyed } = makeRoom(cards, cards.length);
-		const card = { id: cardId(), type: 'card', order: orders[0], ...input } as CardRecord;
-		store.put([...rekeyed, card], 'user');
+		// someone may have moved or widened it while the dialog was open. One someone took off
+		// meanwhile comes back in its place, changed.
+		const { id: key, order, width } = store.get(dialog.card.id) ?? dialog.card;
+		store.put([{ id: key, type: 'card', order, ...input, width } as CardRecord], 'user');
 	}
 
 	function move(card: CardRecord, by: -1 | 1) {
@@ -225,57 +183,24 @@
 			'application/json'
 		);
 	}
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [{ id: 'file', label: m.action_download(), run: () => void download() }]
+	}));
 </script>
 
-{#snippet kinds()}
-	{#each cardWays as way (way.id)}
-		<DropdownMenuItem onSelect={way.run}>
-			<way.icon aria-hidden="true" />{way.label}
-		</DropdownMenuItem>
-	{/each}
-{/snippet}
-
 <LiveFrame {live} errorTitle={m.dash_error_title()} contentErrorTitle={m.dash_cards_error_title()}>
-	{#snippet actions()}
-		<TileAction
-			id="add-card"
-			label={m.dash_add()}
-			icon={Plus}
-			ways={cardWays}
-			disabled={!live.loaded || full}
-			takesFocus
-		/>
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			onselect={() => void download()}
-			disabled={!live.loaded}
-		/>
-	{/snippet}
 	<div class="page">
 		{#if cards.length === 0}
-			<!-- empty: no cards yet; what goes here, and the way to the first one -->
-			<Empty class="py-16">
-				<EmptyHeader>
-					<EmptyMedia variant="icon" tint="cream"><ChartBar aria-hidden="true" /></EmptyMedia>
-					<EmptyTitle>{m.dash_empty_title()}</EmptyTitle>
-					<EmptyDescription>{m.dash_empty_body()}</EmptyDescription>
-				</EmptyHeader>
-				<EmptyContent>
-					<DropdownMenu>
-						<DropdownMenuTrigger>
-							{#snippet child({ props })}
-								<Button {...props} variant="primary" size="sm">
-									<Plus aria-hidden="true" />{m.dash_add()}
-								</Button>
-							{/snippet}
-						</DropdownMenuTrigger>
-						<DropdownMenuContent side="bottom" align="center">{@render kinds()}</DropdownMenuContent
-						>
-					</DropdownMenu>
-				</EmptyContent>
-			</Empty>
+			<!-- empty: no cards yet; an agent puts them on, and the line that tells it which tile -->
+			<AskAgent
+				icon={ChartBar}
+				title={m.dash_empty_title()}
+				description={m.dash_empty_body()}
+				words={m.dash_empty_words({ title: title(), id })}
+			/>
 		{:else}
 			<!-- data: the cards in their order, three columns on a desk, fewer where it is narrow -->
 			<CardGrid>
@@ -307,11 +232,10 @@
 	</div>
 </LiveFrame>
 
-{#if live.head}
+{#if live.head && dialog.card}
 	<CardDialog
 		bind:open={dialog.open}
 		card={dialog.card}
-		kind={dialog.kind}
 		workspaceId={live.head.workspaceId}
 		self={id}
 		onsave={save}

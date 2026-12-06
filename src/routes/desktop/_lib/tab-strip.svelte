@@ -3,12 +3,15 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import CornersIn from 'phosphor-svelte/lib/CornersIn';
 	import House from 'phosphor-svelte/lib/House';
+	import PushPinSimple from 'phosphor-svelte/lib/PushPinSimple';
 	import Minus from 'phosphor-svelte/lib/Minus';
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import Square from 'phosphor-svelte/lib/Square';
 	import X from 'phosphor-svelte/lib/X';
 	import ToolHint from '#lib/components/tool-hint.svelte';
 	import { HOME, tabTitle, type Tab } from '#lib/desktop/tabs.js';
+	import FullNameHint from '#lib/components/full-name-hint.svelte';
+	import TabMenu from './tab-menu.svelte';
 	import { aside, dragged, nudge, pressed, type Drag } from '@klementine/hyades/tabs';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -29,6 +32,10 @@
 	 * aside, Escape puts it back. The window's keys move the tab in front the same way
 	 * (Ctrl or ⌘ with Shift and Page Up or Page Down), so nothing here needs a pointer.
 	 *
+	 * A right-click on a tab opens its menu (a tile's: the tile menu with „Pin tab“), a double
+	 * click on a tile's tab renames the tile, and the pointer resting on a name that is cut off
+	 * shows it whole. Pinned tabs stand first, with a pin and no ×.
+	 *
 	 * In the desktop app the row is also the window's title bar (`title`): its free room moves
 	 * the window, and it carries the keys a title bar has, at its end. On a Mac the system's
 	 * own three buttons stay, so the row only leaves them room at its start.
@@ -41,6 +48,8 @@
 		onmove,
 		onnew,
 		onenter,
+		onpin,
+		ongo,
 		title,
 		lead
 	}: {
@@ -54,6 +63,10 @@
 		onnew: () => void;
 		/** Go into the page of the tab in front. */
 		onenter: () => void;
+		/** Pins a tab or unpins it, from its right-click menu (`from`: that tab). */
+		onpin: (url: string, from?: string) => void;
+		/** Show a page of the app in this tab (an export asked for from its menu). */
+		ongo: (id: string, url: string) => void;
 		/** Set where the row is the window's title bar (the desktop app); null in a browser. */
 		title: {
 			/** The system draws its own buttons over the row's start (a Mac whose rail is hidden). */
@@ -279,54 +292,87 @@
 		{#each tabs as tab (tab.id)}
 			{@const front = tab.id === active}
 			{@const lift = drag?.moving ? (tab.id === drag.id ? drag.offset : (stood[tab.id] ?? 0)) : 0}
-			<div
-				class="tab group"
-				role="presentation"
-				data-front={front || undefined}
-				data-dragged={(drag?.moving && tab.id === drag.id) || undefined}
-				style:transform={lift ? `translateX(${lift}px)` : undefined}
+			<TabMenu
+				{tab}
+				name={name(tab)}
+				pinned={!!tab.pinned}
+				onpin={() => onpin(tab.url, tab.id)}
+				onopen={(url) => ongo(tab.id, url)}
 			>
-				<button
-					type="button"
-					role="tab"
-					id="tab-{tab.id}"
-					class="name text-tab"
-					aria-selected={front}
-					aria-controls="panel-{tab.id}"
-					aria-keyshortcuts="Delete"
-					tabindex={front ? 0 : -1}
-					onclick={() => {
-						if (skipClick) skipClick = false;
-						else onactivate(tab.id, false);
-					}}
-					onpointerdown={(event) => down(event, tab)}
-					onpointermove={(event) => {
-						if (!held || event.pointerId !== held.pointer) return;
-						held.x = event.clientX;
-						follow();
-					}}
-					onpointerup={up}
-					onpointercancel={settle}
-					onlostpointercapture={settle}
-					onauxclick={(event) => event.button === 1 && onclose(tab.id)}
-					onkeydown={(event) => keys(event, tab)}
-				>
-					{#if tab.url === HOME}<House class="size-4 shrink-0" aria-hidden="true" />{/if}
-					<span class="label">{name(tab)}</span>
-				</button>
-				<!-- For the pointer: Delete on the tab and the close key do the same from the keyboard. -->
-				<Button
-					variant="quiet"
-					size="icon-sm"
-					class="absolute end-1 size-6 text-cream-ink-3 opacity-0 group-hover:opacity-100 group-data-[front]:opacity-100 [&_svg]:size-3.5"
-					tabindex={-1}
-					aria-hidden="true"
-					title="{m.tabs_close()} ({closeCaps})"
-					onclick={() => onclose(tab.id)}
-				>
-					<X aria-hidden="true" />
-				</Button>
-			</div>
+				{#snippet children(menu, rename)}
+					<div
+						{...menu}
+						class="tab group"
+						role="presentation"
+						data-front={front || undefined}
+						data-pinned={tab.pinned || undefined}
+						data-dragged={(drag?.moving && tab.id === drag.id) || undefined}
+						style:transform={lift ? `translateX(${lift}px)` : undefined}
+					>
+						<FullNameHint name={name(tab)}>
+							{#snippet children(hint)}
+								<button
+									{...hint}
+									type="button"
+									role="tab"
+									id="tab-{tab.id}"
+									class="name text-tab"
+									aria-selected={front}
+									aria-controls="panel-{tab.id}"
+									aria-keyshortcuts="Delete"
+									tabindex={front ? 0 : -1}
+									onclick={(event) => {
+										(hint.onclick as ((e: MouseEvent) => void) | undefined)?.(event);
+										if (skipClick) skipClick = false;
+										else onactivate(tab.id, false);
+									}}
+									ondblclick={rename}
+									onpointerdown={(event) => {
+										(hint.onpointerdown as ((e: PointerEvent) => void) | undefined)?.(event);
+										down(event, tab);
+									}}
+									onpointermove={(event) => {
+										(hint.onpointermove as ((e: PointerEvent) => void) | undefined)?.(event);
+										if (!held || event.pointerId !== held.pointer) return;
+										held.x = event.clientX;
+										follow();
+									}}
+									onpointerup={(event) => {
+										(hint.onpointerup as ((e: PointerEvent) => void) | undefined)?.(event);
+										up(event);
+									}}
+									onpointercancel={settle}
+									onlostpointercapture={settle}
+									onauxclick={(event) => event.button === 1 && !tab.pinned && onclose(tab.id)}
+									onkeydown={(event) => keys(event, tab)}
+								>
+									{#if tab.pinned}<PushPinSimple
+											class="size-3.5 shrink-0 text-cream-ink-3"
+											role="img"
+											aria-label={m.tabs_pinned()}
+										/>{/if}
+									{#if tab.url === HOME}<House class="size-4 shrink-0" aria-hidden="true" />{/if}
+									<span class="label" data-name>{name(tab)}</span>
+								</button>
+							{/snippet}
+						</FullNameHint>
+						{#if !tab.pinned}
+							<!-- For the pointer: Delete on the tab and the close key do the same from the keyboard. A pinned tab has none: it stays. -->
+							<Button
+								variant="quiet"
+								size="icon-sm"
+								class="absolute end-1 size-6 text-cream-ink-3 opacity-0 group-hover:opacity-100 group-data-[front]:opacity-100 [&_svg]:size-3.5"
+								tabindex={-1}
+								aria-hidden="true"
+								title="{m.tabs_close()} ({closeCaps})"
+								onclick={() => onclose(tab.id)}
+							>
+								<X aria-hidden="true" />
+							</Button>
+						{/if}
+					</div>
+				{/snippet}
+			</TabMenu>
 		{/each}
 	</div>
 	<!-- a tab's new place, said for whoever does not see the row -->
@@ -497,6 +543,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* A pinned tab has no ×: its name has the room up to its end. */
+	.tab[data-pinned] .name {
+		padding-inline-end: 10px;
 	}
 	/* The × (a Button, placed by its classes) sits on the tab's end: always there on the tab in
 	   front, on the others when pointed at. */

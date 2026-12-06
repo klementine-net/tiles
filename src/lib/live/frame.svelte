@@ -15,7 +15,8 @@
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import Bar from '../components/bar.svelte';
 	import { usePlace } from '../place.svelte.js';
-	import PlaceMenu from '../components/place-menu.svelte';
+	import PanelKeys from '../components/panel-keys.svelte';
+	import TileName from '../components/tile-name.svelte';
 	import PresentPeople from '#lib/components/present-people.svelte';
 	import ShareKey from '#lib/share/share-key.svelte';
 	import type { LiveView } from './use-live.svelte.js';
@@ -23,18 +24,20 @@
 	/**
 	 * The frame every tile's screen shares (a document, a sheet, a board). The kind's own screen
 	 * is the content and begins at the top; at most the kind's tools for working on it stand
-	 * above it, flat (the kind draws them). Under it, slim, the bar: where the tile sits and its
-	 * name, one quiet line of state (not saved, waiting, saving; else who changed it last), who
-	 * else is here, and what one does with the tile as a whole (`actions`: Download; then
-	 * Share and the menu). And the states before there is something to work on. `heading`: false when the
-	 * content carries the tile's heading itself (a document's paper). `head`: the content begins
-	 * with a row of the kind's tools that it draws itself (a sheet, a board); a kind with no
-	 * tools at its top gets a row's room there while the rail is hidden, for the key that shows
-	 * it, so that key never lies on the tile.
+	 * above it, flat (the kind draws them, `tools`, or the frame draws its few keys, `actions`).
+	 * Under it, slim, the bar: where the tile sits and its name (a right-click on it opens the
+	 * tile menu, a double click renames it), one quiet line of state (not saved, waiting,
+	 * saving; else who changed it last), who else is here, and the keys of the panel beside the
+	 * tile (Comments, History, Info). Everything else one does with the tile as a whole is in
+	 * the tile menu, and the kind offers its ways to export there (offerExport). And the states
+	 * before there is something to work on. `heading`: false when the content carries the tile's
+	 * heading itself (a document's paper). `head`: the content begins with a row of the kind's
+	 * tools that it draws itself (a sheet, a board); a kind with no tools at its top gets a
+	 * row's room there while the rail is hidden, for the key that shows it, so that key never
+	 * lies on the tile.
 	 *
 	 * @example
 	 * <LiveFrame {live} errorTitle="The board didn’t load" contentErrorTitle="The shapes didn’t load">
-	 *   {#snippet actions()}<Button size="sm">Download</Button>{/snippet}
 	 *   <Canvas … />
 	 * </LiveFrame>
 	 */
@@ -53,6 +56,7 @@
 		errorTitle: string;
 		/** Said when the artifact is there but its content could not be read. */
 		contentErrorTitle: string;
+		/** The kind's own keys (TileAction), in a row at the top, for a kind without `tools`. */
 		actions?: Snippet;
 		/** The kind's tools for working on the tile, flat above its screen (a document's formats). */
 		tools?: Snippet;
@@ -121,6 +125,7 @@
 {:else}
 	{#snippet bar()}
 		<Bar {trail} title={live.head!.title} {heading}>
+			{#snippet name()}<TileName title={live.head!.title} />{/snippet}
 			{#snippet status()}
 				<!-- one line of state: what needs attention wins, else who changed it last (which also
 		     says it is saved) -->
@@ -138,16 +143,20 @@
 					<span class="status" role="status">{saving ? m.live_saving() : changed}</span>
 				{/if}
 			{/snippet}
-			<!-- who else is here, next to what one does with the tile -->
+			<!-- who else is here, then the keys of the panel beside the tile -->
 			<PresentPeople people={live.presence.people} />
-			{@render actions?.()}
 			<ShareKey tile={live.head!} />
-			<PlaceMenu />
+			<PanelKeys />
 		</Bar>
 	{/snippet}
 	{@render tools?.()}
-	<!-- no tools at the top: the hidden rail's key gets a row there (no height otherwise) -->
-	{#if !tools && !head}<div class="lead" aria-hidden="true"></div>{/if}
+	{#if actions}
+		<!-- the kind's own keys (TileAction), where it has no row of tools of its own -->
+		<div class="own">{@render actions()}</div>
+	{:else if !tools && !head}
+		<!-- no tools at the top: the hidden rail's key gets a row there (no height otherwise) -->
+		<div class="lead" aria-hidden="true"></div>
+	{/if}
 	{#if live.status === 'failed'}
 		<!-- not saved, in words: what happened, then what to do. The app speaking, on the thing
 		     it is about; it goes away with the next save that goes through. -->
@@ -178,6 +187,14 @@
 	.lead {
 		flex: none;
 		height: var(--screen-lead-row, 0px);
+	}
+	/* The kind's own keys, flat on the view's ground like any kind's row of tools. */
+	.own {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 4px 12px 4px calc(12px + var(--screen-lead, 0px));
 	}
 	.stage {
 		padding: 28px 30px 96px;

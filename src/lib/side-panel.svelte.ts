@@ -6,17 +6,9 @@ export type PanelView = 'info' | 'history' | 'comments';
 const VIEWS: readonly PanelView[] = ['info', 'history', 'comments'];
 const isView = (value: unknown): value is PanelView => VIEWS.includes(value as PanelView);
 
-/** A view to show when the next tile's page opens (the tile menu's „Version history“ on a row). */
-let onArrival: PanelView | null = null;
-
-/** Opens this view on the tile page that opens next. */
-export function showOnArrival(view: PanelView) {
-	onArrival = view;
-}
-
 /**
- * The panel beside a tile: its Comments or its Info (the bar's two keys, place-menu) or its
- * History (the tile menu's „Version history“), one at a time. The tile's page provides it. What it shows is kept
+ * The panel beside a tile: its Comments, its History or its Info (the three keys in the tile's
+ * bar, panel-keys.svelte), one at a time. The tile's page provides it. What it shows is kept
  * on this device for wide windows; on a narrow one it covers the tile, so it starts closed
  * there unless it was asked for.
  */
@@ -32,11 +24,10 @@ export class SidePanel {
 		return this.view !== null;
 	}
 
-	/** What this device kept (on a wide window), or what was asked for on the way here. */
-	load() {
-		if (onArrival) {
-			this.view = onArrival;
-			onArrival = null;
+	/** What this device kept (on a wide window), or `asked` on the way here (arrival.ts). */
+	load(asked?: PanelView) {
+		if (asked) {
+			this.view = asked;
 			return;
 		}
 		try {

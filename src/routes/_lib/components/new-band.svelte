@@ -5,7 +5,7 @@
 	import UploadSimple from 'phosphor-svelte/lib/UploadSimple';
 	import { api } from '#convex/_generated/api.js';
 	import type { Id } from '#convex/_generated/dataModel.js';
-	import ArtifactMenu from '#lib/components/artifact-menu.svelte';
+	import { TileMenuKey } from '#lib/components/tile-menu/index.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
 	import { KIND, KINDS, type Kind } from '#lib/kinds/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -145,7 +145,7 @@
 					<ItemDescription>{m.band_template()}</ItemDescription>
 				</ItemContent>
 				<ItemActions class="actions">
-					<ArtifactMenu artifact={{ ...template, template: true }} {workspaceId} />
+					<TileMenuKey tile={{ ...template, workspaceId, template: true }} />
 				</ItemActions>
 			</Item>
 		{/each}

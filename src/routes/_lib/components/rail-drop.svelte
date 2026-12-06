@@ -7,6 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { toast } from '#lib/registry/ui/toast/index.js';
 	import { carriesTile, readTileDrag, type TileDrag } from '#lib/tile-drag.js';
+	import { sayTrashed } from '#lib/trashed.js';
 
 	/**
 	 * A place in the rail a tile can be dropped on (dragged from a list: #lib/tile-drag). A
@@ -40,6 +41,8 @@
 							void client.mutation(api.artifacts.restore, { artifactId: tile.id }).catch(failed)
 					}
 				});
+				// The tile's own page, if it is open, has nothing left to show (trashed.ts).
+				sayTrashed(tile.id);
 				return;
 			}
 			if (tile.projectId === target.id) return;

@@ -1,7 +1,7 @@
 /*
- * The page a person can start from: a list everyone ticks off together. It is an ordinary page
- * (what an agent would write), short enough to read, and it shows the one thing a page is for:
- * what someone changes is kept with `tile.data`, so everyone with the page open sees it.
+ * A page as an agent writes one: a list everyone ticks off together, short enough to read, and
+ * it shows the one thing a page is for: what someone changes is kept with `tile.data`, so
+ * everyone with the page open sees it. The tests use it as their page with data.
  */
 
 export type ExampleWords = {
@@ -23,7 +23,7 @@ const html = (text: string) =>
 /** A word for inside the page's script: a string literal that cannot end the script element. */
 const js = (text: string) => JSON.stringify(text).replaceAll('<', '\\u003c');
 
-/** The example's HTML, in the words given (the viewer's language when it is made). */
+/** The example's HTML, in the words given. */
 export function examplePage(words: ExampleWords): string {
 	return `<h1>${html(words.title)}</h1>
 <p class="muted">${html(words.hint)}</p>

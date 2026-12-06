@@ -39,8 +39,8 @@
 	import type { CardInput } from './ops.js';
 
 	/**
-	 * The dialog a card is made and changed in: what it shows (its kind), its title, and where
-	 * its numbers come from (the shared table fields: a sheet of this workspace, followed live,
+	 * The dialog a card is changed in (an agent puts cards on): what it shows (its kind), its
+	 * title, and where its numbers come from (the shared table fields: a sheet of this workspace, followed live,
 	 * or a query run through one of the workspace's connections). A card keeps no numbers of its
 	 * own. A text card has its words instead. What is wrong is said under the field it is about,
 	 * and nothing is saved until it is right.
@@ -48,16 +48,13 @@
 	let {
 		open = $bindable(false),
 		card,
-		kind: startKind = 'stat',
 		workspaceId,
 		self,
 		onsave
 	}: {
 		open?: boolean;
-		/** The card to change; left out for a new one. */
-		card?: CardRecord;
-		/** The kind a new card starts as. */
-		kind?: CardKind;
+		/** The card to change. */
+		card: CardRecord;
 		workspaceId: Id<'workspaces'>;
 		/** This dashboard's own id (a tile never reads itself). */
 		self: string;
@@ -71,15 +68,15 @@
 	let problem = $state<string | null>(null);
 	let fields = $state<{ read: () => TableSource | QuerySource | undefined }>();
 
-	// Every opening starts from the card as it is (or a new one), with no old error. Only the
-	// opening does: a card that changes under the open dialog leaves what is typed alone.
+	// Every opening starts from the card as it is, with no old error. Only the opening does: a
+	// card that changes under the open dialog leaves what is typed alone.
 	$effect(() => {
 		if (!open) return;
 		untrack(() => {
 			problem = null;
-			kind = card?.kind ?? startKind;
-			title = card?.title ?? '';
-			text = card?.text ?? '';
+			kind = card.kind;
+			title = card.title;
+			text = card.text ?? '';
 		});
 	});
 
@@ -92,7 +89,7 @@
 			if (!data) return;
 		}
 		try {
-			onsave(checkCard({ kind, title, width: card?.width, data, text }, 'card'));
+			onsave(checkCard({ kind, title, width: card.width, data, text }, 'card'));
 			open = false;
 		} catch (e) {
 			problem = errorText(e instanceof ArtifactError ? e.code : undefined);
@@ -104,7 +101,7 @@
 	<DialogContent aria-describedby={undefined} class="sm:max-w-[36rem]">
 		<form class="flex flex-col gap-5" onsubmit={save} novalidate>
 			<DialogHeader>
-				<DialogTitle>{card ? m.dash_edit_title() : m.dash_add_title()}</DialogTitle>
+				<DialogTitle>{m.dash_edit_title()}</DialogTitle>
 			</DialogHeader>
 			<FieldGroup>
 				<FieldSet>
@@ -149,7 +146,7 @@
 						sources={['sheet', 'query']}
 						sumUp
 						name={title}
-						source={card?.data}
+						source={card.data}
 					/>
 				</div>
 				{#if !readsTable(kind)}
@@ -165,7 +162,7 @@
 						<Button {...props} type="button">{m.action_cancel()}</Button>
 					{/snippet}
 				</DialogClose>
-				<Button type="submit" variant="primary">{card ? m.action_save() : m.dash_add()}</Button>
+				<Button type="submit" variant="primary">{m.action_save()}</Button>
 			</DialogFooter>
 		</form>
 	</DialogContent>

@@ -7,6 +7,7 @@ import {
 	home,
 	name,
 	openFind,
+	openTileMenu,
 	rail,
 	run,
 	startTile,
@@ -16,11 +17,11 @@ import {
 } from './_lib';
 
 /*
- * ⌘K and the screen that is open: what the keys and the menu in a screen's bar offer (a
- * tile's, a project's, the Trash's), ⌘K offers too, first in its list and under the thing's
- * name. The bar is read as a person sees it and compared with ⌘K's rows, kind by kind, so a
- * key added to a bar without its row here fails. Then the actions themselves, done from ⌘K.
- * Nothing here empties the Trash: its dialog is opened and left again.
+ * ⌘K and the screen that is open: what a screen offers (a tile's own keys at its top, the keys
+ * of its bar, its menu; a project's menu, the Trash's key), ⌘K offers too, first in its list and
+ * under the thing's name. The screen is read as a person sees it and compared with ⌘K's rows,
+ * kind by kind, so a key or a row of the menu added without its row here fails. Then the actions
+ * themselves, done from ⌘K. Nothing here empties the Trash: its dialog is opened and left again.
  */
 
 failOnPageErrors();
@@ -30,47 +31,76 @@ const field = (dialog: Locator) => dialog.getByPlaceholder('Find a tile, a folde
 const here = (page: Page, heading: string) => find(page).getByRole('group', { name: heading });
 const names = async (rows: Locator) => (await rows.allTextContents()).map((text) => text.trim());
 
+/** Closes every menu that is open (a sub-menu's Escape may close only itself). */
+async function closeMenus(page: Page) {
+	for (let i = 0; i < 3 && (await page.getByRole('menu').count()) > 0; i++) {
+		await page.keyboard.press('Escape');
+	}
+	await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
+/** What a tile's screen keeps at its top, its own (never in the bar). */
+const ABOVE: Record<string, string[]> = {
+	slides: ['Present']
+};
+
 for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page'] as const) {
-	test(`⌘K offers what a ${kind}’s bar offers, no more and no less`, async ({ page }) => {
+	test(`⌘K offers what a ${kind}’s screen offers, no more and no less`, async ({ page }) => {
 		const title = name(`Offer ${kind}`);
 		await startTile(page, kind, title);
 		const foot = page.locator('footer.bar');
-		const menu = `Actions for ${title}`;
-		await expect(foot.getByRole('button', { name: menu })).toBeVisible();
-		await expect(foot.getByRole('button', { name: 'Export' })).toBeEnabled();
-		// What a screen is for stands with its own tools at the top, never in the bar: a deck's
-		// „Present“. ⌘K lists it first, before what the bar offers.
-		const above = kind === 'slides' ? ['Present'] : [];
-		for (const key of above) {
-			await expect(page.getByRole('button', { name: key, exact: true })).toBeVisible();
-			await expect(foot.getByRole('button', { name: key, exact: true })).toHaveCount(0);
-		}
+		/** An action with ways, and what they are, as the screen shows them. */
+		const ways: { name: string; holds: string[] }[] = [];
 
-		// The bar as a person sees it: each key's name, and what a key's menu holds.
-		const bar: { name: string; holds?: string[] }[] = [];
-		const keys = foot.getByRole('button');
-		for (let i = 0; i < (await keys.count()); i++) {
-			const key = keys.nth(i);
-			const label = (await key.getAttribute('aria-label')) ?? (await key.textContent())!.trim();
-			if ((await key.getAttribute('aria-haspopup')) !== 'menu') {
-				bar.push({ name: label });
-				continue;
-			}
+		// What is the kind's own stands at the top, never in the bar; ⌘K lists it first.
+		const above = ABOVE[kind] ?? [];
+		for (const label of above) {
+			// An empty deck's „Present“ is off, and there all the same.
+			const key = page.getByRole('button', { name: label, exact: true }).first();
+			await expect(key).toBeVisible();
+			await expect(foot.getByRole('button', { name: label, exact: true })).toHaveCount(0);
+			if ((await key.getAttribute('aria-haspopup')) !== 'menu') continue;
 			await key.click();
 			const items = page.getByRole('menu').getByRole('menuitem');
 			await expect(items.first()).toBeVisible();
-			bar.push({ name: label, holds: await names(items) });
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('menu')).toHaveCount(0);
+			ways.push({ name: label, holds: await names(items) });
+			await closeMenus(page);
 		}
-		// The tile's menu is a list of actions; any other key with a menu is one action with ways.
-		const offered = [
-			...above,
-			...bar.flatMap((key) => (key.name === menu ? key.holds! : [key.name]))
-		];
-		expect(offered).toContain('Export');
-		expect(offered).toContain('Move to trash');
 
+		// The bar's keys: the panel beside the tile's three, and nothing else (once the tile is read).
+		await expect(foot.getByRole('button', { name: 'Info', exact: true })).toBeVisible();
+		const keys = foot.getByRole('button');
+		const bar: string[] = [];
+		for (let i = 0; i < (await keys.count()); i++) {
+			const key = keys.nth(i);
+			bar.push((await key.getAttribute('aria-label')) ?? (await key.textContent())!.trim());
+		}
+		expect(bar).toEqual(['Comments', 'Version history', 'Info']);
+
+		// The tile menu, from a right-click on the name; a row with ways shows them beside it.
+		// („Move to“ lists the workspace's folders, whatever else made them; it is narrowed below.)
+		const menu = await openTileMenu(page, title);
+		const held = await names(menu.getByRole('menuitem'));
+		expect(held).toEqual([
+			'Rename',
+			'Move to',
+			'Pin to sidebar',
+			'Copy link',
+			'Duplicate',
+			'Save as template',
+			'Export',
+			'Move to trash'
+		]);
+		const exporting = menu.getByRole('menuitem', { name: 'Export', exact: true });
+		if ((await exporting.getAttribute('aria-haspopup')) === 'menu') {
+			await exporting.click();
+			const items = page.getByRole('menu').nth(1).getByRole('menuitem');
+			await expect(items.first()).toBeVisible();
+			ways.push({ name: 'Export', holds: await names(items) });
+		}
+		await closeMenus(page);
+
+		const offered = [...above, ...bar, ...held];
 		const dialog = await openFind(page);
 		const rows = here(page, title).getByRole('option');
 		await expect(rows.first()).toBeVisible();
@@ -78,14 +108,14 @@ for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page']
 		// It stands first in the list.
 		await expect(dialog.getByRole('option').first()).toHaveText(offered[0]);
 
-		// A key with a menu: its row narrows the list to what the menu holds, and to nothing else.
-		for (const key of bar.filter((key) => key.holds && key.name !== menu)) {
-			await here(page, title).getByRole('option', { name: key.name, exact: true }).click();
-			await expect(field(dialog)).toHaveValue(`${key.name} `);
+		// An action with ways: its row narrows the list to its ways, and to nothing else.
+		for (const action of ways) {
+			await here(page, title).getByRole('option', { name: action.name, exact: true }).click();
+			await expect(field(dialog)).toHaveValue(`${action.name} `);
 			await expect(field(dialog)).toBeFocused();
-			await expect(dialog.getByRole('option')).toHaveCount(key.holds!.length);
-			expect(await names(rows)).toEqual(key.holds);
-			// One Backspace goes back to the whole list; the hint row names that key while narrowed.
+			await expect(dialog.getByRole('option')).toHaveCount(action.holds.length);
+			expect(await names(rows)).toEqual(action.holds);
+			// One Backspace goes back to the whole list; the hint row names it while narrowed.
 			await expect(dialog.getByText(/Backspace\s+back/)).toBeVisible();
 			await page.keyboard.press('Backspace');
 			await expect(field(dialog)).toHaveValue('');
@@ -135,7 +165,7 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	expect((await download).suggestedFilename()).toMatch(/\.csv$/);
 	await expect(dialog).toBeHidden();
 
-	// Rename opens its dialog at once; afterwards the focus is on the tile's menu key.
+	// Rename opens its dialog at once; afterwards the focus is on the new name in the bar.
 	dialog = await openFind(page);
 	await field(dialog).fill('rename');
 	await expect(dialog.getByRole('option').first()).toHaveText('Rename');
@@ -144,7 +174,7 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await naming.getByLabel('Title').fill(renamed);
 	await naming.getByRole('button', { name: 'Save' }).click();
 	await expect(naming).toBeHidden();
-	await expect(foot.getByRole('button', { name: `Actions for ${renamed}` })).toBeFocused();
+	await expect(foot.getByText(renamed, { exact: true })).toBeFocused();
 
 	// „Move to“ narrows to the projects; the one it is in is marked; typing picks among them.
 	dialog = await openFind(page);
@@ -221,9 +251,7 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await page.waitForURL((url) => url.pathname === '/');
 });
 
-test('from ⌘K: the show starts with the keyboard in it, and a page’s HTML opens to be written', async ({
-	page
-}) => {
+test('from ⌘K: the show starts with the keyboard in it', async ({ page }) => {
 	test.setTimeout(60_000);
 	// Slides: Present from ⌘K. The show has the focus, steps, and ends back on its key.
 	const deck = name('Shown');
@@ -234,7 +262,7 @@ test('from ⌘K: the show starts with the keyboard in it, and a page’s HTML op
 		.getByRole('button', { name: 'Add slide' })
 		.click();
 	await writeSlide(page, ['# Two']);
-	let dialog = await openFind(page);
+	const dialog = await openFind(page);
 	await field(dialog).fill('present');
 	await expect(dialog.getByRole('option').first()).toHaveText('Present');
 	await page.keyboard.press('Enter');
@@ -249,27 +277,6 @@ test('from ⌘K: the show starts with the keyboard in it, and a page’s HTML op
 	await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 	await trashFromPage(page, deck);
 	await deleteForGood(page, deck);
-
-	// A page: Edit HTML from ⌘K puts the caret in the editor; while it is open, the bar has no
-	// such key and ⌘K no such row.
-	const written = name('Written');
-	await startTile(page, 'page', written);
-	await expect(page.getByRole('button', { name: 'Edit HTML' })).toBeEnabled();
-	dialog = await openFind(page);
-	await field(dialog).fill('edit html');
-	await expect(dialog.getByRole('option').first()).toHaveText('Edit HTML');
-	await page.keyboard.press('Enter');
-	await expect(page.getByLabel('The page’s HTML')).toBeFocused();
-	await openFind(page);
-	const rows = here(page, written).getByRole('option');
-	await expect(
-		here(page, written).getByRole('option', { name: 'Export', exact: true })
-	).toBeVisible();
-	await expect(rows.filter({ hasText: 'Edit HTML' })).toHaveCount(0);
-	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'Cancel' }).click();
-	await trashFromPage(page, written);
-	await deleteForGood(page, written);
 });
 
 test('Enter right after typing a tile’s title starts nothing; once the tile is listed, Enter opens it', async ({

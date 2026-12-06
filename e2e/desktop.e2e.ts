@@ -144,6 +144,40 @@ test('the desktop window: a tab keeps its page while another is in front; tabs o
 	await deleteForGood(page, title);
 });
 
+test('a tab pinned from its right-click menu stands first with its pin and no close key, also after a restart', async ({
+	page
+}) => {
+	await openWindow(page);
+	// Two tabs, both on Home: the one behind is pinned from its own menu, not the one in front.
+	await page.getByRole('button', { name: 'New tab' }).click();
+	await expect(tabs(page)).toHaveCount(2);
+	await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+	await tabs(page).first().click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Pin tab' }).click();
+	const pinned = strip(page).locator('.tab[data-pinned]');
+	await expect(pinned).toHaveCount(1);
+	await expect(tabs(page).first().getByRole('img', { name: 'Pinned' })).toBeVisible();
+	await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
+	// It has no close key, and the middle button leaves it.
+	await expect(pinned.locator('button[aria-hidden="true"]')).toHaveCount(0);
+	await tabs(page).first().click({ button: 'middle' });
+	await expect(tabs(page)).toHaveCount(2);
+
+	// The other one pinned too goes after it; a restart keeps both, first.
+	await tabs(page).nth(1).click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Pin tab' }).click();
+	await expect(pinned).toHaveCount(2);
+	await page.reload();
+	await expect(homeInTab(page)).toBeVisible();
+	await expect(pinned).toHaveCount(2);
+
+	// Unpinned from the same menu, it is a tab like the others again.
+	await tabs(page).first().click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Unpin tab' }).click();
+	await expect(pinned).toHaveCount(1);
+	await expect(tabs(page).nth(1).getByRole('img', { name: 'Pinned' })).toHaveCount(0);
+});
+
 test('more tabs than fit: the row scrolls inside itself, the tab in front is in view, and the row’s end stays in the window', async ({
 	page
 }) => {

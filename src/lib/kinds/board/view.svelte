@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { useQuery } from 'convex-svelte';
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import { Editor } from '@klementine/svelte-draw';
 	import { api } from '#convex/_generated/api.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
@@ -15,6 +14,7 @@
 	import { boardSync } from './sync-rules.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { bringPictures } from '#lib/pictures/files.js';
 	import { usePictureSrc } from '#lib/pictures/src.js';
 	import { usePictures } from '#lib/pictures/use-pictures.js';
@@ -28,7 +28,6 @@
 	import { hueOf } from '../../live/presence.svelte.js';
 	import { useLive } from '../../live/use-live.svelte.js';
 	import LiveFrame from '../../live/frame.svelte';
-	import TileAction from '../../live/tile-action.svelte';
 	import BoardTools from './tool-bar.svelte';
 
 	/**
@@ -37,7 +36,7 @@
 	 * person draws is saved as they go, and what anyone else changes (a colleague, an agent)
 	 * shows up without a reload. The frame around it (live-frame.svelte) holds the bar at the
 	 * foot and the states; this adds the tools, the canvas, its right-click menu, the pins of
-	 * the comments on its shapes, and Export.
+	 * the comments on its shapes, and its file for the tile menu's Export.
 	 * The engine (svelte-draw) brings the canvas alone; every control here is the board's own.
 	 */
 	let { id }: { id: string } = $props();
@@ -183,6 +182,12 @@
 			'application/json'
 		);
 	}
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [{ id: 'file', label: m.action_download(), run: () => void download() }]
+	}));
 </script>
 
 <LiveFrame
@@ -191,15 +196,6 @@
 	errorTitle={m.board_error_title()}
 	contentErrorTitle={m.board_shapes_error_title()}
 >
-	{#snippet actions()}
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			onselect={() => void download()}
-			disabled={!live.loaded}
-		/>
-	{/snippet}
 	<!-- The canvas, with the board's own row of tools as its child and its right-click menu
 	     around its surface (nothing floats over the canvas). What the engine adds later
 	     (pages) comes in only once the board can keep it. -->

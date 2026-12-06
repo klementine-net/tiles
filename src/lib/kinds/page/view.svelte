@@ -1,19 +1,18 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { Store } from '@klementine/svelte-draw/core';
 	import { useQuery } from 'convex-svelte';
 	import AppWindow from 'phosphor-svelte/lib/AppWindow';
-	import Code from 'phosphor-svelte/lib/Code';
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import SignOut from 'phosphor-svelte/lib/SignOut';
 	import { api } from '#convex/_generated/api.js';
+	import AskAgent from '#lib/components/ask-agent.svelte';
 	import { INLINE_FONTS } from '#lib/inline-fonts.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
-	import TileAction from '#lib/live/tile-action.svelte';
 	import { hueName } from '#lib/live/presence.svelte.js';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import {
@@ -24,26 +23,24 @@
 		EmptyMedia,
 		EmptyTitle
 	} from '#lib/registry/ui/empty/index.js';
-	import { Textarea } from '#lib/registry/ui/textarea/index.js';
-	import { toast, toaster } from '#lib/registry/ui/toast/index.js';
 	import { themeOf, type Push, type Reply } from './bridge.js';
-	import { examplePage } from './example.js';
 	import { toPageFile } from './file.js';
 	import { FRAME_SANDBOX, frameDocument } from './frame.js';
 	import { PageHost } from './host.js';
 	import { kitStyles, readTokens, type KitTokens } from './kit.js';
 	import { isDark, onLeave, onLook } from './look.js';
-	import { checkHtml, PAGE_LIMITS, SOURCE_ID, type PageRecord } from './model.js';
+	import { SOURCE_ID, type PageRecord } from './model.js';
 	import { pageSync } from './sync-rules.js';
 
 	/**
-	 * One page: a small app whose screen an agent (or a person) writes as HTML. The HTML is
-	 * untrusted script, so it runs in a frame of its own, apart from the app (frame.ts says what
-	 * that holds and what it does not), and it asks this view for its data by message
-	 * (bridge.ts). What
-	 * the page keeps are records of the tile like any other, so everyone with it open sees a
-	 * change at once and it has a history. The frame around it (live-frame.svelte) holds the
-	 * bar and the states; this adds the page, „Edit HTML“ and Export.
+	 * One page: a small app whose screen an agent writes as HTML. The HTML is untrusted script,
+	 * so it runs in a frame of its own, apart from the app (frame.ts says what that holds and
+	 * what it does not), and it asks this view for its data by message (bridge.ts). What the
+	 * page keeps are records of the tile like any other, so everyone with it open sees a change
+	 * at once and it has a history. The frame around it (live-frame.svelte) holds the bar at the
+	 * foot and the states; this adds the page, the line for the agent while it has no screen,
+	 * and its ways to export (for the tile menu). Its HTML is the agent's to change, never
+	 * typed here.
 	 */
 	let { id }: { id: string } = $props();
 
@@ -72,8 +69,8 @@
 	let left = $state(false);
 
 	/**
-	 * The document the frame is given, built when a frame is put on the screen (a new page, back
-	 * from the editor, shown again): from the HTML as it is and the app's appearance as it is
+	 * The document the frame is given, built when a frame is put on the screen (a new page, new
+	 * HTML, shown again): from the HTML as it is and the app's appearance as it is
 	 * then, so a frame that comes back after a change of appearance comes back in the new one.
 	 */
 	function frameDoc(source: string): string {
@@ -143,75 +140,6 @@
 		})
 	);
 
-	// ── Writing the HTML ───────────────────────────────────────────────────────────────────────
-
-	let editing = $state(false);
-	let draft = $state('');
-	/** The HTML as it was when editing began: if it differs now, someone else changed the page. */
-	let base = $state('');
-	let problem = $state<string | null>(null);
-	const moved = $derived(editing && html !== base);
-
-	/** Opens the editor on `start`; `from` is the HTML that text was begun from (the page's now). */
-	async function edit(start = html, from = html) {
-		draft = start;
-		base = from;
-		problem = null;
-		editing = true;
-		// The caret goes where the writing happens: the key that opened the editor is gone by then.
-		await tick();
-		document.getElementById('page-html')?.focus();
-	}
-
-	function save() {
-		// Nothing typed: nothing is written, also not over what someone else saved meanwhile.
-		if (draft === base) {
-			editing = false;
-			return;
-		}
-		try {
-			const next = checkHtml(draft);
-			if (next !== html) store.put([{ id: SOURCE_ID, type: 'source', html: next }], 'user');
-			editing = false;
-		} catch {
-			problem = m.page_html_too_long({
-				count: draft.length.toLocaleString(getLocale()),
-				max: PAGE_LIMITS.html.toLocaleString(getLocale())
-			});
-		}
-	}
-
-	// Leaving the editor drops what was typed; the toast brings it back, with the note of what
-	// it was begun from, so a page that changed meanwhile still says so. The toast goes with
-	// this screen: its Undo has nowhere to open once the tile is left.
-	let discarded: number | undefined;
-	function cancel() {
-		const typed = draft;
-		const from = base;
-		editing = false;
-		if (typed === from) return;
-		discarded = toast({
-			verb: m.page_discarded(),
-			title: title(),
-			action: { label: m.action_undo(), onClick: () => void edit(typed, from) }
-		});
-	}
-	$effect(() => () => {
-		if (discarded !== undefined) toaster.dismiss(discarded);
-	});
-
-	function startExample() {
-		const example = examplePage({
-			title: m.page_example_title(),
-			hint: m.page_example_hint(),
-			placeholder: m.page_example_placeholder(),
-			add: m.page_example_add(),
-			empty: m.page_example_empty(),
-			remove: m.page_example_remove()
-		});
-		store.put([{ id: SOURCE_ID, type: 'source', html: example }], 'user');
-	}
-
 	// ── Export ─────────────────────────────────────────────────────────────────────────────────
 
 	const title = () => live.head?.title ?? m.kind_page();
@@ -233,6 +161,15 @@
 	function downloadHtml() {
 		downloadFile(`${fileName(title(), 'page')}.html`, html, 'text/html');
 	}
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [
+			{ id: 'file', label: m.page_download_file(), run: downloadPage },
+			{ id: 'html', label: m.page_download_html(), run: downloadHtml, disabled: !html.trim() }
+		]
+	}));
 </script>
 
 <LiveFrame
@@ -240,79 +177,15 @@
 	errorTitle={m.page_error_title()}
 	contentErrorTitle={m.page_content_error_title()}
 >
-	{#snippet actions()}
-		{#if !editing}
-			<TileAction
-				id="edit-html"
-				label={m.page_edit_html()}
-				icon={Code}
-				onselect={() => void edit()}
-				disabled={!live.loaded}
-				takesFocus
-			/>
-		{/if}
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			ways={[
-				{ id: 'file', label: m.page_download_file(), run: downloadPage },
-				{
-					id: 'html',
-					label: m.page_download_html(),
-					run: downloadHtml,
-					disabled: !html.trim()
-				}
-			]}
-			disabled={!live.loaded}
-		/>
-	{/snippet}
-	{#if editing}
-		<!-- writing: the page's HTML as text; nothing changes for anyone until it is saved -->
-		<form
-			class="editor"
-			onsubmit={(event) => {
-				event.preventDefault();
-				save();
-			}}
-		>
-			<label class="sr-only" for="page-html">{m.page_html_label()}</label>
-			<Textarea
-				id="page-html"
-				bind:value={draft}
-				class="source"
-				resizable={false}
-				spellcheck={false}
-				autocapitalize="off"
-				autocomplete="off"
-				placeholder={m.page_html_placeholder()}
-				aria-describedby="page-html-hint"
-				aria-invalid={problem ? true : undefined}
-			/>
-			<div class="foot">
-				<p id="page-html-hint" class="hint" role={problem || moved ? 'alert' : undefined}>
-					{#if problem}{problem}{:else if moved}{m.page_changed_meanwhile()}{:else}{m.page_html_hint()}{/if}
-				</p>
-				<Button type="button" size="sm" onclick={cancel}>{m.action_cancel()}</Button>
-				<Button type="submit" size="sm" variant="primary">{m.action_save()}</Button>
-			</div>
-		</form>
-	{:else if !html.trim()}
-		<!-- empty: no screen yet; what a page is, and two ways to the first one that need no agent -->
+	{#if !html.trim()}
+		<!-- empty: no screen yet; an agent writes it, and the line that tells it which tile -->
 		<div class="stage">
-			<Empty class="py-16">
-				<EmptyHeader>
-					<EmptyMedia variant="icon" tint="cream"><AppWindow aria-hidden="true" /></EmptyMedia>
-					<EmptyTitle>{m.page_empty_title()}</EmptyTitle>
-					<EmptyDescription>{m.page_empty_body()}</EmptyDescription>
-				</EmptyHeader>
-				<EmptyContent class="flex-row flex-wrap justify-center">
-					<Button variant="primary" size="sm" onclick={startExample}
-						>{m.page_start_example()}</Button
-					>
-					<Button size="sm" onclick={() => void edit('')}>{m.page_write_html()}</Button>
-				</EmptyContent>
-			</Empty>
+			<AskAgent
+				icon={AppWindow}
+				title={m.page_empty_title()}
+				description={m.page_empty_body()}
+				words={m.page_empty_words({ title: title(), id })}
+			/>
 		</div>
 	{:else if left}
 		<!-- left: the page tried to go to another address; said here, with the way back -->
@@ -360,51 +233,5 @@
 		place-items: center;
 		overflow-y: auto;
 		padding: 24px;
-	}
-	.editor {
-		position: absolute;
-		inset: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding: 16px 24px 16px;
-	}
-	.editor :global(.source) {
-		flex: 1;
-		min-height: 0;
-		resize: none;
-		font-family: var(--font-mono);
-		font-size: var(--text-label);
-		line-height: 1.6;
-		tab-size: 2;
-		white-space: pre;
-		overflow: auto;
-	}
-	.foot {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.hint {
-		flex: 1;
-		min-width: 0;
-		margin: 0;
-		color: var(--cream-ink2);
-		font-size: var(--text-caption);
-	}
-	.hint[role='alert'] {
-		color: var(--cream-ink);
-		font-weight: 600;
-	}
-	@media (width < 40rem) {
-		.editor {
-			padding: 12px;
-		}
-		.foot {
-			flex-wrap: wrap;
-		}
-		.hint {
-			flex-basis: 100%;
-		}
 	}
 </style>

@@ -15,7 +15,7 @@
 	import { ItemGroup } from '#lib/registry/ui/item/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import { AGENT_WAYS, connectText, newToken, type AgentWay } from '../../connect.js';
-	import CopyBlock from '../copy-block.svelte';
+	import CopyBlock from '#lib/components/copy-block.svelte';
 	import TokenRow from './token-row.svelte';
 
 	let { workspaceId }: { workspaceId: Id<'workspaces'> } = $props();

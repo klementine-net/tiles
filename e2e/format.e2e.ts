@@ -74,9 +74,9 @@ test('a document’s tools stand in its head: block type, marks and a link act o
 		'on'
 	);
 
-	// The tile's name, state and what is done with it as a whole stand under it.
+	// The tile's name, its state and the keys of the panel beside it stand under it.
 	const foot = page.locator('footer.bar');
-	await expect(foot.getByRole('button', { name: 'Export' })).toBeVisible();
+	await expect(foot.getByRole('button', { name: 'Info', exact: true })).toBeVisible();
 	await expect(page.locator('header.bar')).toHaveCount(0);
 
 	await saved(page);

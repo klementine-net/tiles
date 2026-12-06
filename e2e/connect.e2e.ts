@@ -136,7 +136,11 @@ test('Home connects an agent, and is done with it once the agent has made a tile
 	// Its token revoked, this user has no agent again, and Home offers one again.
 	await revokeAll(page, 'Claude Code');
 	await expect(section(page)).toContainText('It makes and changes tiles here while you watch');
-	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await page
+		.locator('[data-slot="item"]')
+		.filter({ hasText: title })
+		.getByRole('button', { name: `Actions for ${title}` })
+		.click();
 	await page.getByRole('menuitem', { name: 'Move to trash' }).click();
 	await deleteForGood(page, title);
 });

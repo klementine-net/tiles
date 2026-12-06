@@ -1,11 +1,13 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+	checklist,
 	chooseFile,
 	content,
 	deleteForGood,
 	failOnPageErrors,
 	home,
+	importPage,
 	name,
 	openFind,
 	saved,
@@ -34,7 +36,7 @@ const importKey = (page: Page) =>
 
 /** Skips the test where this Tiles has no place to share to. */
 async function offered(page: Page) {
-	await expect(page.locator('footer.bar').getByRole('button', { name: 'Export' })).toBeEnabled();
+	await expect(page.locator('[data-editor-owner]')).toBeVisible();
 	const there = await share(page)
 		.waitFor({ timeout: 4_000 })
 		.then(() => true)
@@ -217,9 +219,8 @@ test('a page is shared with what was entered in it, and warns before it starts',
 }) => {
 	test.setTimeout(60_000);
 	const title = name('Shared page');
-	await startTile(page, 'page', title);
+	await importPage(page, title, checklist());
 	await offered(page);
-	await page.getByRole('button', { name: 'Start from an example' }).click();
 	const mine = page.frameLocator('iframe');
 	await mine.getByRole('textbox').fill('Order pears');
 	await mine.getByRole('button', { name: 'Add' }).click();

@@ -32,6 +32,7 @@
 	<TileAction
 		bind:ref={key}
 		id="share"
+		side="top"
 		label={link ? m.share_shared() : m.share()}
 		icon={ShareNetwork}
 		weight={link ? 'fill' : undefined}

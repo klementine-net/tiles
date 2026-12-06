@@ -23,10 +23,11 @@ writes only the screen. `src/lib/kinds/page/`.
   its colours as they are right now, in light and dark), so plain headings, buttons, fields and
   tables look like Tiles without the author writing CSS; a change of appearance is told to
   the running page.
-- **People:** an empty page says what a page is and offers „Start from an example“ (a shared
-  checklist, in the viewer's language) and „Write the HTML“. „Edit HTML“ in the bar opens the
-  source as text; nothing changes for anyone until Save, Cancel drops what was typed with
-  Undo, and a note says when someone else changed the page meanwhile.
+- **People:** an agent writes a page; a person uses it. An empty page says what a page is and
+  gives the line to copy for the agent, which names the tile by its id, so the agent fills
+  this one and makes no other (`src/lib/components/ask-agent.svelte`). Tiles has no editor for
+  a page's HTML: what is wanted changed is said to the agent (or in a comment), and Export
+  gives the HTML alone for an editor of one's own.
 - **Agents:** `page_create` (HTML and starting data; its description teaches the `tile` API
   and the stylesheet's classes), `page_read`, `page_edit` (`html`, `set`, `remove`; `baseRev`).
 - **File:** `<title>.page.json` (`format: "tiles-page"`: the HTML and the data), or the

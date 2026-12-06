@@ -4,7 +4,8 @@ import type { ScreenAction } from './screen-actions.ts';
 /**
  * What one part of the open screen offers: the thing's name (⌘K's heading for it) and its
  * actions, both read when ⌘K lists them, so they follow what the part shows right now.
- * `order` is its place in the bar (a tile: its kind's keys 0, Info 1, its menu 2).
+ * `order` is its place in ⌘K's list (a tile: its kind's own keys 0, the panel's keys 1, its
+ * menu 2).
  */
 export type Offer = {
 	order?: number;

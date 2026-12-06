@@ -2,6 +2,7 @@
 	import { Copier } from '#lib/clipboard.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
+	import { cn } from '#lib/utils.js';
 
 	/**
 	 * Text to take elsewhere with its Copy key: a command, in the code face, or with `words` a
@@ -13,18 +14,20 @@
 		text,
 		words = false,
 		describedby,
-		key = $bindable(null)
+		key = $bindable(null),
+		class: className
 	}: {
 		text: string;
 		words?: boolean;
 		describedby: string;
 		key?: HTMLButtonElement | null;
+		class?: string;
 	} = $props();
 
 	const copier = new Copier();
 </script>
 
-<div class="flex flex-col items-start gap-1.5">
+<div class={cn('flex flex-col items-start gap-1.5', className)}>
 	<svelte:element
 		this={words ? 'p' : 'code'}
 		class={[

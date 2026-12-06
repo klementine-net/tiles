@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import SidebarSimple from 'phosphor-svelte/lib/SidebarSimple';
 	import ToolHint from '#lib/components/tool-hint.svelte';
 	import { DESKTOP_PATH, fromTab, tellTab, type TabKey } from '#lib/desktop/bridge.js';
+	import { provideTabPins } from '#lib/desktop/tab-pins.svelte.js';
 	import { shellWindow, type ShellWindow } from '#lib/desktop/shell.js';
 	import {
 		activated,
@@ -15,7 +16,10 @@
 		kept,
 		moved,
 		opened,
+		ordered,
 		ownPath,
+		pinnedPage,
+		pinnedPaths,
 		reported,
 		restored,
 		shifted,
@@ -82,8 +86,10 @@
 	const title = $derived(front ? tabTitle(front.title, m.brand()) : '');
 	const frontPath = $derived((front?.url ?? HOME).split(/[?#]/)[0]);
 
-	function apply(next: Tabs) {
-		if (next === win) return;
+	function apply(changed: Tabs) {
+		if (changed === win) return;
+		// The pinned tabs stay at the start, whatever moved (a tab dragged among them).
+		const next = ordered(changed);
 		win = next;
 		// A closed tab's frame goes; the tab in front gets one if it has none yet.
 		framed = framed.filter((f) => next.tabs.some((t) => t.id === f.id));
@@ -121,6 +127,35 @@
 		apply(opened(win, url, o));
 		if (!o.background) void enter();
 	}
+
+	/**
+	 * Pins the tab on this page (opening one), or unpins it: the tile menu's „Pin tab“. `from`:
+	 * the tab whose menu it was (a tab's own, or one in the page it shows), pinned itself where
+	 * it shows this page.
+	 */
+	function pin(url: string, from?: string) {
+		if (!win) return;
+		const was = win.active;
+		apply(pinnedPage(win, url, from));
+		if (win.active !== was) void enter();
+	}
+
+	// The tile menu here (the rail, the row of tabs) pins directly; the pages in the tabs are
+	// told which pages are pinned, for their own menus.
+	provideTabPins({
+		pinned: (path) => pins.includes(path),
+		toggle: pin
+	});
+	const pins = $derived(win ? pinnedPaths(win) : []);
+	const pinsWord = $derived(pins.join('\n'));
+	// Only to pages that listen already (one that starts later hears it then), and never
+	// through `say`, whose waiting place holds a page to go to.
+	$effect(() => {
+		const urls = pinsWord ? pinsWord.split('\n') : [];
+		for (const f of untrack(() => framed)) {
+			if (ready[f.id]) tellTab(frames[f.id], { type: 'pins', urls });
+		}
+	});
 
 	/** Shows a page of the app in the tab in front. */
 	function show(url: string) {
@@ -223,6 +258,7 @@
 				ready[id] = true;
 				if (waiting[id]) tellTab(frames[id], waiting[id]);
 				delete waiting[id];
+				tellTab(frames[id], { type: 'pins', urls: pins });
 			}
 			if (said.type === 'here') {
 				apply(reported(win, id, said));
@@ -230,6 +266,8 @@
 				if (said.traversal && win.active !== id) activate(id);
 			} else if (said.type === 'open') {
 				open(said.url, { after: id, background: said.background });
+			} else if (said.type === 'pin') {
+				pin(said.url, id);
 			} else {
 				key(said.key);
 			}
@@ -316,6 +354,11 @@
 					onmove={move}
 					onnew={() => key('new')}
 					onenter={() => void enter()}
+					onpin={pin}
+					ongo={(id, url) => {
+						activate(id);
+						say(id, { type: 'go', url });
+					}}
 					title={shell && {
 						systemKeys: mac && rail.hidden,
 						ownKeys: !mac,

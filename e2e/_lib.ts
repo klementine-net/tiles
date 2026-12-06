@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { examplePage } from '../src/lib/kinds/page/example.ts';
 
 /*
  * What the e2e files share: names of their own for what a test makes, the frame's landmarks,
@@ -64,9 +65,27 @@ export async function startDocument(page: Page, title: string) {
 	return page.url().split('/a/')[1];
 }
 
+/**
+ * From the tile's own page: its menu, by a right-click on its name in the bar. Returns the
+ * menu, once its first row is there.
+ */
+export async function openTileMenu(page: Page, title: string) {
+	await page.locator('footer.bar').getByText(title, { exact: true }).click({ button: 'right' });
+	const menu = page.getByRole('menu');
+	await expect(menu.getByRole('menuitem').first()).toBeVisible();
+	return menu;
+}
+
+/** From the tile's own page: its menu → Export, and one of its ways where it has several. */
+export async function exportTile(page: Page, title: string, way?: string) {
+	await openTileMenu(page, title);
+	await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+	if (way) await page.getByRole('menuitem', { name: way, exact: true }).click();
+}
+
 /** From the tile's own page: its menu → Move to trash. */
 export async function trashFromPage(page: Page, title: string) {
-	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await openTileMenu(page, title);
 	await page.getByRole('menuitem', { name: 'Move to trash' }).click();
 	await page.waitForURL((url) => !url.pathname.startsWith('/a/'));
 }
@@ -108,6 +127,50 @@ export async function chooseFile(
 		buffer: Buffer.from(file.text)
 	});
 }
+
+/**
+ * Brings a file in with Home's Import, as a person does with a file an agent or another Tiles
+ * wrote, and waits for the tile it makes. Returns the tile's id.
+ */
+export async function importFile(page: Page, file: { name: string; text: string }) {
+	await home(page);
+	await chooseFile(
+		page,
+		() => page.getByRole('region', { name: 'New' }).getByRole('button', { name: 'Import' }).click(),
+		file
+	);
+	await page.waitForURL(/\/a\/[a-z0-9]+$/);
+	return page.url().split('/a/')[1];
+}
+
+/**
+ * A page with this title and screen, as an agent writes it (an agent fills a page; a person
+ * does not write its HTML in Tiles): its .html file, imported. Returns the tile's id.
+ */
+export const importPage = (page: Page, title: string, html: string) =>
+	importFile(page, { name: 'page.html', text: `<title>${title}</title>\n${html}` });
+
+/** A page that keeps what people enter: a list everyone ticks off. */
+export const checklist = () =>
+	examplePage({
+		title: 'Shared checklist',
+		hint: 'Everyone who has this page open sees the list as it changes.',
+		placeholder: 'Add something',
+		add: 'Add',
+		empty: 'Nothing on the list yet.',
+		remove: 'Remove'
+	});
+
+/**
+ * A dashboard with this title and these cards, as an agent puts them on (a person edits cards,
+ * an agent adds them): its file, imported. A card is `{ kind, title, from }` with `from` a
+ * sheet (`{ sheet: id }`) or `{ kind: 'text', title, text }`. Returns the tile's id.
+ */
+export const importDashboard = (page: Page, title: string, cards: object[]) =>
+	importFile(page, {
+		name: 'cards.dashboard.json',
+		text: JSON.stringify({ format: 'tiles-dashboard', title, version: 2, cards })
+	});
 
 /** The slide being worked on: it is its own editor. */
 export const slideBox = (page: Page) => page.locator('.stage').getByRole('textbox');

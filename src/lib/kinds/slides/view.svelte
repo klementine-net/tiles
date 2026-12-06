@@ -5,7 +5,6 @@
 	import { useQuery } from 'convex-svelte';
 	import CaretLeft from 'phosphor-svelte/lib/CaretLeft';
 	import CaretRight from 'phosphor-svelte/lib/CaretRight';
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import Play from 'phosphor-svelte/lib/Play';
 	import Plus from 'phosphor-svelte/lib/Plus';
 	import PresentationChart from 'phosphor-svelte/lib/PresentationChart';
@@ -16,10 +15,10 @@
 	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
-	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { bringPictures, picturesOf as pictureFiles } from '#lib/pictures/files.js';
 	import { usePictureSrc } from '#lib/pictures/src.js';
 	import { usePictures } from '#lib/pictures/use-pictures.js';
@@ -406,6 +405,20 @@
 	}
 
 	let printer = $state<{ print(): Promise<void> } | null>(null);
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [
+			{ id: 'deck', label: m.slides_download_deck(), run: () => void download() },
+			{
+				id: 'pdf',
+				label: m.slides_download_pdf(),
+				run: () => void printer?.print(),
+				disabled: slides.length === 0
+			}
+		]
+	}));
 </script>
 
 <LiveFrame
@@ -433,23 +446,6 @@
 			bind:presentKey
 			{presentable}
 			onpresent={() => void present()}
-		/>
-	{/snippet}
-	{#snippet actions()}
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			ways={[
-				{ id: 'deck', label: m.slides_download_deck(), run: () => void download() },
-				{
-					id: 'pdf',
-					label: m.slides_download_pdf(),
-					run: () => void printer?.print(),
-					disabled: slides.length === 0
-				}
-			]}
-			disabled={!live.loaded}
 		/>
 	{/snippet}
 	{#if !slide}

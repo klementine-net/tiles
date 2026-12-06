@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { Id } from '#convex/_generated/dataModel.js';
+import type { Kind } from './kinds/index.js';
 
 /**
  * Where the tile on this page sits, as every kind's screen needs it for its bar: the places
@@ -11,6 +12,7 @@ export type Place = {
 	readonly filed:
 		| {
 				id: Id<'artifacts'>;
+				kind: Kind;
 				workspaceId: Id<'workspaces'>;
 				title: string;
 				projectId?: Id<'projects'>;

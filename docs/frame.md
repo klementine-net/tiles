@@ -54,14 +54,28 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 ## A tile's menu, status and templates
 
-- **One menu per artifact** (`src/lib/components/artifact-menu.svelte`), the same on its row and
-  on its own page: rename, move to a folder, pin to the sidebar, copy its link, duplicate,
-  save as template, version history, move to trash.
-- **„Move to“** in the tile menu: its sub-menu is drawn in the page's own layer
-  (`artifact-menu.svelte`). Drawn inside the menu, whose surface clips (for its fading edges),
-  the list of folders would be cut off entirely. An end-to-end test files a tile by pointer
-  and by keyboard. The shared menu part (klementine.ui) still clips sub-menus for any other
-  caller.
+- **One menu per tile** (`src/lib/components/tile-menu/`), the same wherever the tile is named:
+  a right-click on its row in the rail, on a list's row, on its tab (the desktop window) and on
+  its name in its footer, and the ⋯ key of a row. Its rows: Rename, Move to, Pin to sidebar,
+  Pin tab (the desktop window only), Copy link, Duplicate, Save as template, Export, then Move
+  to trash. A template has Rename and Move to trash. One list (`tile-actions.svelte.ts`) makes
+  the ⋯ menu, the right-click menu and, on the tile's own page, ⌘K's rows. A double click on a
+  tile's name (its row in the rail, its tab, its name in the footer) renames it.
+- **Export** in the menu has the kind's ways (a sheet: its file or CSV; a deck: Markdown or
+  print; a page: its file or its HTML). A kind's file is made by its view, which offers its
+  ways while it is open (`offerExport`, `src/lib/tile-export.svelte.ts`); Export from a row
+  opens the tile and exports there (`src/lib/arrival.ts`, a note in the tab's session that
+  lives 20 seconds).
+- **Move to trash** from any of these leaves the tile's page, wherever the menu was: the menu
+  says which tile went (`src/lib/trashed.ts`, a broadcast to every page of the app in this
+  browser, so it reaches a tab's page from the desktop window's rail and tab strip), and the
+  tile's page, hearing its own id, goes to the last step of its trail (its folder, else Home).
+  A tile that someone else trashed stays on its page, which then says it is not there.
+- **„Move to“** and Export: their sub-menus are drawn in the page's own layer
+  (`tile-menu-content.svelte`). Drawn inside the menu, whose surface clips (for its fading
+  edges), they would be cut off entirely. An end-to-end test files a tile by keyboard (the ⋯
+  key of its row in the rail) and by pointer (a right-click on its name). The shared menu part
+  (klementine.ui) still clips sub-menus for any other caller.
 - **Status:** an artifact is `active` (in the lists), a `template` (in the band, never filed) or
   in the `trash` (in no list but the Trash's; trashing deletes nothing, Undo restores it). A
   template is a copy kept as a starting point; "new from template" is another copy
@@ -74,7 +88,11 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   **Trash** above the account. Under „Tiles“ stand the way to All tiles, then the folders („+“
   names a new one), then the tiles filed in no folder, the eight changed last, with „Show all“
   when there are more. A folder's name is the way to its page; the key before it opens the
-  folder in place to the twelve tiles changed last in it (`rail-tile-list.svelte`). Which
+  folder in place to the twelve tiles changed last in it (`rail-tile-list.svelte`). A tile's
+  row (`rail-tile.svelte`) has the tile menu: its ⋯ key always shows on the open tile and on
+  the others while pointed at or focused; a right-click on the row opens the same menu, and a
+  double click renames. A name too long for the rail is whole in a hint, only then
+  (`full-name-hint.svelte`; a tab's name too). Which
   folders stand open is kept per device, like the rail's width. Its edge sets its width
   (drag, or the arrow keys on the focused edge; double-click resets); ⌘\ or its key hides it, and
   a key at the screen's top left brings it back. Both are kept per device
@@ -116,7 +134,7 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 ## Version history
 
-- **History** (`convex/history.ts`, the tile menu's „Version history“; kept for good). Tiles
+- **History** (`convex/history.ts`, the footer's „Version history“ key; kept for good). Tiles
   are changed in place, so versions are kept as they go: one at the end of each editing session
   (5 minutes without a change, or every hour of changes without a pause;
   `convex/lib/history.ts`), its records copied in parts (`snapshots`, `snapshotParts`, well
@@ -135,9 +153,11 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 ## Info beside a tile
 
-- **Info beside a tile** (the bar's ⓘ key): its kind, project, who made it and when, who changed
-  it last, a document's notes (`artifacts.info`). The panel (`src/lib/side-panel.svelte.ts`)
-  shows Info or History, one at a time; which one is kept per device on wide windows.
+- **Info beside a tile** (the footer's ⓘ key): its kind, project, who made it and when, who
+  changed it last, a document's notes (`artifacts.info`). The panel
+  (`src/lib/side-panel.svelte.ts`) shows Comments, History or Info, one at a time, each opened
+  and closed by its key in the footer (`panel-keys.svelte`); which one is kept per device on
+  wide windows.
 
 ## Import and Copy link
 
@@ -205,7 +225,7 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   first rows in about a second, „Show more“ and ⌘K's search answer in about 0.2 s, and
   emptying a trash of 300 takes 6 s. Titles of 200 characters without a space, long German
   compounds, markup, right-to-left text and emoji stay inside their rows, the bar, the rail,
-  the menus and the toasts. On a phone the Export key is its glyph, so the tile's name keeps
+  the menus and the toasts. The footer's keys are glyphs, so on a phone the tile's name keeps
   the room.
 - **Known limits**, none of them said on the screen: a workspace shows its first 200
   projects, 50 templates, 200 members and 200 agent tokens. Search finds a tile by the start

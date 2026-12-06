@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import {
 	deleteForGood,
 	failOnPageErrors,
+	importDashboard,
 	name,
 	startTile,
 	trashFromPage,
@@ -213,13 +214,7 @@ test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card'
 
 	// A dashboard: from a card's menu, about that card; its pin stands on the card.
 	const dashboard = name('Commented dashboard');
-	await startTile(page, 'dashboard', dashboard);
-	await page.getByRole('button', { name: 'Add card' }).first().click();
-	await page.getByRole('menuitem', { name: 'Text' }).click();
-	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Title').fill('Why');
-	await dialog.getByRole('button', { name: 'Add card' }).click();
-	await expect(dialog).toBeHidden();
+	await importDashboard(page, dashboard, [{ kind: 'text', title: 'Why', text: '' }]);
 	await page.getByRole('button', { name: 'Actions for the card Why' }).click();
 	await page.getByRole('menuitem', { name: 'Comment' }).click();
 	await expect(panel(page).locator('.chip')).toHaveText('Why');

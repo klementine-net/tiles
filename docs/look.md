@@ -24,8 +24,10 @@ The chrome is a rail, a slim footer and columns that scroll themselves. The rail
 (`src/routes/_lib/components/rail.svelte`) is 216px wide by default; its edge sets 184 to 360px
 and ⌘\ hides it, both kept per device (`src/routes/_lib/rail.svelte.ts`). It holds the wordmark,
 the workspace, Search (⌘K), Home and Settings, then the person's pinned tiles and the
-workspace's projects scrolling by themselves, the Trash, and the account initial and the
-appearance key at the foot. The footer and a document's paper are described under
+workspace's projects and tiles scrolling by themselves, the Trash, and the account initial and
+the appearance key at the foot. A tile's row there has the tile menu (a right-click, or its ⋯
+key: always there on the open tile, on the others while pointed at or focused), a double
+click renames it, and a name too long for the rail is whole in a hint. The footer and a document's paper are described under
 [The screens' shape](#the-screens-shape). Generic shell pieces (appearance, page change,
 shortcuts and the `?` sheet) are in `src/lib/shell/`. Language and Sign out live in Settings.
 Orange is Klementine's alone.
@@ -51,17 +53,21 @@ itself, and what is said about it as a whole stands under it.
   deck's tools (`slides/tool-bar.svelte`: the slide's writing tools, then what is done with
   the slide, and at the row's end, apart and always in view, „Present“, the row's one filled
   key: what a screen is for stands with its tools, not in the footer).
-  Dashboards and pages have no tools above them.
+  A dashboard and a page have nothing there: an agent fills them, so they have no tools of
+  their own (an empty one gives the line to copy for the agent instead,
+  `src/lib/components/ask-agent.svelte`).
 - **The slim footer** (`src/lib/components/bar.svelte`, 28px; 40px on a phone) is the
   window's quiet line about the thing that is open, on every screen but Home: where the screen
   sits (the trail Home › folder) and its name, its state (one quiet line), who else is here,
-  and what one does with the thing as a whole (a tile's Export, Share, Comments, Info and
-  menu; Add card, Edit HTML; a folder's menu; the Trash's „Empty trash“). Everything in it is
-  one type size, the smallest; the name is told by its ink and weight, and so is a state that
-  needs attention. Its keys are glyphs without a shape, each with its name as a hint; none is
-  filled, and a key with no glyph anyone would know („Empty trash“) stays a word. What a
-  screen is for (a deck's „Present“) is not in it. On a phone the trail folds into a back
-  caret. A missing or broken screen's footer shows only the way back.
+  and its keys. A tile's keys are the panel beside it and nothing else: Comments, Version
+  history and Info (`panel-keys.svelte`); everything else done with a tile is in the tile
+  menu, which a right-click on its name in the footer opens (a double click renames it). A
+  folder has its menu there, the Trash „Empty trash“. Everything in it is one type size, the
+  smallest; the name is told by its ink and weight, and so is a state that needs attention.
+  Its keys are glyphs without a shape, each with its name as a hint; none is filled, and a key
+  with no glyph anyone would know („Empty trash“) stays a word. What a screen is for and a
+  kind's own keys (a deck's „Present“) are not in it: they stand at the top. On a phone the trail folds into a back caret. A missing or broken screen's footer
+  shows only the way back.
 - **A document's paper** is the view's own ground: no card, no edge. It reads down in a column
   46.5rem wide, the thread column stands to its right, and a comment's passage is marked in the
   butter wash ([documents.md](documents.md)).
@@ -127,27 +133,28 @@ build has been made with them yet.
 
 ## What a screen offers, in its bar and in ⌘K
 
-What can be done with the thing a screen shows is said in two places, from one source: the
-keys and the menu in the screen's bar, and ⌘K, where it stands first, under the thing's name.
+What can be done with the thing a screen shows is said in two places, from one source: on the
+screen (a kind's own keys at its top, the keys in its footer, its menu) and in ⌘K, where it
+stands first, under the thing's name: a tile's own keys, then the panel's, then its menu.
 
-- **The source** is `src/lib/screen-actions.svelte.ts`: a part of a bar offers its actions
+- **The source** is `src/lib/screen-actions.svelte.ts`: a part of a screen offers its actions
   for as long as it is on the screen (`offerActions`), and ⌘K lists what is offered. So ⌘K
-  shows exactly what the bar shows, with the same rests (an Export that is off until the
-  tile has loaded, no „Edit HTML“ while the editor is open, no „Empty trash“ in an empty
-  Trash). Home offers nothing.
-- **A kind's keys** are `src/lib/live/tile-action.svelte`: one part per action (Export,
-  Add card, Edit HTML), put into the frame's `actions`; it draws the key and offers
-  the action. With `ways` the key opens a menu of them. A key that stands with a kind's own
-  tools instead (a deck's „Present“) is offered by the kind's view with `offerActions`.
-- **A tile's menu and Info, a project's menu, the Trash's „Empty trash“** offer theirs with
-  `offerActions`. A tile's menu on a list's row offers nothing (`offered` is set on the
-  tile's own page only).
-- **In ⌘K** an action with several ways (a sheet's Export, „Add card“, „Move to“) narrows
+  shows exactly what the screen shows, with the same rests (an Export way that is off until
+  there is something to export, no „Empty trash“ in an empty Trash). Home offers nothing.
+- **A kind's own keys** are `src/lib/live/tile-action.svelte`: one part per action, put into
+  the frame's `actions`, a flat row at the top, by a kind with no row of tools of its own
+  (none has one now); it draws the key and offers the action. The footer's key for sharing by link is one too. With `ways` the key opens a menu of them. A key that stands with a
+  kind's own tools (a deck's „Present“) is offered by the kind's view with `offerActions`.
+- **A tile's menu, the panel's keys, a project's menu, the Trash's „Empty trash“** offer
+  theirs with `offerActions`. A tile's menu on a row or a tab offers nothing (`offered` is set
+  for its name in the footer of its own page only).
+- **In ⌘K** an action with several ways (a sheet's Export, „Move to“) narrows
   the list to them: the field then says the action's name, and one Backspace goes back to
   the whole list (the hint row names that key while the list is narrowed).
   Typed, a way is found by its own words („csv“ finds „Export: CSV, values only“), except
   where the ways are the person's own names: a project's name finds the project, never „Move
   to“ it. How the rows are made is plain code in `src/lib/screen-actions.ts`
   (`tests/screen-actions.test.ts`).
-- `e2e/actions.e2e.ts` reads each kind's bar as a person sees it (and a deck's „Present“
-  above it) and compares it with ⌘K's rows, so a key added some other way fails there.
+- `e2e/actions.e2e.ts` reads each kind's screen as a person sees it (its own keys at the top,
+  the footer's keys, the menu from a right-click on its name) and compares it with ⌘K's rows,
+  so a key added some other way fails there.

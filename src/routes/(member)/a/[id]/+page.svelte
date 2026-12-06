@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { useQuery } from 'convex-svelte';
 	import Question from 'phosphor-svelte/lib/Question';
 	import { api } from '#convex/_generated/api.js';
+	import { arrived } from '#lib/arrival.js';
 	import Bar from '#lib/components/bar.svelte';
 	import LoadError from '#lib/components/load-error.svelte';
 	import { codeOf, errorText } from '#lib/i18n.js';
@@ -12,7 +15,8 @@
 	import { provideRoom } from '#lib/comments/room.svelte.js';
 	import { providePlace } from '#lib/place.svelte.js';
 	import { provideSidePanel } from '#lib/side-panel.svelte.js';
-	import { onMount } from 'svelte';
+	import { provideTileExport } from '#lib/tile-export.svelte.js';
+	import { onTrashed } from '#lib/trashed.js';
 	import CommentsPanel from './_lib/components/comments-panel.svelte';
 	import HistoryPanel from './_lib/components/history-panel.svelte';
 	import InfoPanel from './_lib/components/info-panel.svelte';
@@ -44,8 +48,35 @@
 			? [home, { href: resolve('/(member)/p/[id]', { id: project.id }), label: project.name }]
 			: [home];
 	});
+	// Moved to the trash by this person, from any of its menus (its name in the bar, its row in
+	// the rail, its tab): this page has nothing left to show, so it leaves for where its trail
+	// went while the tile was there (by the time the trash has it, its project is not known).
+	let back = resolve('/');
+	$effect.pre(() => {
+		if (head.data) back = trail.at(-1)!.href;
+	});
+	onMount(() =>
+		onTrashed((gone) => {
+			if (gone === id) void goto(back);
+		})
+	);
 	const panel = provideSidePanel();
-	onMount(() => panel.load());
+	// The kind's screen offers its ways to export here, for the tile menu (tile-export).
+	const exports = provideTileExport();
+	// Opened to do something (the tile menu's Export on a row, a tab, the rail: arrival.ts): the
+	// panel shows it, or the export waits until the screen can run it.
+	function arrive() {
+		const asked = arrived(id);
+		if (asked?.export) exports.pending = asked.export;
+		return asked?.panel;
+	}
+	onMount(() => panel.load(arrive()));
+	// The same tile asked for again while it is open (its tab in front, a row of the rail).
+	afterNavigate((navigation) => {
+		if (navigation.type === 'enter') return;
+		const view = arrive();
+		if (view) panel.show(view);
+	});
 	// The comments' state, shared by the kind's screen (what it points at, its pins) and the
 	// panel beside it. A fresh one per artifact: another tile's selection means nothing here.
 	const room = provideRoom();
@@ -62,6 +93,7 @@
 			return (
 				h && {
 					id: h.id,
+					kind: h.kind,
 					workspaceId: h.workspaceId,
 					title: h.title,
 					projectId: h.project?.id,

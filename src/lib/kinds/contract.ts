@@ -77,6 +77,12 @@ export type KindFrame = {
 	start: (title: string) => Promise<KindStart>;
 	/** Its screen, loaded when an artifact of this kind is opened. */
 	view: () => Promise<{ default: KindView }>;
+	/**
+	 * Its ways to export, by id and name, for the tile menu where the tile is not open (a row, a
+	 * tab, the rail). Its screen offers the same ids with what runs them (tile-export.svelte.ts).
+	 * One way: the menu says only „Export“.
+	 */
+	exports: () => { id: string; label: string }[];
 };
 
 /**

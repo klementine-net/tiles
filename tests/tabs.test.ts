@@ -9,7 +9,10 @@ import {
 	kept,
 	moved,
 	opened,
+	ordered,
 	ownPath,
+	pinnedPage,
+	pinnedPaths,
 	reported,
 	restored,
 	stepped,
@@ -216,7 +219,7 @@ test('a tab shows the page’s title without the app’s name behind it', () => 
 	assert.equal(tabTitle('Tiles · a guide', 'Tiles'), 'Tiles · a guide');
 });
 
-test('the window takes three kinds of word from a tab’s page, and nothing else', () => {
+test('the window takes four kinds of word from a tab’s page (a pin is below), and nothing else', () => {
 	const here = {
 		bridge: BRIDGE,
 		type: 'here',
@@ -255,7 +258,7 @@ test('the window takes three kinds of word from a tab’s page, and nothing else
 	}
 });
 
-test('a tab’s page takes two kinds of word from the window: a place of this app, or Search or Settings', () => {
+test('a tab’s page takes three kinds of word from the window: a place of this app, Search or Settings, and the pinned pages (below)', () => {
 	assert.deepEqual(toTab({ bridge: BRIDGE, type: 'go', url: '/trash' }), {
 		bridge: BRIDGE,
 		type: 'go',
@@ -300,4 +303,106 @@ test('a page brought forward comes in the tab that is on it, else in a new one',
 	assert.equal(more.active, more.tabs.at(-1)!.id);
 	// Not a page of this app: nothing moves.
 	for (const url of ['https://x', '//x', '/desktop']) assert.equal(brought(state, url), state);
+});
+
+test('a pinned tab stands first, and the menu pins and unpins it by its page', () => {
+	let state = opened(opened(fresh(), '/a/one'), '/a/two');
+	const [home, one, two] = state.tabs;
+	state = pinnedPage(state, '/a/two');
+	assert.deepEqual(
+		state.tabs.map((t) => [t.id, !!t.pinned]),
+		[
+			[two.id, true],
+			[home.id, false],
+			[one.id, false]
+		]
+	);
+	// The next pinned one goes after it; the page's query and hash do not matter.
+	state = pinnedPage(state, '/a/one?x=1#y');
+	assert.deepEqual(
+		state.tabs.map((t) => t.id),
+		[two.id, one.id, home.id]
+	);
+	assert.deepEqual(pinnedPaths(state), ['/a/two', '/a/one']);
+	// Unpinned, it goes to the start of the rest.
+	state = pinnedPage(state, '/a/two');
+	assert.deepEqual(
+		state.tabs.map((t) => [t.id, !!t.pinned]),
+		[
+			[one.id, true],
+			[two.id, false],
+			[home.id, false]
+		]
+	);
+	// A page without a tab gets one, pinned and in front.
+	const before = state.tabs.length;
+	state = pinnedPage(state, '/p/three');
+	assert.equal(state.tabs.length, before + 1);
+	const made = state.tabs.find((t) => t.url === '/p/three')!;
+	assert.equal(made.pinned, true);
+	assert.equal(state.active, made.id);
+	assert.deepEqual(pinnedPaths(state), ['/a/one', '/p/three']);
+	// Never another site or the window itself.
+	assert.equal(pinnedPage(state, 'https://evil.example/'), state);
+	assert.equal(pinnedPage(state, '/desktop'), state);
+});
+
+test('two tabs on one page: the menu pins its own tab, not the one in front', () => {
+	let state = opened(opened(fresh(), '/a/one'), '/a/one');
+	const [home, first, second] = state.tabs;
+	assert.equal(state.active, second.id);
+	// The menu of the tab behind: that tab is pinned, the one in front stays as it was.
+	state = pinnedPage(state, '/a/one', first.id);
+	assert.deepEqual(
+		state.tabs.map((t) => [t.id, !!t.pinned]),
+		[
+			[first.id, true],
+			[home.id, false],
+			[second.id, false]
+		]
+	);
+	// A tab on another page is no tab of this one: then the one in front is.
+	state = pinnedPage(state, '/a/one', home.id);
+	assert.deepEqual(
+		state.tabs.filter((t) => t.pinned).map((t) => t.id),
+		[first.id, second.id]
+	);
+});
+
+test('the pinned tabs stay first whatever moved, and come back pinned after a restart', () => {
+	let state = pinnedPage(opened(fresh(), '/a/one'), '/a/one');
+	const [one, home] = state.tabs;
+	// A tab dragged in front of a pinned one: the row puts the pinned ones first again.
+	state = ordered(moved(state, home.id, 0));
+	assert.deepEqual(
+		state.tabs.map((t) => t.id),
+		[one.id, home.id]
+	);
+	assert.equal(ordered(state), state);
+	const back = restored(kept(state));
+	assert.deepEqual(back, state);
+	// Kept by a version without pins: every tab comes back, none pinned.
+	const older = JSON.stringify({ tabs: [{ id: 'a', url: '/', title: '' }], active: 'a' });
+	assert.deepEqual(restored(older).tabs, [{ id: 'a', url: '/', title: '' }]);
+	// Only a plain `true` pins.
+	const odd = JSON.stringify({
+		tabs: [{ id: 'a', url: '/', title: '', pinned: 'yes' }],
+		active: 'a'
+	});
+	assert.equal(restored(odd).tabs[0].pinned, undefined);
+});
+
+test('a page asks the window to pin its tab, and hears which pages are pinned', () => {
+	assert.deepEqual(fromTab({ bridge: BRIDGE, type: 'pin', url: '/a/one' }), {
+		bridge: BRIDGE,
+		type: 'pin',
+		url: '/a/one'
+	});
+	assert.equal(fromTab({ bridge: BRIDGE, type: 'pin', url: 'https://evil.example/' }), null);
+	assert.equal(fromTab({ bridge: BRIDGE, type: 'pin', url: '/desktop' }), null);
+	assert.deepEqual(
+		toTab({ bridge: BRIDGE, type: 'pins', urls: ['/a/one', '//evil.example', '/desktop', 7] }),
+		{ bridge: BRIDGE, type: 'pins', urls: ['/a/one'] }
+	);
+	assert.equal(toTab({ bridge: BRIDGE, type: 'pins', urls: 'all' }), null);
 });

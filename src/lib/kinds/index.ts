@@ -30,7 +30,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { DOCUMENT_VERSION } = await import('./document/records.ts');
 			return { kind: 'document', schema: DOCUMENT_VERSION };
 		},
-		view: () => import('./document/view.svelte')
+		view: () => import('./document/view.svelte'),
+		exports: () => [{ id: 'file', label: m.action_download() }]
 	},
 	sheet: {
 		name: m.kind_sheet,
@@ -43,7 +44,11 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { SHEET_VERSION } = await import('@klementine/svelte-sheet/core');
 			return { kind: 'sheet', schema: SHEET_VERSION };
 		},
-		view: () => import('./sheet/view.svelte')
+		view: () => import('./sheet/view.svelte'),
+		exports: () => [
+			{ id: 'file', label: m.sheet_download_file() },
+			{ id: 'csv', label: m.sheet_download_csv() }
+		]
 	},
 	board: {
 		name: m.kind_board,
@@ -56,7 +61,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { SCHEMA_VERSION } = await import('#lib/kinds/board/format.js');
 			return { kind: 'board', schema: SCHEMA_VERSION };
 		},
-		view: () => import('./board/view.svelte')
+		view: () => import('./board/view.svelte'),
+		exports: () => [{ id: 'file', label: m.action_download() }]
 	},
 	slides: {
 		name: m.kind_slides,
@@ -69,7 +75,11 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { SLIDES_VERSION } = await import('./slides/model.ts');
 			return { kind: 'slides', schema: SLIDES_VERSION };
 		},
-		view: () => import('./slides/view.svelte')
+		view: () => import('./slides/view.svelte'),
+		exports: () => [
+			{ id: 'deck', label: m.slides_download_deck() },
+			{ id: 'pdf', label: m.slides_download_pdf() }
+		]
 	},
 	dashboard: {
 		name: m.kind_dashboard,
@@ -82,7 +92,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { DASHBOARD_VERSION } = await import('./dashboard/model.ts');
 			return { kind: 'dashboard', schema: DASHBOARD_VERSION };
 		},
-		view: () => import('./dashboard/view.svelte')
+		view: () => import('./dashboard/view.svelte'),
+		exports: () => [{ id: 'file', label: m.action_download() }]
 	},
 	page: {
 		name: m.kind_page,
@@ -95,6 +106,10 @@ export const KIND: Record<Kind, KindFrame> = {
 			const { PAGE_VERSION } = await import('./page/model.ts');
 			return { kind: 'page', schema: PAGE_VERSION };
 		},
-		view: () => import('./page/view.svelte')
+		view: () => import('./page/view.svelte'),
+		exports: () => [
+			{ id: 'file', label: m.page_download_file() },
+			{ id: 'html', label: m.page_download_html() }
+		]
 	}
 };

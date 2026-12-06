@@ -68,8 +68,20 @@ an agent was given stay valid.
   a restart. Back undoes the last move in the window, and the tab it happened in comes to the
   front. The same page works in a browser at `/desktop`, which is how the browser tests
   drive it. Search or Settings, opened over a tab's page, do not cover the rail.
-- **A tab's width** is 220px whatever its title (a longer one ends in an ellipsis), so „+“
-  stands right after the last tab.
+- **A tab's menu:** a right-click on a tab on a tile opens the tile menu (the same as on its
+  row in the rail) with „Pin tab“; a tab on another page has „Pin tab“ alone
+  (`tab-menu.svelte`). A double click on a tile's tab renames the tile. „Pin tab“ in a tile's
+  menu anywhere else (the rail, a list in a tab's page, a tile's name in its footer) pins the
+  tab on that tile, or opens one pinned; the window tells the tabs' pages which pages are
+  pinned (`tab-pins.svelte.ts`, the bridge's `pin` and `pins`).
+- **A pinned tab** stands first, with a pin before its name and no close key, and the middle
+  button leaves it; Ctrl W and Delete still close it. More pinned ones stand in the order they
+  were pinned; unpinned, a tab goes to the start of the others. Pins come back after a
+  restart. The rules are this app's for now (`ordered`, `pinnedPage` in
+  `src/lib/desktop/tabs.ts`), not yet Hyades'.
+- **A tab's width** is 220px whatever its title (a longer one ends in an ellipsis, and its
+  whole name is in a hint while the pointer rests on it), so „+“ stands right after the last
+  tab.
 - **More tabs than fit:** they shrink to 104px each, then the row scrolls inside itself and
   never pushes its end („+“, the window's keys) out of the window. The tab in front is
   brought into view, a plain wheel over the row moves it sideways, and an end where tabs go

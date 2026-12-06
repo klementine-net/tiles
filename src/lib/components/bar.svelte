@@ -51,6 +51,7 @@
 		loading = false,
 		heading = true,
 		status,
+		name,
 		children
 	}: {
 		trail?: BarPlace[];
@@ -59,6 +60,8 @@
 		heading?: boolean;
 		/** One quiet line of state before the actions; it gives way first when room runs out. */
 		status?: Snippet;
+		/** The name as something more than words (a tile's: its menu on a right-click). */
+		name?: Snippet;
 		children?: Snippet;
 	} = $props();
 
@@ -87,7 +90,9 @@
 			{:else if title}
 				<BreadcrumbItem class="name">
 					<BreadcrumbPage>
-						{#if heading}<h1>{title}</h1>{:else}{title}{/if}
+						{#if heading}<h1>
+								{#if name}{@render name()}{:else}{title}{/if}
+							</h1>{:else if name}{@render name()}{:else}{title}{/if}
 					</BreadcrumbPage>
 				</BreadcrumbItem>
 			{/if}

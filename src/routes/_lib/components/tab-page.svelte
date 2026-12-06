@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { hearWindow, inTab, tell, type TabKey } from '#lib/desktop/bridge.js';
+	import { heardPins } from '#lib/desktop/tab-pins.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createShortcuts, isMac } from '#lib/shell/shortcuts.svelte.js';
 	import { overlays } from '../overlays.svelte.js';
@@ -12,7 +13,8 @@
 	 * where it is and what it is called, asks for a tab of its own when a link is opened with
 	 * Ctrl or ⌘ or the middle button, and passes the tab keys on, since the keys are the page's
 	 * while it is in front. And it hears the window, whose rail acts on the tab in front: it
-	 * goes to the place the rail names, and opens Search or Settings when the rail's keys ask.
+	 * goes to the place the rail names, opens Search or Settings when the rail's keys ask, and
+	 * learns which pages have a pinned tab (the tile menu's „Pin tab“).
 	 * In a browser there is no such window, and this does nothing.
 	 */
 	let tab = $state(false);
@@ -68,6 +70,7 @@
 		const deaf = hearWindow((said) => {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- a path of this app, checked by the bridge
 			if (said.type === 'go') void goto(said.url);
+			else if (said.type === 'pins') heardPins(said.urls);
 			else if (said.what === 'find') overlays.find = true;
 			else openSettings();
 		});

@@ -15,6 +15,8 @@ export type Tab = {
 	url: string;
 	/** The page's title once it said one; empty until then. */
 	title: string;
+	/** Kept at the start of the row, without its close key (the tile menu's „Pin tab“). */
+	pinned?: boolean;
 };
 
 export type Tabs = { tabs: Tab[]; active: string };
@@ -32,6 +34,49 @@ const newId = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
 		b.toString(36).padStart(2, '0')
 	).join('');
+
+/** A tab's page without its query and hash: what the tile menu pins. */
+export const pathOf = (url: string) => url.split(/[?#]/)[0];
+
+/** The pinned tabs first, each part in its own order. Every change to the row ends here. */
+export function ordered(state: Tabs): Tabs {
+	const at = state.tabs.findIndex((t) => !t.pinned);
+	if (at === -1 || state.tabs.slice(at).every((t) => !t.pinned)) return state;
+	return {
+		...state,
+		tabs: [...state.tabs.filter((t) => t.pinned), ...state.tabs.filter((t) => !t.pinned)]
+	};
+}
+
+/**
+ * The tab on this page pinned, or unpinned: `prefer` where it is on this page (the tab whose
+ * menu it was), else the one in front, else the first on it. A page with no tab gets a new
+ * one, pinned and in front. A pinned tab goes to the end of the pinned ones; an unpinned one
+ * to the start of the rest.
+ */
+export function pinnedPage(state: Tabs, url: string, prefer?: string): Tabs {
+	if (!ownPath(url)) return state;
+	const path = pathOf(url);
+	const on = state.tabs.filter((t) => pathOf(t.url) === path);
+	const tab = on.find((t) => t.id === prefer) ?? on.find((t) => t.id === state.active) ?? on[0];
+	if (!tab) {
+		const next = opened(state, url);
+		return ordered({
+			...next,
+			tabs: next.tabs.map((t) => (t.id === next.active ? { ...t, pinned: true } : t))
+		});
+	}
+	const pin = !tab.pinned;
+	const rest = state.tabs.filter((t) => t.id !== tab.id);
+	const pinned = rest.filter((t) => t.pinned);
+	const loose = rest.filter((t) => !t.pinned);
+	const moved = { ...tab, pinned: pin || undefined };
+	return { ...state, tabs: [...pinned, moved, ...loose] };
+}
+
+/** The pages that have a pinned tab, for the tile menu's „Pin tab“ or „Unpin tab“. */
+export const pinnedPaths = (state: Tabs): string[] =>
+	state.tabs.filter((t) => t.pinned).map((t) => pathOf(t.url));
 
 /** A path of this app: starts with one slash, and is not the window itself. */
 export function ownPath(url: unknown): url is string {
@@ -70,7 +115,7 @@ export function opened(
  */
 export function brought(state: Tabs, url: string): Tabs {
 	if (!ownPath(url)) return state;
-	const on = state.tabs.filter((t) => t.url.split(/[?#]/)[0] === url);
+	const on = state.tabs.filter((t) => pathOf(t.url) === url);
 	const tab = on.find((t) => t.id === state.active) ?? on[0];
 	if (!tab) return opened(state, url);
 	return tab.id === state.active ? state : { ...state, active: tab.id };
@@ -130,12 +175,16 @@ export function restored(raw: string | null | undefined): Tabs {
 		tabs.push({
 			id: t.id,
 			url: t.url,
-			title: typeof t.title === 'string' ? t.title.slice(0, 200) : ''
+			title: typeof t.title === 'string' ? t.title.slice(0, 200) : '',
+			...(t.pinned === true ? { pinned: true } : {})
 		});
 	}
 	if (tabs.length === 0) return fresh();
 	const active = (data as { active?: unknown }).active;
-	return { tabs, active: tabs.some((t) => t.id === active) ? (active as string) : tabs[0].id };
+	return ordered({
+		tabs,
+		active: tabs.some((t) => t.id === active) ? (active as string) : tabs[0].id
+	});
 }
 
 /** A page's title as the tab shows it: without the app's name behind it. */

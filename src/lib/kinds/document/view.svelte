@@ -6,15 +6,14 @@
 	import type { Id } from '#convex/_generated/dataModel.js';
 	import LoadError from '#lib/components/load-error.svelte';
 	import LiveFrame from '#lib/live/frame.svelte';
-	import TileAction from '#lib/live/tile-action.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { bringPictures } from '#lib/pictures/files.js';
 	import { usePictureSrc } from '#lib/pictures/src.js';
 	import { usePictures } from '#lib/pictures/use-pictures.js';
 	import { ScrollArea } from '#lib/registry/ui/scroll-area/index.js';
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { documentFile } from './serialize.ts';
 	import { createShortcuts } from '#lib/shell/shortcuts.svelte.js';
@@ -303,6 +302,12 @@
 			'text/markdown'
 		);
 	}
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [{ id: 'file', label: m.action_download(), run: () => void download() }]
+	}));
 </script>
 
 <LiveFrame
@@ -318,15 +323,6 @@
 			canNote={!!room.pending}
 			onnote={addNote}
 			onpicture={() => void addPictures()}
-		/>
-	{/snippet}
-	{#snippet actions()}
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			onselect={() => void download()}
-			disabled={!live.loaded}
 		/>
 	{/snippet}
 	<div class="room">

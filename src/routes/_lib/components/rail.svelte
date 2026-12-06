@@ -20,7 +20,6 @@
 	import ToolHint from '#lib/components/tool-hint.svelte';
 	import WorkspaceSwitch from '#lib/components/workspace-switch.svelte';
 	import { LIMITS } from '#lib/errors.js';
-	import { KIND } from '#lib/kinds/index.js';
 	import { arrive, glide, leave } from '#lib/list-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Avatar, AvatarFallback, AvatarImage } from '#lib/registry/ui/avatar/index.js';
@@ -35,6 +34,7 @@
 	import { rail } from '../rail.svelte.js';
 	import { openSettings } from '../settings.js';
 	import RailDrop from './rail-drop.svelte';
+	import RailTile from './rail-tile.svelte';
 	import RailTileList from './rail-tile-list.svelte';
 
 	/**
@@ -208,12 +208,8 @@
 				<p class="section-head" id="rail-pinned">{m.rail_pinned()}</p>
 				<ul aria-labelledby="rail-pinned">
 					{#each pins.data as tile (tile.id)}
-						{@const Icon = KIND[tile.kind].icon}
-						{@const href = resolve('/(member)/a/[id]', { id: tile.id })}
 						<li animate:glide in:arrive out:leave>
-							<a class="nav-item sub" {href} aria-current={current(href)}>
-								<Icon size={16} aria-hidden="true" /><span class="truncate">{tile.title}</span>
-							</a>
+							<RailTile {tile} {workspaceId} {current} />
 						</li>
 					{/each}
 				</ul>

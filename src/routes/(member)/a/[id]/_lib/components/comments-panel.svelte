@@ -152,7 +152,7 @@
 	</li>
 {/snippet}
 
-<PanelFrame title={m.notes_label()} closeLabel={m.panel_close()} {onclose}>
+<PanelFrame title={m.notes_label()} closeLabel={m.comments_close()} {onclose}>
 	{#if notes.isLoading}
 		<!-- loading: two threads' geometry -->
 		<div class="flex flex-col gap-5" aria-hidden="true">

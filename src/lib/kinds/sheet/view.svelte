@@ -1,10 +1,10 @@
 <script lang="ts">
-	import DownloadSimple from 'phosphor-svelte/lib/DownloadSimple';
 	import { cellId, Editor, parseRange, type Peer } from '@klementine/svelte-sheet';
 	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { csvFile, toSheetFile } from './file.js';
 	import { sheetSync } from './sync-rules.js';
@@ -12,15 +12,15 @@
 	import FormulaBar from './formula-bar.svelte';
 	import SheetGrid from './grid.svelte';
 	import LiveFrame from '../../live/frame.svelte';
-	import TileAction from '../../live/tile-action.svelte';
 	import { hueOf } from '../../live/presence.svelte.js';
 	import SheetToolbar from './toolbar.svelte';
 
 	/**
-	 * One sheet: a spreadsheet the team and its agents change in place. Under the bar sit the
+	 * One sheet: a spreadsheet the team and its agents change in place. From the top: the
 	 * tools, the entry bar and the grid; what a person types is saved as they go, and what
 	 * anyone else changes (a colleague, an agent) shows up without a reload. The frame around it
-	 * (live-frame.svelte) holds the bar and the states; this adds the sheet and Export.
+	 * (live-frame.svelte) holds the bar at the foot and the states; this adds the sheet and its
+	 * ways to export (file or CSV, for the tile menu).
 	 *
 	 * The sheet itself is `@klementine/svelte-sheet`: its editor (the cells, the selection, the
 	 * entry being typed) and its grid. This file is where it meets the app: the live sync
@@ -116,6 +116,15 @@
 		editor.commit();
 		downloadFile(`${fileName(title(), 'sheet')}.csv`, csvFile(editor.sheet), 'text/csv');
 	}
+
+	// Its ways to export, for the tile menu (Export) and ⌘K.
+	offerExport(() => ({
+		ready: live.loaded,
+		ways: [
+			{ id: 'file', label: m.sheet_download_file(), run: downloadSheet },
+			{ id: 'csv', label: m.sheet_download_csv(), run: downloadCsv }
+		]
+	}));
 </script>
 
 <LiveFrame
@@ -124,18 +133,6 @@
 	errorTitle={m.sheet_error_title()}
 	contentErrorTitle={m.sheet_cells_error_title()}
 >
-	{#snippet actions()}
-		<TileAction
-			id="download"
-			label={m.action_download()}
-			icon={DownloadSimple}
-			ways={[
-				{ id: 'file', label: m.sheet_download_file(), run: downloadSheet },
-				{ id: 'csv', label: m.sheet_download_csv(), run: downloadCsv }
-			]}
-			disabled={!live.loaded}
-		/>
-	{/snippet}
 	<div class="sheet">
 		<!-- A press on a tool does not take the focus from the cell being worked on. A menu's
 		     button and a field are left alone: they take the focus and hand it back. -->

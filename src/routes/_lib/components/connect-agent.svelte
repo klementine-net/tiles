@@ -15,7 +15,7 @@
 	import { Spinner } from '#lib/registry/ui/spinner/index.js';
 	import { AGENT_WAYS, connectStep, connectText, newToken, type AgentWay } from '../connect.js';
 	import { connecting } from '../connecting.svelte.js';
-	import CopyBlock from './copy-block.svelte';
+	import CopyBlock from '#lib/components/copy-block.svelte';
 
 	/**
 	 * Home's way to the person's own agent, until it has made its first tile: choose the agent,

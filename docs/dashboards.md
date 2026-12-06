@@ -149,12 +149,13 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   grow from zero, hairline grid, a legend from two series on, a tooltip under the pointer, and
   the numbers as a table from the card's menu (the keyboard's and a screen reader's way to
   them). `scale.ts` holds the arithmetic and is tested on its own.
-- **People:** „Add card“ in the bar (and in the empty state) opens the dialog: what it shows,
-  its title, and where its numbers come from: a sheet (or a new one, started beside the
-  dashboard) and a range, every row or summed up, or a connection and its SQL (the fields are
-  shared with a slide's
-  figure, which also takes rows typed into it: `src/lib/kinds/table-source-fields.svelte`). A
-  card's menu: Edit, Comment ([comments.md](comments.md); a card's open threads show as a pin
+- **People:** an agent puts the cards on. An empty dashboard says so and gives the line to
+  copy for the agent, which names the tile by its id, so the agent fills this one and makes no
+  other (`src/lib/components/ask-agent.svelte`). A person changes what is there: a card's Edit
+  opens the dialog: what it shows, its title, and where its numbers come from: a sheet (or a
+  new one, started beside the dashboard) and a range, every row or summed up, or a connection
+  and its SQL (the fields are shared with a slide's figure, which also takes rows typed into
+  it: `src/lib/kinds/table-source-fields.svelte`). A card's menu: Edit, Comment ([comments.md](comments.md); a card's open threads show as a pin
   beside its menu's key), Run again (a query), Show as table, its width, Move earlier and later,
   Remove (with Undo). A card can also be dragged by its head to another place (the pointer's
   shortcut for the two „Move“ items).

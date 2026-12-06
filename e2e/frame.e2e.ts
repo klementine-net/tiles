@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
-import { expect, test, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Locator, type WebSocketRoute } from '@playwright/test';
 import {
 	chooseFile,
 	content,
@@ -10,6 +10,7 @@ import {
 	home,
 	name,
 	openFind,
+	openTileMenu,
 	rail,
 	run,
 	saved,
@@ -28,6 +29,8 @@ import {
  */
 
 failOnPageErrors();
+
+const names = async (rows: Locator) => (await rows.allTextContents()).map((text) => text.trim());
 
 test('⌘K starts a tile, then finds it by its title', async ({ page }) => {
 	const title = name('Find me');
@@ -66,7 +69,7 @@ test('⌘K goes to places: Trash, then Settings', async ({ page }) => {
 test('a pinned tile sits in the rail until it is unpinned', async ({ page }) => {
 	const title = name('Pinned');
 	await startDocument(page, title);
-	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await openTileMenu(page, title);
 	await page.getByRole('menuitem', { name: 'Pin to sidebar' }).click();
 	// The rail lists it among the tiles too: the pinned ones are a list of their own.
 	const pinned = rail(page)
@@ -75,12 +78,58 @@ test('a pinned tile sits in the rail until it is unpinned', async ({ page }) => 
 	await expect(pinned).toBeVisible();
 	await expect(pinned).toHaveAttribute('aria-current', 'page');
 
-	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await openTileMenu(page, title);
 	await page.getByRole('menuitem', { name: 'Unpin from sidebar' }).click();
 	await expect(pinned).toHaveCount(0);
 
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
+});
+
+test('the tile menu is the same on its row in the rail and on its name; a double click renames', async ({
+	page
+}) => {
+	const title = name('Railed');
+	const renamed = name('Railed again');
+	const again = name('Railed thrice');
+	await startDocument(page, title);
+	const foot = page.locator('footer.bar');
+	const row = rail(page).getByRole('link', { name: title });
+
+	// The open tile's ⋯ key shows on its row; a right-click on the row opens the same menu.
+	await expect(rail(page).getByRole('button', { name: `Actions for ${title}` })).toHaveCSS(
+		'opacity',
+		'1'
+	);
+	await row.click({ button: 'right' });
+	const fromRow = await names(page.getByRole('menu').getByRole('menuitem'));
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	const menu = await openTileMenu(page, title);
+	expect(await names(menu.getByRole('menuitem'))).toEqual(fromRow);
+	await page.keyboard.press('Escape');
+
+	// A double click on the row renames it; so does one on its name in the bar.
+	await row.dblclick();
+	let naming = page.getByRole('dialog', { name: 'Rename' });
+	await naming.getByLabel('Title').fill(renamed);
+	await naming.getByRole('button', { name: 'Save' }).click();
+	await expect(rail(page).getByRole('link', { name: renamed })).toBeVisible();
+	await expect(foot.getByText(renamed, { exact: true })).toBeVisible();
+	await foot.getByText(renamed, { exact: true }).dblclick();
+	naming = page.getByRole('dialog', { name: 'Rename' });
+	await naming.getByLabel('Title').fill(again);
+	await naming.getByRole('button', { name: 'Save' }).click();
+	await expect(foot.getByText(again, { exact: true })).toBeVisible();
+
+	// Moved to the trash from its row in the rail while it is open: its page leaves, as it does
+	// from the menu on its name.
+	await rail(page)
+		.getByRole('button', { name: `Actions for ${again}` })
+		.click();
+	await page.getByRole('menuitem', { name: 'Move to trash' }).click();
+	await page.waitForURL((url) => !url.pathname.startsWith('/a/'));
+	await deleteForGood(page, again);
 });
 
 test('Info beside a tile says who made it, and closes', async ({ page }) => {
@@ -460,8 +509,7 @@ for (const kind of ['document', 'sheet', 'slides'] as const) {
 		await page.reload();
 		await shows('Second words');
 
-		await page.getByRole('button', { name: `Actions for ${title}` }).click();
-		await page.getByRole('menuitem', { name: 'Version history' }).click();
+		await page.locator('footer.bar').getByRole('button', { name: 'Version history' }).click();
 		const panel = page.getByRole('complementary', { name: 'Version history' });
 		const rows = panel.locator('[data-slot="item"]');
 		await rows.first().getByRole('button', { name: 'Restore' }).click();
@@ -564,7 +612,7 @@ test('Copy link puts the tile’s address on the clipboard', async ({ page, cont
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const title = name('Linked');
 	const id = await startDocument(page, title);
-	await page.getByRole('button', { name: `Actions for ${title}` }).click();
+	await openTileMenu(page, title);
 	await page.getByRole('menuitem', { name: 'Copy link' }).click();
 	await expect(
 		page.locator('[data-slot="toaster-item"]').filter({ hasText: 'Link copied' })
@@ -598,7 +646,7 @@ test('a project removed in another window says so in this one', async ({ page, c
 	await expect(rail(page).getByRole('link', { name: project })).toHaveCount(0);
 });
 
-test('„Move to“ in the tile menu files a tile in a project and takes it out again, by pointer and by keyboard', async ({
+test('„Move to“ in the tile menu files a tile in a project and takes it out again, by keyboard and by pointer', async ({
 	page
 }) => {
 	const title = name('Moved');
@@ -610,23 +658,32 @@ test('„Move to“ in the tile menu files a tile in a project and takes it out 
 	await page.waitForURL(/\/p\//);
 	await startDocument(page, title);
 	const trail = page.getByRole('navigation', { name: 'Path' });
-	const menuKey = page.getByRole('button', { name: `Actions for ${title}` });
 
-	// By pointer: the menu, „Move to“, the project.
-	await menuKey.click();
-	await page.getByRole('menuitem', { name: 'Move to', exact: true }).click();
-	await page.getByRole('menuitemradio', { name: project }).click();
-	await expect(trail.getByRole('link', { name: project })).toBeVisible();
-
-	// By keyboard: the same menu, opened and steered with the keys alone, back out of the project.
-	await menuKey.focus();
+	// By keyboard: the ⋯ key on the open tile's row in the rail, its menu opened and steered
+	// with the keys alone, into the project.
+	await rail(page)
+		.getByRole('button', { name: `Actions for ${title}` })
+		.focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused();
 	await page.keyboard.press('ArrowDown');
 	await expect(page.getByRole('menuitem', { name: 'Move to', exact: true })).toBeFocused();
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByRole('menuitemradio', { name: 'No folder' })).toBeFocused();
+	const shelf = page.getByRole('menuitemradio', { name: project });
+	// The workspace may hold other folders (a run stopped before it cleaned up): down until this
+	// one has the focus.
+	for (let i = 0; i < 40 && !(await shelf.evaluate((el) => el === document.activeElement)); i++) {
+		await page.keyboard.press('ArrowDown');
+	}
+	await expect(shelf).toBeFocused();
 	await page.keyboard.press('Enter');
+	await expect(trail.getByRole('link', { name: project })).toBeVisible();
+
+	// By pointer: a right-click on the tile's name in its bar, „Move to“, out of the project.
+	await openTileMenu(page, title);
+	await page.getByRole('menuitem', { name: 'Move to', exact: true }).click();
+	await page.getByRole('menuitemradio', { name: 'No folder' }).click();
 	await expect(trail.getByRole('link', { name: project })).toHaveCount(0);
 
 	// Clean up: the tile, then the project.
