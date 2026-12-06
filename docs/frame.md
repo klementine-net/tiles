@@ -70,7 +70,10 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   says which tile went (`src/lib/trashed.ts`, a broadcast to every page of the app in this
   browser, so it reaches a tab's page from the desktop window's rail and tab strip), and the
   tile's page, hearing its own id, goes to the last step of its trail (its folder, else Home).
-  A tile that someone else trashed stays on its page, which then says it is not there.
+  A tile that someone else trashed stays on its page, which then says it is not there. An
+  end-to-end test trashes the open tile from its row in the rail (`e2e/frame.e2e.ts`) and, in
+  the desktop window, from its tab, from the window's rail and by a drop on the Trash
+  (`e2e/desktop.e2e.ts`).
 - **„Move to“** and Export: their sub-menus are drawn in the page's own layer
   (`tile-menu-content.svelte`). Drawn inside the menu, whose surface clips (for its fading
   edges), they would be cut off entirely. An end-to-end test files a tile by keyboard (the ⋯

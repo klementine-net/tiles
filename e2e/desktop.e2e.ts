@@ -424,6 +424,46 @@ test('the rail is the window’s: its places open in the tab in front or a new t
 	await page.keyboard.press('Home');
 });
 
+test('a tile moved to the trash from its tab, from the window’s rail or by a drop leaves its page in the tab', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	await openWindow(page);
+	// What a page says of a tile that is in the trash: never shown here, the page leaves first.
+	const gone = front(page).getByText('This tile isn’t here');
+	const trash = page.getByRole('menuitem', { name: 'Move to trash' });
+
+	// From its tab's menu: the menu is the window's, the tile's page is the tab's.
+	const fromTab = name('Trashed from its tab');
+	await startDocumentInTab(page, fromTab);
+	await selected(page).click({ button: 'right' });
+	await trash.click();
+	await expect(homeInTab(page)).toBeVisible();
+	await expect(gone).toHaveCount(0);
+
+	// From its row in the window's rail.
+	const fromRail = name('Trashed from the rail');
+	await startDocumentInTab(page, fromRail);
+	await railOf(page)
+		.getByRole('button', { name: `Actions for ${fromRail}` })
+		.click();
+	await trash.click();
+	await expect(homeInTab(page)).toBeVisible();
+	await expect(gone).toHaveCount(0);
+
+	// Dropped on the rail's Trash while it is the page in front.
+	const dropped = name('Dropped while open');
+	await startDocumentInTab(page, dropped);
+	await railOf(page)
+		.getByRole('link', { name: dropped, exact: true })
+		.dragTo(railOf(page).getByRole('link', { name: 'Trash' }));
+	await expect(homeInTab(page)).toBeVisible();
+	await expect(gone).toHaveCount(0);
+
+	// Clean up in the plain app: delete them for good.
+	for (const title of [fromTab, fromRail, dropped]) await deleteForGood(page, title);
+});
+
 test('the window’s own page never leaves: a move away from it is shown in the tab in front', async ({
 	page
 }) => {
