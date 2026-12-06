@@ -29,6 +29,10 @@ address is fixed when the app is built.
   download got; one that fails says why and what to do (a firewall that holds Node back, or
   `CONVEX_BIN`), and leaves no file a later start would take for the program. Its licence is
   Convex's own, the Functional Source License (FSL-1.1-Apache-2.0), not MIT.
+- **The functions** (`convex/`) are pushed to the database when they differ from those it was
+  given last (a fingerprint in the data folder, `pushed`): the database's variables (who the
+  person is, `SHARE_URL`) in one request, then one `convex deploy`. A start after an update
+  takes a second or two longer for it.
 - **The data** is one folder (`DATA_DIR`, by default `./data`): the database, its files, and
   the secret its keys are made from. A copy of it, taken while the server is stopped, is a
   backup.

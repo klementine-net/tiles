@@ -107,11 +107,19 @@ fn server_url() -> Url {
     format!("http://{SERVER}{START}").parse().expect("a URL")
 }
 
-/// Where this app keeps its data and the server's log: `data` in the system's folder for the
-/// app, or the folder `TILES_DATA_DIR` names. A folder of its own inside the app's, because
-/// the web view keeps its files beside it and both have one called `storage`.
+/// Where this app keeps its data and the server's log: the folder `TILES_DATA_DIR` names, else
+/// the one the person chose on the start page (`chosen_file`), else `data` in the system's
+/// folder for the app. A folder of its own inside the app's, because the web view keeps its
+/// files beside it and both have one called `storage`.
 fn data_dir(handle: &AppHandle) -> PathBuf {
     if let Some(dir) = std::env::var_os("TILES_DATA_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    if let Some(dir) = chosen_file(handle)
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .map(|text| text.trim().to_string())
+        .filter(|dir| !dir.is_empty())
+    {
         return PathBuf::from(dir);
     }
     handle
@@ -119,6 +127,12 @@ fn data_dir(handle: &AppHandle) -> PathBuf {
         .app_data_dir()
         .unwrap_or_else(|_| home().join(".tiles"))
         .join("data")
+}
+
+/// The file that keeps the data folder the person chose, in the system's folder for the app's
+/// settings (not in the data folder: that is what may be gone).
+fn chosen_file(handle: &AppHandle) -> Option<PathBuf> {
+    handle.path().app_config_dir().ok().map(|dir| dir.join("data-folder"))
 }
 
 fn log_file(handle: &AppHandle) -> PathBuf {
@@ -158,10 +172,10 @@ fn server_place(handle: &AppHandle) -> (PathBuf, String) {
 
 /// `node server/start.ts` in the app's folder (the launcher: the database, its functions, then
 /// the built app). What the server says goes to `server.log` beside the data.
-fn start_server(app_dir: &Path, node: &str, data: &Path, log: &Path) -> std::io::Result<Child> {
-    std::fs::create_dir_all(data)?;
-    let out = File::create(log)?;
-    let err = out.try_clone()?;
+fn start_server(app_dir: &Path, node: &str, data: &Path, log: &Path) -> Result<Child, NotStarted> {
+    std::fs::create_dir_all(data).map_err(NotStarted::Folder)?;
+    let out = File::create(log).map_err(NotStarted::Folder)?;
+    let err = out.try_clone().map_err(NotStarted::Folder)?;
     let mut cmd = Command::new(node);
     cmd.arg("server/start.ts")
         .current_dir(app_dir)
@@ -199,7 +213,15 @@ fn start_server(app_dir: &Path, node: &str, data: &Path, log: &Path) -> std::io:
         // No console window beside the app's own (CREATE_NO_WINDOW).
         cmd.creation_flags(0x0800_0000);
     }
-    cmd.spawn()
+    cmd.spawn().map_err(NotStarted::Node)
+}
+
+/// Why the server could not be started at all.
+enum NotStarted {
+    /// The data folder could not be made, or the log in it written.
+    Folder(std::io::Error),
+    /// Node could not be run.
+    Node(std::io::Error),
 }
 
 /// SIGTERM to the server's group first, so the server stops its database and both finish what
@@ -241,6 +263,8 @@ enum Started {
     NotYet,
     /// Node could not be run at all.
     NoNode,
+    /// The data folder could not be made or written.
+    NoFolder,
     Running,
 }
 
@@ -259,9 +283,13 @@ fn start_on_main(handle: &AppHandle) -> Started {
             *handle.state::<Server>().0.lock().unwrap() = Some(child);
             Started::Running
         }
-        Ok(Err(e)) => {
+        Ok(Err(NotStarted::Node(e))) => {
             eprintln!("Tiles: couldn't run Node: {e}");
             Started::NoNode
+        }
+        Ok(Err(NotStarted::Folder(e))) => {
+            eprintln!("Tiles: couldn't use the data folder: {e}");
+            Started::NoFolder
         }
         // The app is quitting: the main thread never got to it.
         Err(_) => Started::NotYet,
@@ -288,20 +316,47 @@ fn fetching(log: &Path) -> bool {
         .is_ok_and(|text| text.contains(FETCHING_LINE) && !text.contains(FETCHED_LINE))
 }
 
-/// A path as a JavaScript string's inside (single quotes around it).
-fn quoted(path: &Path) -> String {
-    path.display().to_string().replace('\\', "\\\\").replace('\'', "\\'")
+/// Text as a JavaScript string's inside (single quotes around it).
+fn quoted(text: &str) -> String {
+    text.replace('\\', "\\\\")
+        .replace('\'', "\\'")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
+/// What the server has said about its start so far (its `[start]` lines, without the mark), one
+/// per line, for the bundled page's log of what is going on.
+fn start_lines(log: &Path) -> String {
+    std::fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.strip_prefix("[start] "))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Runs beside the window while it shows the bundled page: starts the server when nothing is on
 /// the port, tells the bundled page what is going on (fallback/index.html, `say`), and moves the
 /// window to the server's page as soon as that answers.
 fn bring_up(handle: AppHandle) {
-    let began = Instant::now();
+    let mut began = Instant::now();
     let mut started = Started::NotYet;
-    let log_path = log_file(&handle);
-    let log = quoted(&log_path);
+    let mut log_path = log_file(&handle);
+    let mut log = quoted(&log_path.display().to_string());
     loop {
+        // „Try again“ or „Choose folder“ on the start page: a server that is left is stopped,
+        // and the start begins anew, in the folder that may have changed.
+        if handle.state::<Again>().0.swap(false, Ordering::Relaxed) {
+            if let Some(child) = handle.state::<Server>().0.lock().unwrap().take() {
+                stop_server(child);
+            }
+            started = Started::NotYet;
+            began = Instant::now();
+            log_path = log_file(&handle);
+            log = quoted(&log_path.display().to_string());
+        }
         let found = probe();
         // The page answers; or the server this app started says it is open. The second needs no
         // connection from this program, which matters where a firewall holds or refuses a new
@@ -342,6 +397,8 @@ fn bring_up(handle: AppHandle) {
             "taken"
         } else if let Started::NoNode = started {
             "no_node"
+        } else if let Started::NoFolder = started {
+            "no_folder"
         } else if exited {
             "exited"
         } else if matches!(started, Started::Running) && fetching(&log_path) {
@@ -353,12 +410,68 @@ fn bring_up(handle: AppHandle) {
         };
         // Said on every round, not only when it changes: the page may not have loaded the first time.
         if let Some(window) = handle.get_webview_window("main") {
-            let _ = window.eval(format!("window.say && window.say('{word}', '{log}')"));
+            // Only this run's: until the server starts, the file is the last run's.
+            let lines = match started {
+                Started::Running => quoted(&start_lines(&log_path)),
+                _ => String::new(),
+            };
+            let _ = window.eval(format!("window.say && window.say('{word}', '{log}', '{lines}')"));
         }
 
         let pause = if began.elapsed() > Duration::from_secs(60) { 1000 } else { 200 };
         std::thread::sleep(Duration::from_millis(pause));
     }
+}
+
+/// Set by the start page's „Try again“ and „Choose folder“: the start begins anew.
+struct Again(AtomicBool);
+
+/// Whether a command comes from the bundled start page. Its capability already names only that
+/// page (capabilities/start-page.json); this holds even if a capability is changed later.
+fn from_start_page(webview: &tauri::Webview) -> bool {
+    webview.url().is_ok_and(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
+}
+
+/// The start page's „Try again“: the start stopped, and begins anew.
+#[tauri::command]
+fn start_again(webview: tauri::Webview) {
+    if from_start_page(&webview) {
+        webview.state::<Again>().0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// The start page's „Choose folder“: the system's folder picker, with the page's own title
+/// (in the page's language). A folder chosen is kept and the start begins anew in it; true if
+/// one was chosen.
+#[tauri::command]
+async fn choose_data_folder(webview: tauri::Webview, title: String) -> bool {
+    use tauri_plugin_dialog::DialogExt;
+    if !from_start_page(&webview) {
+        return false;
+    }
+    let handle = webview.app_handle().clone();
+    let Some(folder) = handle
+        .dialog()
+        .file()
+        .set_title(title)
+        .blocking_pick_folder()
+        .and_then(|picked| picked.into_path().ok())
+    else {
+        return false;
+    };
+    let Some(file) = chosen_file(&handle) else {
+        return false;
+    };
+    let kept = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(&file, folder.display().to_string()));
+    if let Err(e) = kept {
+        eprintln!("Tiles: couldn't keep the chosen folder: {e}");
+        return false;
+    }
+    handle.state::<Again>().0.store(true, Ordering::Relaxed);
+    true
 }
 
 /// Whether the window may go to an address: this app's own pages and nothing else. Another
@@ -449,6 +562,9 @@ pub fn run() {
         )
         .manage(Server(Mutex::new(None)))
         .manage(Up(AtomicBool::new(false)))
+        .manage(Again(AtomicBool::new(false)))
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![start_again, choose_data_folder])
         .setup(|app| {
             #[cfg(not(target_os = "macos"))]
             background::tray::put(app.handle());

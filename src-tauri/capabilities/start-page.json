@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "start-page",
+	"description": "The bundled start page, when a start stopped, may start it again, and may ask for another data folder (the system's folder picker opens; the choice is the person's). Only the bundled page: it names no remote address, so the app's pages on 127.0.0.1 never get these.",
+	"windows": ["main"],
+	"permissions": ["allow-start-again", "allow-choose-data-folder"]
+}

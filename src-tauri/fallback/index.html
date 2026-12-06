@@ -7,8 +7,8 @@
 		<style>
 			/* The window shows this while the local server starts, and when it does not. It ships
 			   inside the shell and can't use the app's theme, so the two grounds and inks are the
-			   theme's own values, and the shapes are the app's: a 216px rail, a 60px bar, Home's
-			   row of keys for a new tile and the list under it. */
+			   theme's own values. In the middle: the app's icon, and under it what the start is
+			   doing, a line for each step as the server reports it (src/lib.rs, `say`). */
 			html {
 				height: 100%;
 				background: light-dark(#f2efe7, #1b1916);
@@ -25,14 +25,12 @@
 				height: 100%;
 				margin: 0;
 				display: grid;
-				grid-template-columns: 216px 1fr;
-				grid-template-rows: 44px minmax(0, 1fr);
+				grid-template-rows: 44px minmax(0, 1fr) 44px;
 				overflow: hidden;
 			}
 			/* The window has no system title bar: this row is where it is taken by and closed,
 			   as the row of tabs is once the app is up. A Mac keeps its own buttons, at the start. */
 			.top {
-				grid-column: 1 / -1;
 				display: flex;
 				align-items: center;
 				justify-content: flex-end;
@@ -57,68 +55,73 @@
 				outline: 2px solid currentColor;
 				outline-offset: -2px;
 			}
-			.ghost {
-				background: color-mix(in oklab, currentColor 7%, transparent);
-				border-radius: 8px;
-			}
-			.rail {
-				display: grid;
-				align-content: start;
-				gap: 10px;
-				padding: 18px 14px;
-			}
-			.rail .ghost {
-				height: 28px;
-			}
-			.rail .ghost:first-child {
-				width: 64px;
-				margin-bottom: 14px;
-			}
-			.main {
-				display: grid;
-				grid-template-rows: 60px 1fr;
-				min-width: 0;
-			}
-			.bar {
-				display: flex;
-				align-items: center;
-				padding: 0 20px;
-			}
-			.bar .ghost {
-				width: 120px;
-				height: 24px;
-			}
-			.home {
-				display: grid;
-				align-content: start;
-				gap: 28px;
-				padding: 20px;
-				min-height: 0;
-			}
-			.keys {
-				display: grid;
-				grid-template-columns: repeat(3, minmax(0, 1fr));
-				gap: 10px;
-			}
-			.keys .ghost {
-				height: 56px;
-				border-radius: 14px;
-			}
-			.list {
-				display: grid;
-				gap: 8px;
-			}
-			.list .ghost {
-				height: 44px;
-				border-radius: 12px;
-			}
-			.told {
+			.middle {
 				display: grid;
 				place-content: center;
 				justify-items: center;
+				gap: 28px;
+				padding: 24px;
+				min-height: 0;
+			}
+			.icon {
+				width: 96px;
+				height: 96px;
+			}
+			/* What the start is doing: done steps quiet with a tick, the current one in ink. */
+			.log {
+				display: grid;
+				gap: 4px;
+				margin: 0;
+				padding: 0;
+				/* As wide as its widest line, and that box centred under the icon. */
+				width: max-content;
+				max-width: 100%;
+				list-style: none;
+				font-size: 13px;
+				color: light-dark(#5c594e, #bdb6a8);
+			}
+			.log li {
+				display: grid;
+				grid-template-columns: 14px auto;
+				align-items: center;
+				gap: 8px;
+			}
+			.log li.now {
+				color: light-dark(#24231d, #f2efe7);
+			}
+			.log .mark {
+				width: 14px;
+				height: 14px;
+				display: grid;
+				place-items: center;
+			}
+			.log .dot {
+				width: 6px;
+				height: 6px;
+				border-radius: 50%;
+				background: currentColor;
+			}
+			.log .tick {
+				display: none;
+			}
+			.log li.done .tick {
+				display: block;
+			}
+			.log li.done .dot {
+				display: none;
+			}
+			.log .share:empty {
+				display: none;
+			}
+			.log .share {
+				margin-left: 0.5em;
+				font-variant-numeric: tabular-nums;
+			}
+			.told {
+				display: grid;
+				justify-items: center;
 				gap: 8px;
 				text-align: center;
-				padding: 24px;
 				-webkit-user-select: text;
 				user-select: text;
 				cursor: auto;
@@ -133,21 +136,50 @@
 				max-width: 52ch;
 				color: light-dark(#5c594e, #bdb6a8);
 			}
-			code {
-				font-family: 'JetBrains Mono', ui-monospace, monospace;
-				font-size: 13px;
-				overflow-wrap: anywhere;
+			/* The one key of an error: quiet, ink on a faint ground, the app's rounding. */
+			.act {
+				margin-top: 12px;
+				height: 36px;
+				padding: 0 16px;
+				border: 0;
+				border-radius: 999px;
+				background: color-mix(in oklab, currentColor 10%, transparent);
+				color: inherit;
+				font: inherit;
+				font-size: 14px;
+				font-weight: 500;
+				cursor: pointer;
+			}
+			.act:hover {
+				background: color-mix(in oklab, currentColor 16%, transparent);
+			}
+			.act:focus-visible {
+				outline: 2px solid currentColor;
+				outline-offset: 2px;
+			}
+			.act:disabled {
+				opacity: 0.5;
+				cursor: default;
 			}
 			[hidden] {
 				display: none !important;
 			}
 			@media (prefers-reduced-motion: no-preference) {
-				.ghost {
-					animation: breathe 1.6s ease-in-out infinite alternate;
+				.log li {
+					animation: arrive 180ms ease-out;
+				}
+				@keyframes arrive {
+					from {
+						opacity: 0;
+						transform: translateY(4px);
+					}
+				}
+				.log li.now .dot {
+					animation: breathe 0.8s ease-in-out infinite alternate;
 				}
 				@keyframes breathe {
 					to {
-						opacity: 0.55;
+						opacity: 0.3;
 					}
 				}
 			}
@@ -167,84 +199,161 @@
 				</svg>
 			</button>
 		</div>
-		<div class="rail" aria-hidden="true">
-			<div class="ghost"></div>
-			<div class="ghost"></div>
-			<div class="ghost"></div>
-			<div class="ghost"></div>
-		</div>
-		<div class="main">
-			<div class="bar" aria-hidden="true"><div class="ghost"></div></div>
-			<!-- loading: the server is starting; the shapes are where Home's parts will be -->
-			<div class="home" id="ghosts" aria-hidden="true">
-				<div class="keys">
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-				</div>
-				<div class="list">
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-					<div class="ghost"></div>
-				</div>
-			</div>
-			<!-- error: the shell said why the app's page has not come (src/lib.rs, bring_up) -->
+		<main class="middle">
+			<img class="icon" src="icon.svg" alt="Tiles" />
+			<!-- loading: what the start is doing, step by step (filled in by `say`) -->
+			<ol class="log" id="log" aria-live="polite"></ol>
+			<!-- error: what stopped the start, and the key that helps (src/lib.rs, bring_up; server/start-error.ts) -->
 			<div class="told" id="told" role="alert" hidden>
 				<h1 id="title"></h1>
 				<p id="text"></p>
+				<button type="button" class="act" id="act" hidden></button>
 			</div>
-		</div>
+		</main>
 		<script>
-			// The app's words live in the server; this page has only these, in both languages. The
-			// shell keeps trying whatever is shown, and brings the app up as soon as the server
-			// answers. `{log}` is the server's log file, which the shell names.
+			// The app's words live in the server; this page has only these, in both languages.
+			// While the server starts, the page shows its steps and nothing else. When the start
+			// stops, it says what happened in a title, what to do in a line (none where the key
+			// says it all), and offers the key that does it: `choose` (another folder for the
+			// data) or `again` (start again). Where the person can do nothing, there is no key.
 			const WORDS = {
 				en: {
-					fetching: [
-						'Tiles is fetching its database',
-						'Once, on the first start: 50 to 65 MB from GitHub. If a firewall asks about Node, allow it.'
+					folder: ['Tiles can’t open its folder', 'Choose a folder for your tiles.', 'choose'],
+					secret_invalid: [
+						'Tiles can’t read its folder',
+						'Choose another folder for your tiles.',
+						'choose'
 					],
-					waiting: [
-						'Tiles is still starting',
-						'The first start sets up the database and takes a little longer. If a firewall asked about this app, allow it: the app only connects to this computer. Its server fetches the database program once, from github.com.'
+					disk_full: ['The disk is full', 'Free some space, then try again.', 'again'],
+					data_in_use: ['Tiles is already open', 'Close the other Tiles, then try again.', 'again'],
+					taken: ['Another program is using Tiles’ port', 'Tiles opens by itself once it is free.'],
+					download: [
+						'Tiles couldn’t download its database',
+						'Check the internet connection, then try again.',
+						'again'
 					],
-					exited: [
-						'Tiles could not start',
-						'The reason is at the end of <code>{log}</code>. Once it is fixed, open the app again.'
-					],
-					no_node: [
-						'Node was not found',
-						'Tiles runs on Node. Install Node 24, or set <code>TILES_NODE</code> to its path, then open the app again.'
-					],
-					taken: [
-						'Another program is using port 47610',
-						'Close it. The app opens by itself once the port is free.'
-					]
+					platform: ['This computer isn’t supported yet', 'Tiles can’t run its database here.'],
+					no_node: ['Tiles is missing Node', 'Install Node 24, then try again.', 'again'],
+					database_failed: ['The database didn’t start', '', 'again'],
+					setup_failed: ['This version couldn’t be set up', '', 'again'],
+					unknown: ['Tiles couldn’t start', '', 'again'],
+					choose: 'Choose folder',
+					again: 'Try again',
+					picker: 'Choose a folder for your tiles'
 				},
 				de: {
-					fetching: [
-						'Tiles lädt seine Datenbank',
-						'Einmalig beim ersten Start: 50 bis 65 MB von GitHub. Falls eine Firewall nach Node fragt, erlaube es.'
+					folder: [
+						'Tiles kann seinen Ordner nicht öffnen',
+						'Wähle einen Ordner für deine Tiles.',
+						'choose'
 					],
-					waiting: [
-						'Tiles startet noch',
-						'Der erste Start richtet die Datenbank ein und dauert etwas länger. Falls eine Firewall nach dieser App gefragt hat, erlaube sie: Die App verbindet sich nur mit diesem Computer. Ihr Server lädt das Datenbankprogramm einmalig von github.com.'
+					secret_invalid: [
+						'Tiles kann seinen Ordner nicht lesen',
+						'Wähle einen anderen Ordner für deine Tiles.',
+						'choose'
 					],
-					exited: [
-						'Tiles konnte nicht starten',
-						'Der Grund steht am Ende von <code>{log}</code>. Sobald er behoben ist, öffne die App erneut.'
+					disk_full: [
+						'Der Speicher ist voll',
+						'Schaffe etwas Platz und versuche es dann erneut.',
+						'again'
 					],
-					no_node: [
-						'Node wurde nicht gefunden',
-						'Tiles läuft mit Node. Installiere Node 24 oder setze <code>TILES_NODE</code> auf den Pfad und öffne die App dann erneut.'
+					data_in_use: [
+						'Tiles ist schon geöffnet',
+						'Schließe das andere Tiles und versuche es dann erneut.',
+						'again'
 					],
 					taken: [
-						'Ein anderes Programm nutzt Port 47610',
-						'Schließe es. Die App öffnet sich von selbst, sobald der Port frei ist.'
-					]
+						'Ein anderes Programm nutzt den Port von Tiles',
+						'Tiles öffnet sich von selbst, sobald er frei ist.'
+					],
+					download: [
+						'Tiles konnte seine Datenbank nicht laden',
+						'Prüfe die Internetverbindung und versuche es dann erneut.',
+						'again'
+					],
+					platform: [
+						'Dieser Computer wird noch nicht unterstützt',
+						'Tiles kann seine Datenbank hier nicht ausführen.'
+					],
+					no_node: [
+						'Tiles fehlt Node',
+						'Installiere Node 24 und versuche es dann erneut.',
+						'again'
+					],
+					database_failed: ['Die Datenbank ist nicht gestartet', '', 'again'],
+					setup_failed: ['Diese Version konnte nicht eingerichtet werden', '', 'again'],
+					unknown: ['Tiles konnte nicht starten', '', 'again'],
+					choose: 'Ordner wählen',
+					again: 'Erneut versuchen',
+					picker: 'Wähle einen Ordner für deine Tiles'
+				}
+			};
+			// The server's code for what stopped it (server/start-error.ts) and the shell's own
+			// words (src/lib.rs), each to the words above that say what to do.
+			const SAYS = {
+				data_folder: 'folder',
+				no_folder: 'folder',
+				disk_full: 'disk_full',
+				data_in_use: 'data_in_use',
+				secret_invalid: 'secret_invalid',
+				port_taken: 'taken',
+				taken: 'taken',
+				fetch_unreachable: 'download',
+				fetch_refused: 'download',
+				fetch_stalled: 'download',
+				fetch_mismatch: 'download',
+				archive_invalid: 'download',
+				platform_unsupported: 'platform',
+				program_missing: 'platform',
+				no_node: 'no_node',
+				database_failed: 'database_failed',
+				setup_failed: 'setup_failed',
+				unknown: 'unknown'
+			};
+
+			// The steps of a start, in order, and the server's lines that begin and end each
+			// (server/start.ts, backend.ts, program.ts). A step shows once it has begun; one the
+			// server skips (the program is there, the functions are up to date) never shows.
+			const STEPS = [
+				// Begun as soon as the page shows; ended once the server says anything.
+				{ id: 'server' },
+				{
+					id: 'fetch',
+					begins: (line) => line.startsWith('fetching the database program'),
+					ends: (line) => line.startsWith('the database program is kept')
+				},
+				{
+					id: 'database',
+					begins: (line) => line === 'starting the database',
+					ends: (line) => line.startsWith('database up')
+				},
+				{
+					id: 'functions',
+					begins: (line) => line === 'setting up the functions',
+					ends: (line) => line === 'functions pushed'
+				},
+				{
+					id: 'open',
+					// The window moves to the app as soon as it is open, so this is the step
+					// after the functions, until then.
+					begins: (line) => line === 'functions pushed' || line === 'functions are up to date',
+					ends: () => false
+				}
+			];
+			const STEP_WORDS = {
+				en: {
+					server: 'Starting the server',
+					fetch: 'Fetching the database program',
+					database: 'Starting the database',
+					functions: 'Setting up this version of the app',
+					open: 'Opening Tiles'
+				},
+				de: {
+					server: 'Server wird gestartet',
+					fetch: 'Datenbankprogramm wird geladen',
+					database: 'Datenbank wird gestartet',
+					functions: 'Diese Version der App wird eingerichtet',
+					open: 'Tiles wird geöffnet'
 				}
 			};
 			const lang = navigator.language.startsWith('de') ? 'de' : 'en';
@@ -259,21 +368,101 @@
 				close.addEventListener('click', () => shell.close());
 			}
 
-			let shown = 'starting';
-			/** Called by the shell with one word (starting, fetching, waiting, exited, no_node or taken) and the log's path. */
-			window.say = (word, log) => {
-				if (word === shown) return;
-				shown = word;
-				const words = WORDS[lang][word];
-				document.getElementById('ghosts').hidden = !!words;
-				document.getElementById('told').hidden = !words;
-				if (!words) return;
-				document.getElementById('title').textContent = words[0];
-				// The path is put in as text, never as markup.
-				const text = document.getElementById('text');
-				text.innerHTML = words[1];
-				const code = text.querySelector('code');
-				if (code && code.textContent === '{log}') code.textContent = log || 'server.log';
+			const TICK =
+				'<svg class="tick" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+			const list = document.getElementById('log');
+
+			// The log: one row per step that has begun, ticked once it has ended; the newest
+			// unended one is what is going on now. The server's lines: one per line, unmarked.
+			const show = (text) => {
+				const lines = text ? text.split('\n') : [];
+				const rows = [];
+				for (const step of STEPS) {
+					const begun = step.id === 'server' || lines.some(step.begins);
+					if (!begun) continue;
+					const done = step.id === 'server' ? lines.length > 0 : lines.some(step.ends);
+					let share = '';
+					if (step.id === 'fetch' && !done) {
+						const last = lines.filter((line) => /: \d+%$/.test(line)).at(-1);
+						if (last) share = last.slice(last.lastIndexOf(' ') + 1);
+					}
+					rows.push({ id: step.id, done, share });
+				}
+				const now = rows.findLast((row) => !row.done);
+				for (const [i, row] of rows.entries()) {
+					let item = list.children[i];
+					if (!item || item.dataset.step !== row.id) {
+						item = document.createElement('li');
+						item.dataset.step = row.id;
+						item.innerHTML =
+							'<span class="mark">' +
+							TICK +
+							'<span class="dot"></span></span><span><span class="words"></span><span class="share"></span></span>';
+						item.querySelector('.words').textContent = STEP_WORDS[lang][row.id];
+						list.insertBefore(item, list.children[i] || null);
+					}
+					item.classList.toggle('done', row.done);
+					item.classList.toggle('now', row === now);
+					item.querySelector('.share').textContent = row.share;
+				}
+				while (list.children.length > rows.length) list.lastElementChild.remove();
+			};
+			show('');
+
+			// The shell's two commands for this page (src/lib.rs: start_again, choose_data_folder).
+			const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+			const act = document.getElementById('act');
+			act.addEventListener('click', async () => {
+				act.disabled = true;
+				if (act.dataset.key === 'choose') {
+					const chosen = await invoke('choose_data_folder', { title: WORDS[lang].picker });
+					// Nothing chosen: the page stays as it was, its key ready again.
+					if (!chosen) act.disabled = false;
+				} else {
+					await invoke('start_again');
+				}
+				// Shown again on the shell's next word, even when it is the same failure.
+				shownStop = undefined;
+			});
+
+			let shownLines = null;
+			let shownStop = null;
+			/**
+			 * Called by the shell on every round with one word (starting, fetching, waiting,
+			 * exited, no_node, no_folder or taken), the log's path, and the server's start lines
+			 * so far.
+			 */
+			window.say = (word, log, lines) => {
+				lines = lines || '';
+				if (lines !== shownLines) {
+					shownLines = lines;
+					show(lines);
+				}
+				// What stopped the start: the shell's word, or for a server that ended, its code.
+				let stop = null;
+				if (word === 'exited') {
+					const said = lines.split('\n').find((line) => line.startsWith('stopped: '));
+					const code = said ? said.slice('stopped: '.length).trim() : 'unknown';
+					stop = SAYS[code] || 'unknown';
+				} else if (word in SAYS) {
+					stop = SAYS[word];
+				}
+				if (stop === shownStop) return;
+				shownStop = stop;
+				list.hidden = stop !== null;
+				const told = document.getElementById('told');
+				told.hidden = stop === null;
+				if (stop === null) return;
+				const [title, text, key] = WORDS[lang][stop];
+				document.getElementById('title').textContent = title;
+				const line = document.getElementById('text');
+				line.textContent = text;
+				line.hidden = !text;
+				// The key, where the shell can do it (not in a plain browser).
+				act.hidden = !key || !invoke;
+				act.disabled = false;
+				act.dataset.key = key || '';
+				act.textContent = key ? WORDS[lang][key] : '';
 			};
 		</script>
 	</body>

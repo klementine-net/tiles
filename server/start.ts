@@ -30,6 +30,7 @@ import { LIMITS } from '../src/lib/errors.ts';
 import { setShowWindow } from '../src/lib/server/window.ts';
 import { computerName } from './person.ts';
 import { serve } from './serve.ts';
+import { StartError, STOPPED, stoppedCode } from './start-error.ts';
 import { windowOf } from './window.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -50,13 +51,17 @@ function free(port: number, host: string): Promise<void> {
 		probe.once('error', (e: NodeJS.ErrnoException) =>
 			reject(
 				e.code === 'EADDRINUSE'
-					? new Error(`Port ${port} is taken. Set PORT to a free one.`, { cause: e })
+					? new StartError('port_taken', `Port ${port} is taken. Set PORT to a free one.`, {
+							cause: e
+						})
 					: e
 			)
 		);
 		probe.listen(port, host, () => probe.close(() => resolve()));
 	});
 }
+
+const dataDir = resolve(env.DATA_DIR ?? join(root, 'data'));
 
 /** The database, once it runs: whatever fails after that has to stop it again. */
 let backend: RunningBackend | null = null;
@@ -81,7 +86,7 @@ async function main(): Promise<void> {
 	const person = computerName(LIMITS.personName);
 	backend = await startBackend({
 		bin,
-		dataDir: resolve(env.DATA_DIR ?? join(root, 'data')),
+		dataDir,
 		port: convexPort,
 		sitePort: number('CONVEX_SITE_PORT', 3211),
 		root,
@@ -117,7 +122,9 @@ async function main(): Promise<void> {
 		});
 	} catch (e) {
 		if ((e as NodeJS.ErrnoException).code === 'EADDRINUSE') {
-			throw new Error(`Port ${port} is taken. Set PORT to a free one.`, { cause: e });
+			throw new StartError('port_taken', `Port ${port} is taken. Set PORT to a free one.`, {
+				cause: e
+			});
 		}
 		throw e;
 	}
@@ -153,6 +160,8 @@ async function stopDatabase(): Promise<void> {
 }
 
 main().catch(async (e) => {
+	// The code first, for the desktop app's start page (server/start-error.ts), then the reason.
+	console.error(`[start] ${STOPPED} ${stoppedCode(e, dataDir)}`);
 	console.error(`[start] ${e instanceof Error ? e.message : String(e)}`);
 	await stopDatabase();
 	process.exit(1);

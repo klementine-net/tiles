@@ -28,6 +28,7 @@ import {
 } from 'node:fs';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
+import { StartError } from './start-error.ts';
 
 const run = promisify(execFile);
 
@@ -93,7 +94,8 @@ async function claim(dataDir: string): Promise<void> {
 	if (pid !== null && pid !== process.pid) {
 		const command = await commandOf(pid);
 		if (command?.includes('start.ts')) {
-			throw new Error(
+			throw new StartError(
+				'data_in_use',
 				`Another server (process ${pid}) has this data folder open: ${dataDir}. Stop it first.`
 			);
 		}
@@ -127,7 +129,10 @@ function secretOf(dataDir: string): string {
 	}
 	const secret = readFileSync(file, 'utf8').trim();
 	if (!/^[0-9a-f]{64}$/.test(secret)) {
-		throw new Error(`${file} does not hold a secret this server made. Restore it from a backup.`);
+		throw new StartError(
+			'secret_invalid',
+			`${file} does not hold a secret this server made. Restore it from a backup.`
+		);
 	}
 	return secret;
 }
@@ -160,7 +165,10 @@ async function answers(url: string, child: ChildProcess, logFile: string): Promi
 	const until = Date.now() + 60_000;
 	while (Date.now() < until) {
 		if (child.exitCode !== null) {
-			throw new Error(`The database stopped while starting. Its log: ${logFile}`);
+			throw new StartError(
+				'database_failed',
+				`The database stopped while starting. Its log: ${logFile}`
+			);
 		}
 		try {
 			const res = await fetch(`${url}/version`, { signal: AbortSignal.timeout(2000) });
@@ -170,7 +178,10 @@ async function answers(url: string, child: ChildProcess, logFile: string): Promi
 		}
 		await new Promise((resolve) => setTimeout(resolve, 200));
 	}
-	throw new Error(`The database did not answer within a minute. Its log: ${logFile}`);
+	throw new StartError(
+		'database_failed',
+		`The database did not answer within a minute. Its log: ${logFile}`
+	);
 }
 
 /** Runs the Convex CLI against this database; rejects with what it said when it fails. */
@@ -198,7 +209,33 @@ async function cli(options: BackendOptions, envFile: string, args: string[]): Pr
 	} catch (e) {
 		const failure = e as { stdout?: string; stderr?: string };
 		const said = `${failure.stdout ?? ''}${failure.stderr ?? ''}`.trim().split('\n').slice(-12);
-		throw new Error(`convex ${args[0]} failed:\n${said.join('\n')}`, { cause: e });
+		throw new StartError('setup_failed', `convex ${args[0]} failed:\n${said.join('\n')}`, {
+			cause: e
+		});
+	}
+}
+
+/**
+ * Sets the deployment's variables in one request, the one `convex env set` sends for each: a
+ * run of the CLI per variable took most of a second each.
+ */
+async function setVariables(
+	url: string,
+	adminKey: string,
+	variables: Record<string, string>
+): Promise<void> {
+	const changes = Object.entries(variables).map(([name, value]) => ({ name, value }));
+	const answer = await fetch(`${url}/api/update_environment_variables`, {
+		method: 'POST',
+		headers: { Authorization: `Convex ${adminKey}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify({ changes })
+	});
+	if (!answer.ok) {
+		const said = (await answer.text()).slice(0, 2000);
+		throw new StartError(
+			'setup_failed',
+			`Setting the database's variables failed (${answer.status}): ${said}`
+		);
 	}
 }
 
@@ -213,6 +250,7 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
 
 	// The backend writes its log straight into the file: nothing here has to keep reading it.
 	const logFile = join(dataDir, 'database.log');
+	log('starting the database');
 	const out = openSync(logFile, 'w');
 	const child = spawn(
 		bin,
@@ -253,7 +291,8 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
 		// Something else on that port would answer too: the one started here has to be alive.
 		await new Promise((resolve) => setTimeout(resolve, 300));
 		if (child.exitCode !== null) {
-			throw new Error(
+			throw new StartError(
+				'database_failed',
 				`The database stopped while starting (is port ${port} taken?). Its log: ${logFile}`
 			);
 		}
@@ -280,9 +319,8 @@ export async function startBackend(options: BackendOptions): Promise<RunningBack
 				{ mode: 0o600 }
 			);
 			// The variables first: the functions name them, and a push fails while one is missing.
-			for (const [name, value] of Object.entries(options.variables)) {
-				await cli(options, envFile, ['env', 'set', name, value]);
-			}
+			log('setting up the functions');
+			await setVariables(url, adminKey, options.variables);
 			await cli(options, envFile, [
 				'deploy',
 				'--yes',

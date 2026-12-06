@@ -5,8 +5,9 @@
  *   icon-small.svg  the icon at 16 to 32 px, drawn on a 16-pixel grid
  *
  * Writes, beside them: the PNGs a Linux package installs (and the window's own icon),
- * icon.ico for Windows, icon.icns for macOS; and static/favicon.svg, a copy of the small
- * drawing. Never edit those by hand: change a drawing, then run
+ * icon.ico for Windows, icon.icns for macOS; static/favicon.svg, a copy of the small
+ * drawing; and src-tauri/fallback/icon.svg, a copy of the full one for the page the window
+ * shows while the app starts. Never edit those by hand: change a drawing, then run
  *
  *   node scripts/icons.mjs
  *
@@ -163,6 +164,10 @@ writeFileSync(join(icons, 'icon.icns'), Buffer.concat([icnsHead, ...icnsParts]))
 
 writeFileSync(join(root, 'static', 'favicon.svg'), small);
 
+// ── The window's start page ────────────────────────────────────────────────────────────────
+
+writeFileSync(join(root, 'src-tauri', 'fallback', 'icon.svg'), full);
+
 console.log(
-	`icons: ${Object.keys(PNGS).length} PNGs, icon.ico (${icoPictures.length} sizes), icon.icns (${icnsParts.length} parts), favicon.svg`
+	`icons: ${Object.keys(PNGS).length} PNGs, icon.ico (${icoPictures.length} sizes), icon.icns (${icnsParts.length} parts), favicon.svg, fallback/icon.svg`
 );

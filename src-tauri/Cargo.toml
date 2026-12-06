@@ -23,6 +23,9 @@ tauri-plugin-window-state = "2"
 # Opening the app a second time brings the first window forward instead of starting a second
 # server on the same data.
 tauri-plugin-single-instance = "2"
+# The start page's „Choose folder“, when the data folder can't be used: the system's own
+# folder picker, opened from Rust (the pages get none of its commands).
+tauri-plugin-dialog = "2"
 
 # The icon in the tray and its one notification speak the system's language. A Mac has neither:
 # there the app stays in the Dock.

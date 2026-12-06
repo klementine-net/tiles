@@ -597,7 +597,32 @@ test('the lines the desktop shell waits for are the ones the start writes', () =
 	assert.ok(shell.includes(`"[start] ${FETCHING}"`), 'the shell knows the line of a download');
 	assert.ok(shell.includes(`"[start] ${FETCHED}"`), 'and the line that ends it');
 	assert.ok(shell.includes('"[start] open http"') && start.includes('[start] open http'));
-	// and the bundled page has words for it, in both languages
+	// and the bundled page shows it as a step (the next test)
+});
+
+test("the start page's steps begin and end at lines the start writes", () => {
+	const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 	const page = read('../src-tauri/fallback/index.html');
-	assert.equal(page.split('fetching: [').length - 1, 2);
+	const backend = read('../server/backend.ts');
+	// The page reads each line without the "[start] " the server puts before it.
+	assert.ok(page.includes(`line.startsWith('${FETCHING}')`), 'a download begins');
+	assert.ok(page.includes(`line.startsWith('${FETCHED}')`), 'and ends');
+	for (const line of [
+		'starting the database',
+		'setting up the functions',
+		'functions pushed',
+		'functions are up to date'
+	]) {
+		assert.ok(backend.includes(`log('${line}')`), `the start writes "${line}"`);
+		assert.ok(page.includes(`line === '${line}'`), `the page reads "${line}"`);
+	}
+	assert.ok(backend.includes('log(`database up on'));
+	assert.ok(page.includes("line.startsWith('database up')"));
+	// the shell hands the page those lines
+	const shell = read('../src-tauri/src/lib.rs');
+	assert.ok(shell.includes('strip_prefix("[start] ")'));
+	// and every step has words in both languages
+	for (const step of ['server', 'fetch', 'database', 'functions', 'open']) {
+		assert.equal(page.split(`\t${step}: '`).length - 1, 2, step);
+	}
 });

@@ -13,9 +13,21 @@ pnpm desktop       # cargo run in src-tauri: builds the shell, opens the window
 
 A Tauri window around the one server of [server.md](server.md) (`src-tauri/`, Rust; it needs
 Rust's cargo on the PATH).
-It opens at once on a small bundled page, starts `server/start.ts` with the data in the
-system's folder for the app (`~/.local/share/com.simon-lund.tiles/data` on Linux, or
-`TILES_DATA_DIR`), and moves to the app when the server says it is open. Closing the window
+It opens at once on a small bundled page (`src-tauri/fallback/`), starts `server/start.ts`
+with the data in the system's folder for the app (`~/.local/share/com.simon-lund.tiles/data`
+on Linux, or `TILES_DATA_DIR`), and moves to the app when the server says it is open. The page
+shows the app's icon and, under it, a line for each step of the start as the server's log
+reports it (the server, fetching the database program, the database, setting up a new
+version's functions, opening), so a slow first start says what it is waiting for. A start
+that stops shows, instead, what happened in plain words and the one key that helps: „Choose
+folder“ where the data folder can't be used (the system's folder picker; the choice is kept in
+the app's settings folder as `data-folder`, and `TILES_DATA_DIR` still comes first), „Try
+again“ where starting anew may help, none where the person can do nothing. The server writes a
+code for what stopped it into its log (`[start] stopped: <code>`, `server/start-error.ts`), and
+the page has words for every code; the log itself stays in the data folder (`server.log`). The
+two keys are commands of the shell (`start_again`, `choose_data_folder`) that only the bundled
+page may call (`capabilities/start-page.json` names no remote address, and each command checks
+the page again): the app's pages, where a page tile runs HTML an agent wrote, never reach them. Closing the window
 keeps all of it running (In the background, below). Quitting stops the server and its database;
 so does killing the app (Linux). Opening it a second time brings the first window forward. Its
 own ports are 47610 (the app, and `http://localhost:47610/mcp` for
@@ -117,7 +129,9 @@ an agent was given stay valid.
     Wayland puts the window in front when an agent shows a tile.
   - The bundled page's words while the server fetches its database program: the shell's code
     for them passes its compiler, and a node test holds the log lines it waits for, but the
-    window has not been opened on a machine without the program.
+    window has not been opened on a machine without the program. Its log of the steps and
+    its error pages were rendered in headless Chrome with the lines a start writes, not yet in
+    the window.
   - Copy link, Print and file Import in the window (nothing could click there on the virtual
     display; Export was pressed by a script).
   - The window says nothing after an Export, so the person has to know to look in Downloads.
