@@ -112,7 +112,7 @@ test('a board’s tools stand in a flat row above the canvas, and their keys sti
 
 	// The tile's name and what is done with it as a whole stand under it.
 	const foot = page.locator('footer.bar');
-	await expect(foot.getByRole('button', { name: 'Download' })).toBeVisible();
+	await expect(foot.getByRole('button', { name: 'Export' })).toBeVisible();
 	// Asked until the layout has come to rest: read in the instant the rail comes back, the
 	// footer was once measured a few pixels off, in no frame that is painted.
 	await expect

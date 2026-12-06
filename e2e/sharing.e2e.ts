@@ -34,7 +34,7 @@ const importKey = (page: Page) =>
 
 /** Skips the test where this Tiles has no place to share to. */
 async function offered(page: Page) {
-	await expect(page.locator('footer.bar').getByRole('button', { name: 'Download' })).toBeEnabled();
+	await expect(page.locator('footer.bar').getByRole('button', { name: 'Export' })).toBeEnabled();
 	const there = await share(page)
 		.waitFor({ timeout: 4_000 })
 		.then(() => true)

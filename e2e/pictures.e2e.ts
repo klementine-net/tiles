@@ -175,7 +175,7 @@ test('a document takes pictures by its key, its menu, a paste and a drop, with c
 
 	// The file holds them; opened, it is the same document with pictures of its own.
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Download' }).click();
+	await page.getByRole('button', { name: 'Export' }).click();
 	const file = readFileSync((await (await download).path())!, 'utf8');
 	expect(file).toMatch(/!\[The counter\]\[picture-\d\]/);
 	expect(file).toContain('\n[picture-1]: data:image/');
@@ -249,7 +249,7 @@ test('a slide takes pictures, beside its words or alone', async ({ page }) => {
 	);
 
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Download' }).click();
+	await page.getByRole('button', { name: 'Export' }).click();
 	await page.getByRole('menuitem', { name: 'Slides as Markdown' }).click();
 	const file = readFileSync((await (await download).path())!, 'utf8');
 	expect(file).toMatch(/!\[\]\[picture-1\][\s\S]*\n\[picture-1\]: data:image\//);
@@ -300,7 +300,7 @@ test('a board takes pictures, keeps their proportions, and they are in a picture
 		.toBe('its blue');
 
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Download' }).click();
+	await page.getByRole('button', { name: 'Export' }).click();
 	const file = JSON.parse(readFileSync((await (await download).path())!, 'utf8'));
 	const assets = file.records.filter((r: { type: string }) => r.type === 'asset');
 	expect(assets.map((r: { src: string }) => r.src.slice(0, 11))).toEqual([

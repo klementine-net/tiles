@@ -99,7 +99,7 @@ an agent was given stay valid.
 - **Proven** (Linux, WebKitGTK 2.52, on a virtual display): the window draws the app and the
   tabs; a second launch ends by itself; the app killed with `kill -9` takes its server and
   database with it; the server killed, then a new start, comes up; a start that fails shows
-  why and where the log is; a tile's Download lands in the Downloads folder, under its own
+  why and where the log is; a tile's Export lands in the Downloads folder, under its own
   name (the shell says where on its error stream, the window does not). A hostile page tile
   (the browser test's, with more ways out) got no HTTP request to another server, could not
   read the app's page or the window's, had no storage, and saw no Tauri object; and the
@@ -119,8 +119,8 @@ an agent was given stay valid.
     for them passes its compiler, and a node test holds the log lines it waits for, but the
     window has not been opened on a machine without the program.
   - Copy link, Print and file Import in the window (nothing could click there on the virtual
-    display; Download was pressed by a script).
-  - The window says nothing after a Download, so the person has to know to look in Downloads.
+    display; Export was pressed by a script).
+  - The window says nothing after an Export, so the person has to know to look in Downloads.
   - A link to another site (it does nothing: opening the system browser from here needs a way
     that agent-written HTML cannot use).
   - A real display (NVIDIA and Wayland) has shown the window with the system's title bar,

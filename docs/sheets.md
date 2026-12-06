@@ -74,7 +74,7 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   the engine's edits for agents (`applySheetOps`) have none yet. It reads a kind only in the
   sheet file, and a file with kinds makes a sheet with them. Its `clear` takes a cell's kind
   off with the rest; `write` keeps it.
-- **File:** Download gives `<title>.sheet.json` (`format: tiles-sheet`, cells by address,
+- **File:** Export gives `<title>.sheet.json` (`format: tiles-sheet`, cells by address,
   styles, kinds, column widths; the engine's file under this app's name, `src/lib/kinds/sheet/file.ts`)
   or CSV with the values only. A file that carries the engine's own name (`svelte-sheet`) is
   not read as a sheet here. In CSV, text that

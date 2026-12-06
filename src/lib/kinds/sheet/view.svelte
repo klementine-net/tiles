@@ -20,7 +20,7 @@
 	 * One sheet: a spreadsheet the team and its agents change in place. Under the bar sit the
 	 * tools, the entry bar and the grid; what a person types is saved as they go, and what
 	 * anyone else changes (a colleague, an agent) shows up without a reload. The frame around it
-	 * (live-frame.svelte) holds the bar and the states; this adds the sheet and Download.
+	 * (live-frame.svelte) holds the bar and the states; this adds the sheet and Export.
 	 *
 	 * The sheet itself is `@klementine/svelte-sheet`: its editor (the cells, the selection, the
 	 * entry being typed) and its grid. This file is where it meets the app: the live sync

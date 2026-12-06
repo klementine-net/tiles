@@ -56,7 +56,7 @@ const DATA_SCHEMA = {
 const PAGE_TOOLS: Tool[] = [
 	{
 		name: 'page_create',
-		description: `Make a page: a small app your team opens at a URL and uses together (a poll, a checklist, a sign-up sheet, a tracker, a calculator, a little tool for one job). You write its screen as HTML; what people enter is kept by the page and shared live. ${WRITING} ${API} ${EXAMPLE} Pass \`html\` (and \`data\` to fill it), or a page \`file\` (what Download gives, to bring a page back as it was). Returns the artifact id, the page \`rev\` and the URL to give the user.`,
+		description: `Make a page: a small app your team opens at a URL and uses together (a poll, a checklist, a sign-up sheet, a tracker, a calculator, a little tool for one job). You write its screen as HTML; what people enter is kept by the page and shared live. ${WRITING} ${API} ${EXAMPLE} Pass \`html\` (and \`data\` to fill it), or a page \`file\` (what Export gives, to bring a page back as it was). Returns the artifact id, the page \`rev\` and the URL to give the user.`,
 		inputSchema: {
 			type: 'object',
 			properties: {

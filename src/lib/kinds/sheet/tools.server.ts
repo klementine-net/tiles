@@ -40,7 +40,7 @@ const SHEET_TOOLS: Tool[] = [
 	{
 		name: 'sheet_create',
 		description:
-			'Make a spreadsheet your team can open and change live. Pass `rows` (a table that starts at A1), or `csv`, or a sheet `file` (what Download gives, to bring a sheet back as it was). Returns the artifact id, the sheet `rev`, the `range` written, the cells that show an error, and the URL to give the user.',
+			'Make a spreadsheet your team can open and change live. Pass `rows` (a table that starts at A1), or `csv`, or a sheet `file` (what Export gives, to bring a sheet back as it was). Returns the artifact id, the sheet `rev`, the `range` written, the cells that show an error, and the URL to give the user.',
 		inputSchema: {
 			type: 'object',
 			properties: {

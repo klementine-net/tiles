@@ -147,7 +147,7 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   opens with one, else by the file's name; CSV and TSV become a sheet, written from A1 as if
   typed (the separator is the file's own: a comma, a semicolon or a tab; a semicolon file's
   decimal commas are read as numbers; UTF-8, UTF-16 and Windows-1252 are read); a sheet or
-  board file from Download comes back as the same sheet or board. Each kind names the files
+  board file from Export comes back as the same sheet or board. Each kind names the files
   it opens in the kinds' files registry (`src/lib/kinds/files.ts`, its reader in
   `<kind>/open.ts`); the agent door builds its records with the same functions. Everything
   that can be wrong with a file is found before anything is made
@@ -205,7 +205,7 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   first rows in about a second, „Show more“ and ⌘K's search answer in about 0.2 s, and
   emptying a trash of 300 takes 6 s. Titles of 200 characters without a space, long German
   compounds, markup, right-to-left text and emoji stay inside their rows, the bar, the rail,
-  the menus and the toasts. On a phone the Download key is its glyph, so the tile's name keeps
+  the menus and the toasts. On a phone the Export key is its glyph, so the tile's name keeps
   the room.
 - **Known limits**, none of them said on the screen: a workspace shows its first 200
   projects, 50 templates, 200 members and 200 agent tokens. Search finds a tile by the start

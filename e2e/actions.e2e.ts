@@ -37,7 +37,7 @@ for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page']
 		const foot = page.locator('footer.bar');
 		const menu = `Actions for ${title}`;
 		await expect(foot.getByRole('button', { name: menu })).toBeVisible();
-		await expect(foot.getByRole('button', { name: 'Download' })).toBeEnabled();
+		await expect(foot.getByRole('button', { name: 'Export' })).toBeEnabled();
 		// What a screen is for stands with its own tools at the top, never in the bar: a deck's
 		// „Present“. ⌘K lists it first, before what the bar offers.
 		const above = kind === 'slides' ? ['Present'] : [];
@@ -68,7 +68,7 @@ for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page']
 			...above,
 			...bar.flatMap((key) => (key.name === menu ? key.holds! : [key.name]))
 		];
-		expect(offered).toContain('Download');
+		expect(offered).toContain('Export');
 		expect(offered).toContain('Move to trash');
 
 		const dialog = await openFind(page);
@@ -126,10 +126,10 @@ test('from ⌘K: a sheet is downloaded as CSV, renamed, filed in a project, show
 	await content.sheet.write(page, 'Oats');
 	const foot = page.locator('footer.bar');
 
-	// One of Download's ways, found by its own word; Enter does the first row.
+	// One of Export's ways, found by its own word; Enter does the first row.
 	dialog = await openFind(page);
 	await field(dialog).fill('csv');
-	await expect(dialog.getByRole('option').first()).toHaveText('Download: CSV, values only');
+	await expect(dialog.getByRole('option').first()).toHaveText('Export: CSV, values only');
 	const download = page.waitForEvent('download');
 	await page.keyboard.press('Enter');
 	expect((await download).suggestedFilename()).toMatch(/\.csv$/);
@@ -263,7 +263,7 @@ test('from ⌘K: the show starts with the keyboard in it, and a page’s HTML op
 	await openFind(page);
 	const rows = here(page, written).getByRole('option');
 	await expect(
-		here(page, written).getByRole('option', { name: 'Download', exact: true })
+		here(page, written).getByRole('option', { name: 'Export', exact: true })
 	).toBeVisible();
 	await expect(rows.filter({ hasText: 'Edit HTML' })).toHaveCount(0);
 	await page.keyboard.press('Escape');

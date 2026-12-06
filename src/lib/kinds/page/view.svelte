@@ -43,7 +43,7 @@
 	 * (bridge.ts). What
 	 * the page keeps are records of the tile like any other, so everyone with it open sees a
 	 * change at once and it has a history. The frame around it (live-frame.svelte) holds the
-	 * bar and the states; this adds the page, „Edit HTML“ and Download.
+	 * bar and the states; this adds the page, „Edit HTML“ and Export.
 	 */
 	let { id }: { id: string } = $props();
 
@@ -212,7 +212,7 @@
 		store.put([{ id: SOURCE_ID, type: 'source', html: example }], 'user');
 	}
 
-	// ── Download ───────────────────────────────────────────────────────────────────────────────
+	// ── Export ─────────────────────────────────────────────────────────────────────────────────
 
 	const title = () => live.head?.title ?? m.kind_page();
 

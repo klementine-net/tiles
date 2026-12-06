@@ -87,12 +87,12 @@ you work on, then this.
   content, never a capsule). With the rail hidden, the key that
   shows it sits at the top left: a row of tools leaves room for it (`--screen-lead`), a tile
   without one gets a row's room there (`--screen-lead-row`).
-- **The slim footer** (`src/lib/components/bar.svelte`, 24px; 40px on a phone) is the
+- **The slim footer** (`src/lib/components/bar.svelte`, 28px; 40px on a phone) is the
   window's quiet line about the thing that is open, on every screen but Home: the trail
   (Home › folder, quiet links) and the name (semibold ink; not a second `h1` where the content
   has one), then one quiet state line (saving, else who changed it last) that gives way first
   when room runs out, the faces of who else is here (each in its person hue), and what is done
-  with the thing as a whole (Download, Share, Comments, Info, the menu; a folder's menu, the
+  with the thing as a whole (Export, Share, Comments, Info, the menu; a folder's menu, the
   Trash's „Empty trash“). **Everything in it is one type size,** the smallest
   (`text-caption`): the name is told by its ink and weight, and so is a state that needs
   attention (not saved, waiting), never by a larger size. **Its keys have no shape and no

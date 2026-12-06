@@ -23,7 +23,7 @@ A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, pict
 - **Agents:** `board_create`, `board_read`, `board_edit`. An agent writes plain shapes
   (`{ "type": "rectangle", "x", "y", "text", … }`, `src/lib/kinds/board/shapes.ts`) and the engine
   turns them into records on the server, so what an agent sends is always drawable.
-- **File:** Download gives `<title>.board.json`: the engine's own document file (`version`,
+- **File:** Export gives `<title>.board.json`: the engine's own document file (`version`,
   `records`) with `format` and `title` in front (`src/lib/kinds/board/format.ts`).
   `board_create` with `file` brings it back as it was; the engine's own `openFile` reads it
   too.

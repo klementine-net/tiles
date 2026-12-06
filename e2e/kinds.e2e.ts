@@ -663,7 +663,7 @@ test('slides: from an empty deck to a show; a slide is written on itself, carrie
 			document.body.dataset.printed = String(document.querySelectorAll('.print-page').length);
 		};
 	});
-	await page.getByRole('button', { name: 'Download' }).click();
+	await page.getByRole('button', { name: 'Export' }).click();
 	await page.getByRole('menuitem', { name: 'Print or save as PDF' }).click();
 	await expect(page.locator('body')).toHaveAttribute('data-printed', '2');
 	await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));

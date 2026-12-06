@@ -200,7 +200,7 @@
 	"live_saving": "Saving",
 	"live_failed": "Not saved",
 	"live_failed_hint": "Your changes are still on this screen. Try again.",
-	"action_download": "Download",
+	"action_download": "Export",
 	"board_error_title": "The board didn’t load",
 	"board_shapes_error_title": "The board’s shapes didn’t load",
 	"err_kind_mismatch": "This can’t be done with this kind of tile.",

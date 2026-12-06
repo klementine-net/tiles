@@ -25,11 +25,11 @@
 	 * What a screen is for (presenting a deck) is not in it: that stands with the screen's own
 	 * tools at the top.
 	 *
-	 * It is 24px high and everything in it is one size, the smallest type there is: the places
+	 * It is 28px high and everything in it is one size, the smallest type there is: the places
 	 * above are quiet links, the name is the ink, the state is quieter still, and what needs
 	 * attention is said in ink and weight, never in a larger size. The keys at the end are glyphs
 	 * without a shape (`variant="quiet" size="icon-sm"`, their names as hints), which the bar
-	 * draws small enough for its height. On a phone it is 40px with the Button's own sizes, where
+	 * draws to fill its height: a large glyph in a small key, easy to hit. On a phone it is 40px with the Button's own sizes, where
 	 * a finger has to hit it.
 	 *
 	 * The bar goes by its own width, not the window's (the rail and a panel beside the screen take
@@ -103,7 +103,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		height: 24px;
+		height: 28px;
 		flex: none;
 		padding: 0 8px 0 12px;
 		border-top: 1px solid var(--cream-edge);
@@ -125,32 +125,32 @@
 		line-height: inherit;
 		letter-spacing: inherit;
 	}
-	/* Wider than a phone, everything in it is drawn for a bar this low: keys 20px (a glyph alone,
-	   or a glyph with a count), glyphs 14px, faces 18px. A key that opens a menu or has a hint is
+	/* Wider than a phone, everything in it is drawn for a bar this low: keys 24px (a glyph alone,
+	   or a glyph with a count), glyphs 18px, so little room around them, faces 21px. A key that opens a menu or has a hint is
 	   still a Button, under another `data-slot`: hence by its size. (A phone keeps the parts' own
 	   sizes: a finger has to hit them.) */
 	@media (width > 640px) {
 		.bar :global(button[data-size='xs']) {
-			height: 20px;
+			height: 24px;
 			padding-inline: 6px;
 			font-size: inherit;
 			letter-spacing: inherit;
 		}
 		.bar :global(button[data-size='icon-sm']) {
-			width: 20px;
-			height: 20px;
+			width: 24px;
+			height: 24px;
 		}
 		.bar :global(button svg) {
-			width: 14px;
-			height: 14px;
+			width: 18px;
+			height: 18px;
 		}
 		.bar :global([data-slot='breadcrumb-separator'] svg) {
 			width: 12px;
 			height: 12px;
 		}
-		/* The faces are the design system's smallest (24px), drawn at three quarters. */
+		/* The faces are the design system's smallest (24px), drawn at seven eighths. */
 		.bar :global([data-slot='avatar-group']) {
-			zoom: 0.75;
+			zoom: 0.875;
 		}
 		/* A focus ring stands closer than elsewhere, so all of it is inside the bar: on a key it
 		   sits on the key's edge, on a link a pixel off the words. */

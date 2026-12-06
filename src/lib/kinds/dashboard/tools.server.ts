@@ -44,7 +44,7 @@ const DASHBOARD_TOOLS: Tool[] = [
 	{
 		name: 'dashboard_create',
 		description:
-			'Make a dashboard your team can open and rearrange live: cards with numbers, charts, tables and text. Pass `cards` in the order they should stand, or a dashboard `file` (what Download gives). Lead with the one or two numbers that matter (stat cards), then the charts that explain them. Returns the artifact id, the dashboard `rev`, each card’s id, and the URL to give the user.',
+			'Make a dashboard your team can open and rearrange live: cards with numbers, charts, tables and text. Pass `cards` in the order they should stand, or a dashboard `file` (what Export gives). Lead with the one or two numbers that matter (stat cards), then the charts that explain them. Returns the artifact id, the dashboard `rev`, each card’s id, and the URL to give the user.',
 		inputSchema: {
 			type: 'object',
 			properties: {

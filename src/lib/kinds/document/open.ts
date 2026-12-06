@@ -8,7 +8,7 @@ import { DOCUMENT_VERSION, startRecords } from './records.ts';
 /**
  * A Markdown file (or plain text, read as Markdown) as a new document: every block of it, in order. A file that opens with a
  * top heading is named by it, and the heading is not repeated under the title (a document's
- * own Download writes its title that way). A file whose paragraph is longer than a block may
+ * own Export writes its title that way). A file whose paragraph is longer than a block may
  * be is refused as too large, not cut.
  */
 export function openDocumentFile(file: FileText): KindFile {

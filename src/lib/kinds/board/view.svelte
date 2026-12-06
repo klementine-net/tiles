@@ -37,7 +37,7 @@
 	 * person draws is saved as they go, and what anyone else changes (a colleague, an agent)
 	 * shows up without a reload. The frame around it (live-frame.svelte) holds the bar at the
 	 * foot and the states; this adds the tools, the canvas, its right-click menu, the pins of
-	 * the comments on its shapes, and Download.
+	 * the comments on its shapes, and Export.
 	 * The engine (svelte-draw) brings the canvas alone; every control here is the board's own.
 	 */
 	let { id }: { id: string } = $props();

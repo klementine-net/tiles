@@ -68,7 +68,7 @@ const BOARD_TOOLS: Tool[] = [
 	{
 		name: 'board_create',
 		description:
-			'Make a whiteboard your team can open and change live. Pass `shapes` (see board_edit for a shape) or a board `file` (what Download gives, to bring a board back as it was). Returns the artifact id, the board `rev`, the ids of the shapes in the order given, and the URL to give the user.',
+			'Make a whiteboard your team can open and change live. Pass `shapes` (see board_edit for a shape) or a board `file` (what Export gives, to bring a board back as it was). Returns the artifact id, the board `rev`, the ids of the shapes in the order given, and the URL to give the user.',
 		inputSchema: {
 			type: 'object',
 			properties: {

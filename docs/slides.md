@@ -64,7 +64,7 @@ takes the room under the heading. `src/lib/kinds/slides/`.
 - **File:** `<title>.slides.md`: a Markdown deck that opens anywhere, slides apart by `---`,
   notes and a figure as comments. Import takes it by its ending (a longer ending is asked
   first, so it is a deck before „.md“ is a document).
-- **Print or save as PDF** (Download): every slide a page of its own at the slide's size, in
+- **Print or save as PDF** (Export): every slide a page of its own at the slide's size, in
   light whatever the screen shows, through the browser's print dialog. The slides are drawn
   once more in a layer under `<body>` while it prints, and the app's face travels as data
   (`src/lib/inline-fonts.ts`): in headless Chrome a face that is fetched was missing from the

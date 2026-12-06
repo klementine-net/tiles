@@ -79,8 +79,8 @@ for (const theme of ['light', 'dark'] as const) {
 
 		// A tile's page: bare, with Info, with its menu open, with the History.
 		await expect(page.getByRole('heading', { name: title }).first()).toBeVisible();
-		// Loaded: until then its Download key is off, and a key that is off is paler on purpose.
-		await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+		// Loaded: until then its Export key is off, and a key that is off is paler on purpose.
+		await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
 		expect(await findings(page), 'a document').toEqual([]);
 		// ⌘K on a tile: the tile's own actions stand first; then narrowed to one action's ways.
 		await page.keyboard.press('Control+k');
@@ -310,7 +310,7 @@ for (const theme of ['light', 'dark'] as const) {
 		await startTile(page, 'board', title);
 		const tools = page.getByRole('toolbar', { name: 'Tools' });
 		await expect(tools).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'Export' })).toBeEnabled();
 		expect(await findings(page), 'an empty board').toEqual([]);
 		await tools.getByRole('button', { name: 'Style' }).click();
 		await expect(page.getByRole('group', { name: 'Style' })).toBeVisible();

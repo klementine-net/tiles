@@ -200,7 +200,7 @@
 	"live_saving": "Wird gespeichert",
 	"live_failed": "Nicht gespeichert",
 	"live_failed_hint": "Deine Änderungen sind noch auf diesem Bildschirm. Versuche es noch einmal.",
-	"action_download": "Herunterladen",
+	"action_download": "Exportieren",
 	"board_error_title": "Das Board wurde nicht geladen",
 	"board_shapes_error_title": "Die Formen des Boards wurden nicht geladen",
 	"err_kind_mismatch": "Das geht mit dieser Art von Kachel nicht.",

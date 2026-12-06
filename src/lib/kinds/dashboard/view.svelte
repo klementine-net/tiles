@@ -57,7 +57,7 @@
 	 * What a person changes (a new card, an edit, its width, its place, taking it off) is saved as
 	 * they go; what anyone else changes shows up without a reload. The frame around it
 	 * (live-frame.svelte) holds the bar and the states; this adds the cards, „Add card“ and
-	 * Download.
+	 * Export.
 	 */
 	let { id }: { id: string } = $props();
 

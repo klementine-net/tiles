@@ -93,9 +93,9 @@ unknown one); `document_write` publishes, or replaces a whole document keeping i
 take `baseRev` and refuse with `changed_since_read` only when a block they would write changed
 since. `document_notes` puts the threads on passages in reading order and marks detached ones.
 
-## Download
+## Export
 
-Download gives `<title>.md`: the title as a heading, then the blocks as Markdown
+Export gives `<title>.md`: the title as a heading, then the blocks as Markdown
 (`serialize.ts`).
 
 ## What was checked
