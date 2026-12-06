@@ -19,7 +19,3 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: false
 minimumReleaseAgeExclude:
   - '@klementine/*'
-
-# svelte-draw 0.1.1 makes no picture in a built app (its 0.1.2 does); gone with that version.
-patchedDependencies:
-  '@klementine/svelte-draw@0.1.1': patches/@klementine__svelte-draw@0.1.1.patch

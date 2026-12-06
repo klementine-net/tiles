@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  '@klementine/svelte-draw@0.1.1': 79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf
-
 importers:
 
   .:
@@ -27,11 +24,11 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0
       '@klementine/svelte-draw':
-        specifier: ^0.1.1
-        version: 0.1.1(patch_hash=79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.1.2
+        version: 0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
       '@klementine/svelte-sheet':
         specifier: ^0.3.0
-        version: 0.3.0(@klementine/svelte-draw@0.1.1(patch_hash=79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))
+        version: 0.3.0(@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
@@ -972,8 +969,8 @@ packages:
   '@klementine/hyades@0.1.0':
     resolution: {integrity: sha512-1PPXCg08ObbPUL5geS6et7jV3qdrPVxz4ZKGHVuYR28cvJl95ZNupV0BpyLfX78mVViy4XTwbt0ru/ZK1o8c9g==}
 
-  '@klementine/svelte-draw@0.1.1':
-    resolution: {integrity: sha512-3VCIE21nmcYcKGnEDBr7NipWtEMB1fCt0Ui/TV/yqJli/diuLyhETSt4xz9GWYAq+q3fDD9XsEAyPaNn+k1i4w==}
+  '@klementine/svelte-draw@0.1.2':
+    resolution: {integrity: sha512-aULMYgSKUM+B0LMzm2XNxFyfH80SxZVZeZP7LTgG+g1s8b3oEmRLe3DQdHH5PhXlxdKpMU+q78X6P31k4I/H8Q==}
     peerDependencies:
       svelte: ^5.57.1
 
@@ -3496,7 +3493,7 @@ snapshots:
 
   '@klementine/hyades@0.1.0': {}
 
-  '@klementine/svelte-draw@0.1.1(patch_hash=79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))':
+  '@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))':
     dependencies:
       fractional-indexing: 4.0.0
       perfect-freehand: 1.2.3
@@ -3505,9 +3502,9 @@ snapshots:
     transitivePeerDependencies:
       - vite
 
-  '@klementine/svelte-sheet@0.3.0(@klementine/svelte-draw@0.1.1(patch_hash=79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))':
+  '@klementine/svelte-sheet@0.3.0(@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))':
     dependencies:
-      '@klementine/svelte-draw': 0.1.1(patch_hash=79c933a55f99b0617144543ef106daf09098aee60ebec9ceb519b96f662012cf)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
+      '@klementine/svelte-draw': 0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
 
   '@lix-js/sdk@0.19.0':
