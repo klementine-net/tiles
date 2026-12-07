@@ -1,7 +1,10 @@
 # Kanbans
 
 A kanban is columns side by side with cards in them; a card moves from column to column as the
-work goes on. `src/lib/kinds/kanban/`. The kind is `kanban` in code, in addresses and in the
+work goes on. It is for a plan in progress, and first of all an agent's: the agent lays out
+what it is working on, a column for each stage and a card for each step, and moves the cards
+as it goes, so the people see where the work stands and can add to it, reorder it and comment.
+An empty kanban and the description of `kanban_create` both say so. `src/lib/kinds/kanban/`. The kind is `kanban` in code, in addresses and in the
 tools' names; a `board` is the whiteboard ([boards.md](boards.md)).
 
 - **Engine:** `@klementine/svelte-board` from npm. It brings the engine (columns and cards as
@@ -68,7 +71,9 @@ tools' names; a `board` is the whiteboard ([boards.md](boards.md)).
   „Mark as done“ or „Mark as not done“, and Remove. While no card has the keys it says so.
 - **States:** loading is columns' places under the tools' row (the frame's `skeleton`); a tile
   or its cards that could not be read say so with a Reload (the frame's); a kanban without a
-  column says what it is and offers the first one (the engine's `empty`); else the board.
+  column says what a kanban is for and has the key that copies the prompt for an agent
+  (`src/lib/components/ask-agent.svelte`, in the engine's `empty`), while „Add column“ stands
+  in the tools above it; else the board.
 - **Comments** on a card or on the whole kanban ([comments.md](comments.md)), from the key at
   the end of the tools: on the card that has the keys, else on the kanban. A comment calls its
   card by its title; a press on it in the panel gives that card the keys and brings it into

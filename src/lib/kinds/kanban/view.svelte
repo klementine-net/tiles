@@ -1,21 +1,12 @@
 <script lang="ts">
 	import KanbanGlyph from 'phosphor-svelte/lib/Kanban';
-	import Plus from 'phosphor-svelte/lib/Plus';
 	import { Editor, type CardRecord, type ColumnRecord, type Peer } from '@klementine/svelte-board';
 	import { useRoom } from '#lib/comments/room.svelte.js';
+	import AskAgent from '#lib/components/ask-agent.svelte';
 	import NameDialog from '#lib/components/name-dialog.svelte';
 	import { LIMITS } from '#lib/errors.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { Button } from '#lib/registry/ui/button/index.js';
-	import {
-		Empty,
-		EmptyContent,
-		EmptyDescription,
-		EmptyHeader,
-		EmptyMedia,
-		EmptyTitle
-	} from '#lib/registry/ui/empty/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { offerExport } from '#lib/tile-export.svelte.js';
@@ -154,7 +145,7 @@
 	function back(): HTMLElement | null {
 		if (naming.what === 'card') return cardElement(naming.id);
 		if (opener?.isConnected) return opener;
-		// The first column's key stood in the empty board, which is gone: on to its first card.
+		// Nothing to go back to (what opened the dialog is gone): on to the new column's first card.
 		return added
 			? document.querySelector<HTMLElement>(
 					`[data-kb-column="${CSS.escape(added)}"] [data-add-card]`
@@ -198,24 +189,14 @@
 {/snippet}
 
 {#snippet empty()}
-	<!-- empty: no column yet; what a kanban is, and the way to its first column -->
-	<Empty class="py-12">
-		<EmptyHeader>
-			<EmptyMedia variant="icon" tint="cream"><KanbanGlyph aria-hidden="true" /></EmptyMedia>
-			<EmptyTitle>{m.kanban_empty_title()}</EmptyTitle>
-			<EmptyDescription>{m.kanban_empty_body()}</EmptyDescription>
-		</EmptyHeader>
-		<EmptyContent>
-			<Button
-				variant="secondary"
-				size="sm"
-				aria-haspopup="dialog"
-				onclick={(event) => ask({ what: 'new-column' }, event.currentTarget)}
-			>
-				<Plus aria-hidden="true" />{m.kanban_add_column()}
-			</Button>
-		</EmptyContent>
-	</Empty>
+	<!-- empty: no column yet; what a kanban is for, and the prompt for an agent that keeps its
+	     plan here. A person's own way to the first column is „Add column“ in the tools above. -->
+	<AskAgent
+		icon={KanbanGlyph}
+		title={m.kanban_start_title()}
+		description={m.kanban_start_body()}
+		words={m.kanban_start_words({ title: title(), id })}
+	/>
 {/snippet}
 
 {#snippet footer(column: ColumnRecord)}

@@ -194,13 +194,15 @@
 <LiveFrame {live} errorTitle={m.dash_error_title()} contentErrorTitle={m.dash_cards_error_title()}>
 	<div class="page">
 		{#if cards.length === 0}
-			<!-- empty: no cards yet; an agent puts them on, and the line that tells it which tile -->
-			<AskAgent
-				icon={ChartBar}
-				title={m.dash_empty_title()}
-				description={m.dash_empty_body()}
-				words={m.dash_empty_words({ title: title(), id })}
-			/>
+			<!-- empty: no cards yet; an agent puts them on, and the key that copies its prompt -->
+			<div class="empty">
+				<AskAgent
+					icon={ChartBar}
+					title={m.dash_empty_title()}
+					description={m.dash_empty_body()}
+					words={m.dash_empty_words({ title: title(), id })}
+				/>
+			</div>
 		{:else}
 			<!-- data: the cards in their order, three columns on a desk, fewer where it is narrow -->
 			<CardGrid>
@@ -249,6 +251,12 @@
 		overflow-y: auto;
 		padding: 20px 24px 48px;
 		container: dashboard / inline-size;
+	}
+	/* In the middle of the view, as a page's and a kanban's empty state is. */
+	.empty {
+		display: grid;
+		place-items: center;
+		min-height: 100%;
 	}
 	@media (width < 40rem) {
 		.page {

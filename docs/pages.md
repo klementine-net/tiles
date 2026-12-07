@@ -24,8 +24,9 @@ writes only the screen. `src/lib/kinds/page/`.
   tables look like Tiles without the author writing CSS; a change of appearance is told to
   the running page.
 - **People:** an agent writes a page; a person uses it. An empty page says what a page is and
-  gives the line to copy for the agent, which names the tile by its id, so the agent fills
-  this one and makes no other (`src/lib/components/ask-agent.svelte`). Tiles has no editor for
+  has one key that copies the prompt for the agent. The prompt names the tile by its id, so the
+  agent fills this one and makes no other; it is not on the screen unless the browser refuses
+  the clipboard (`src/lib/components/ask-agent.svelte`). Tiles has no editor for
   a page's HTML: what is wanted changed is said to the agent (or in a comment), and Export
   gives the HTML alone for an editor of one's own.
 - **Agents:** `page_create` (HTML and starting data; its description teaches the `tile` API

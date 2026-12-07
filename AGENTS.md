@@ -176,6 +176,13 @@ you work on, then this.
   empty, no-results, data) with one comment each. Errors are the Empty part with
   `role="alert"` and a Reload (`src/lib/components/load-error.svelte`), never a banner; a
   row's own write fails on the row, with its retry.
+- **An empty tile says something only where it must:** where a person cannot fill it
+  themselves (a dashboard, a page: an agent does), or where it has no surface yet and what it
+  is for needs saying (a kanban without a column, a deck without a slide). Then it says what
+  the tile is for and has the one key that gets it filled; for an agent that key copies the
+  prompt (`src/lib/components/ask-agent.svelte`), which names the tile by its id and never
+  shows it. A surface a person fills (a sheet's grid, a board's canvas, a document's paper)
+  shows itself empty, with no words over it.
 - **Words** go through Paraglide (`messages/en.json`, `messages/de.json`, same keys; German
   with „du“ and „…“). Sentence case; no „please“, no „!“; errors say what happened, then what
   to do. Error codes map to `err_<code>`; unknown codes fall back to `err_unknown` (warned

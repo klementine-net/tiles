@@ -149,9 +149,10 @@ arranging different cards never write over each other. `src/lib/kinds/dashboard/
   grow from zero, hairline grid, a legend from two series on, a tooltip under the pointer, and
   the numbers as a table from the card's menu (the keyboard's and a screen reader's way to
   them). `scale.ts` holds the arithmetic and is tested on its own.
-- **People:** an agent puts the cards on. An empty dashboard says so and gives the line to
-  copy for the agent, which names the tile by its id, so the agent fills this one and makes no
-  other (`src/lib/components/ask-agent.svelte`). A person changes what is there: a card's Edit
+- **People:** an agent puts the cards on. An empty dashboard says so and has one key that
+  copies the prompt for the agent. The prompt names the tile by its id, so the agent fills this
+  one and makes no other; it is not on the screen unless the browser refuses the clipboard,
+  when it stands there to be copied by hand (`src/lib/components/ask-agent.svelte`). A person changes what is there: a card's Edit
   opens the dialog: what it shows, its title, and where its numbers come from: a sheet (or a
   new one, started beside the dashboard) and a range, every row or summed up, or a connection
   and its SQL (the fields are shared with a slide's figure, which also takes rows typed into

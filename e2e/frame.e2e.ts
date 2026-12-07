@@ -542,8 +542,11 @@ for (const kind of ['document', 'sheet', 'slides'] as const) {
 test('a board keeps what is drawn on it', async ({ page }) => {
 	const title = name('Board');
 	await startTile(page, 'board', title);
-	const hint = page.getByText('Nothing on this board yet', { exact: false });
-	await expect(hint).toBeVisible();
+	// empty: the canvas itself, with no words over it
+	const shapes = page.locator('.kd-shape');
+	await expect(page.getByRole('application', { name: 'Canvas' })).toBeVisible();
+	await expect(shapes).toHaveCount(0);
+	await expect(page.getByText('Nothing on this board yet', { exact: false })).toHaveCount(0);
 
 	// A rectangle, dragged out with its tool: the engine draws it and the board saves it.
 	await page.getByRole('radio', { name: 'Rectangle' }).click();
@@ -553,12 +556,12 @@ test('a board keeps what is drawn on it', async ({ page }) => {
 	await page.mouse.down();
 	await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 8 });
 	await page.mouse.up();
-	await expect(hint).toHaveCount(0);
+	await expect(shapes).toHaveCount(1);
 	await saved(page);
 
 	await page.reload();
 	await expect(page.getByRole('radio', { name: 'Rectangle' })).toBeVisible();
-	await expect(hint).toHaveCount(0);
+	await expect(shapes).toHaveCount(1);
 
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);

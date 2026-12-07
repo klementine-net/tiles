@@ -39,9 +39,10 @@ test('a sheet: formulas work out, the bar shows what was typed, tools act on the
 	const bar = page.getByRole('textbox', { name: /^What goes into/ });
 	const selected = page.getByRole('status', { name: 'Selected cells' });
 
-	// empty: the sheet says how it fills, and the tools are there before anything is typed
-	await expect(page.getByText('Nothing in this sheet yet.')).toBeVisible();
+	// empty: the grid itself with no words over it, and the tools are there before anything is typed
 	await expect(tools).toBeVisible();
+	await expect(content.sheet.a1(page)).toBeVisible();
+	await expect(page.getByText(/Nothing in this sheet/)).toHaveCount(0);
 
 	// Two numbers and their sum, typed down column A: Enter keeps each and goes down.
 	await content.sheet.write(page, '1200');
@@ -50,7 +51,6 @@ test('a sheet: formulas work out, the bar shows what was typed, tools act on the
 	await page.keyboard.type('=SUM(A1:A2)');
 	await page.keyboard.press('Enter');
 	await expect(cell(page, 3, 1)).toHaveText('1500');
-	await expect(page.getByText('Nothing in this sheet yet.')).toHaveCount(0);
 
 	// Back on the sum: the bar shows the formula, the cell what it works out to.
 	await page.keyboard.press('ArrowUp');

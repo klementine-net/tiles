@@ -178,7 +178,7 @@
 	contentErrorTitle={m.page_content_error_title()}
 >
 	{#if !html.trim()}
-		<!-- empty: no screen yet; an agent writes it, and the line that tells it which tile -->
+		<!-- empty: no screen yet; an agent writes it, and the key that copies its prompt -->
 		<div class="stage">
 			<AskAgent
 				icon={AppWindow}

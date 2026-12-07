@@ -70,8 +70,6 @@
 
 	const live = useLive(() => id, { store: editor.store, ...boardSync(editor) });
 
-	const empty = $derived(live.loaded && editor.getShapeIds().length === 0);
-
 	// Shapes copied from another board or another app of the engine's bring their pictures' files
 	// along: each is kept here, and only then sent (boardSync).
 	$effect(() =>
@@ -266,10 +264,10 @@
 			placing={placing.on}
 			onplace={place}
 		/>
-		<!-- empty: a board with nothing on it says how it fills -->
+		<!-- What is going on, said over the canvas: a place being chosen for a comment, a picture
+		     on its way. An empty board says nothing: it is the canvas, and its tools are there. -->
 		{#if placing.on}<p class="hint" role="status">{m.comment_place_hint()}</p>
-		{:else if picturing > 0}<p class="hint" role="status">{m.picture_adding()}</p>
-		{:else if empty}<p class="hint">{m.board_empty()}</p>{/if}
+		{:else if picturing > 0}<p class="hint" role="status">{m.picture_adding()}</p>{/if}
 	</div>
 </LiveFrame>
 

@@ -36,9 +36,6 @@ test('a board’s tools stand in a flat row above the canvas, and their keys sti
 	await expect(page.getByRole('toolbar')).toHaveCount(2);
 	for (const bar of [tools, zoom])
 		expect(await bar.evaluate((el) => getComputedStyle(el).boxShadow)).not.toMatch(/[1-9]\d*px/);
-	// The hint of an empty board is on the canvas, under the row.
-	const hint = page.getByText('Nothing on this board yet', { exact: false });
-	expect((await hint.boundingBox())!.y).toBeGreaterThan(area.y);
 
 	// A rectangle, dragged out with its tool.
 	await tools.getByRole('radio', { name: 'Rectangle' }).click();

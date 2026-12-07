@@ -195,9 +195,8 @@
 		</div>
 		<FormulaBar {editor} onleave={() => grid?.focus()} />
 		<div class="cells">
+			<!-- data, and empty: the grid itself; a sheet with nothing typed is cells to type in -->
 			<SheetGrid bind:this={grid} {editor} onpin={openPin} />
-			<!-- empty: a sheet with nothing typed says how it fills -->
-			{#if editor.empty && !editing}<p class="hint">{m.sheet_empty()}</p>{/if}
 		</div>
 	</div>
 </LiveFrame>
@@ -220,17 +219,5 @@
 		flex: 1;
 		min-height: 0;
 		display: flex;
-	}
-	.hint {
-		position: absolute;
-		top: 30%;
-		left: 50%;
-		translate: -50% 0;
-		width: min(28rem, calc(100% - 48px));
-		margin: 0;
-		text-align: center;
-		color: var(--cream-ink3);
-		font-size: var(--text-label);
-		pointer-events: none;
 	}
 </style>

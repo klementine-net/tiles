@@ -54,7 +54,7 @@ itself, and what is said about it as a whole stands under it.
   the slide, and at the row's end, apart and always in view, „Present“, the row's one filled
   key: what a screen is for stands with its tools, not in the footer).
   A dashboard and a page have nothing there: an agent fills them, so they have no tools of
-  their own (an empty one gives the line to copy for the agent instead,
+  their own (an empty one has the key that copies the prompt for the agent instead,
   `src/lib/components/ask-agent.svelte`).
 - **The slim footer** (`src/lib/components/bar.svelte`, 28px; 40px on a phone) is the
   window's quiet line about the thing that is open, on every screen but Home: where the screen
@@ -71,6 +71,15 @@ itself, and what is said about it as a whole stands under it.
 - **A document's paper** is the view's own ground: no card, no edge. It reads down in a column
   46.5rem wide, the thread column stands to its right, and a comment's passage is marked in the
   butter wash ([documents.md](documents.md)).
+- **An empty tile** says something only where it must. A sheet's grid, a board's canvas and a
+  document's paper are surfaces a person fills, so they show themselves empty, with no words
+  over them. A dashboard and a page are filled by an agent, and a kanban without a column has
+  no surface yet: there the tile says what it is for, in the middle of the view, and has one
+  key that copies the prompt for an agent (`src/lib/components/ask-agent.svelte`). The prompt
+  names the tile by its id, which is on the screen only when the browser refuses the
+  clipboard. Its words keep 32rem, a reader's measure for three sentences; the design
+  system's Empty part keeps 20rem, the measure of one. A deck without a slide says so and
+  offers the first one.
 - **The rail hidden** (⌘\ in a browser): the key that shows it sits at the top left, in the
   line of a tile's tools, which leave room for it; a tile without tools keeps a row free for
   it.

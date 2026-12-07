@@ -429,24 +429,43 @@ test('a dashboard card runs a query through a connection: its answer, its failur
 	}
 });
 
-test('an empty dashboard or page asks for the agent, with a line that names the tile to copy', async ({
+test('an empty dashboard, page or kanban asks for the agent: one key copies the prompt that names the tile, and its id is not on the screen', async ({
 	page,
 	context
 }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const asks = {
 		dashboard: 'Ask your agent to fill this dashboard',
-		page: 'Ask your agent to build this page'
+		page: 'Ask your agent to build this page',
+		kanban: 'Ask your agent to keep its plan here'
 	};
-	for (const [kind, ask] of Object.entries(asks) as ['dashboard' | 'page', string][]) {
+	for (const [kind, ask] of Object.entries(asks) as [keyof typeof asks, string][]) {
 		const title = name(`Empty ${kind}`);
 		const id = await startTile(page, kind, title);
 		await expect(page.getByText(ask)).toBeVisible();
-		await page.getByRole('button', { name: 'Copy', exact: true }).click();
+		// The words keep a reader's measure: the title on one line, the sentences on a few.
+		const lines = (slot: string) =>
+			page.locator(`[data-slot="${slot}"]`).evaluate((el) => {
+				const style = getComputedStyle(el);
+				return Math.round(el.getBoundingClientRect().height / parseFloat(style.lineHeight));
+			});
+		expect(await lines('empty-title')).toBe(1);
+		expect(await lines('empty-description')).toBeLessThanOrEqual(3);
+		// An id is nothing a person reads: the prompt is copied, never shown.
+		await expect(page.getByRole('main').getByText(id, { exact: false })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Copy prompt', exact: true }).click();
 		await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
 		const line = await page.evaluate(() => navigator.clipboard.readText());
 		expect(line).toContain(`“${title}”`);
 		expect(line).toContain(`(id ${id})`);
+		// Where the browser refuses the clipboard, the prompt stands there to be copied by hand.
+		await page.evaluate(() => {
+			navigator.clipboard.writeText = () => Promise.reject(new Error('refused'));
+		});
+		await page.getByRole('button', { name: /^(Copy prompt|Copied)$/ }).click();
+		const main = page.getByRole('main');
+		await expect(main.getByRole('alert')).toContainText('wasn’t copied');
+		await expect(main.getByText(`(id ${id})`, { exact: false })).toBeVisible();
 		await trashFromPage(page, title);
 		await deleteForGood(page, title);
 	}
@@ -734,8 +753,8 @@ test('a kanban: from an empty board to columns and a card, the card moved with t
 	const done = board.getByRole('region', { name: 'Done', exact: true });
 	const card = (called: string) => board.getByRole('group', { name: called, exact: true });
 
-	// empty: the board says what it is, and its tools are there all the same
-	await expect(board.getByText('No columns yet')).toBeVisible();
+	// empty: the kanban says what it is for, and its tools are there all the same
+	await expect(board.getByText('Ask your agent to keep its plan here')).toBeVisible();
 	await expect(tools.getByRole('button', { name: 'Undo' })).toBeDisabled();
 
 	// Columns are named in a dialog, from the tools.
@@ -747,7 +766,7 @@ test('a kanban: from an empty board to columns and a card, the card moved with t
 		await expect(dialog).toBeHidden();
 		await expect(board.getByRole('heading', { name: column, exact: true })).toBeVisible();
 	}
-	await expect(board.getByText('No columns yet')).toHaveCount(0);
+	await expect(board.getByText('Ask your agent to keep its plan here')).toHaveCount(0);
 
 	// A card is typed under its column: Enter adds it and keeps the field, Escape leaves.
 	await todo.getByRole('button', { name: 'Add a card to To do' }).click();

@@ -16,15 +16,15 @@ is, each person in a colour of their own.
 
 A **tile** is one thing a team works on. Every tile has a kind:
 
-| Kind                            | What it is                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------- |
-| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with comments in the margin beside its words   |
-| [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                   |
-| [Board](docs/boards.md)         | A whiteboard: shapes, pen, arrows, text, sticky notes, pictures, frames          |
-| [Slides](docs/slides.md)        | A deck written on its slides, kept as Markdown; the words pick each layout       |
-| [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that read a sheet or a SQL query   |
-| [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML |
-| [Kanban](docs/kanban.md)        | Columns side by side with cards in them; a card moves from column to column      |
+| Kind                            | What it is                                                                         |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| [Document](docs/documents.md)   | Text kept paragraph by paragraph, with comments in the margin beside its words     |
+| [Sheet](docs/sheets.md)         | A spreadsheet with formulas, kept cell by cell                                     |
+| [Board](docs/boards.md)         | A whiteboard: shapes, pen, arrows, text, sticky notes, pictures, frames            |
+| [Slides](docs/slides.md)        | A deck written on its slides, kept as Markdown; the words pick each layout         |
+| [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that read a sheet or a SQL query     |
+| [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML   |
+| [Kanban](docs/kanban.md)        | A plan in progress: columns for its stages, a card for each step, moved as it goes |
 
 - **Live.** Every kind is kept as records in one shared store, so two people, or a person and
   an agent, change different parts of one tile at the same time, and every open screen follows

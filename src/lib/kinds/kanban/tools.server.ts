@@ -66,7 +66,7 @@ const KANBAN_TOOLS: Tool[] = [
 	{
 		name: 'kanban_create',
 		description:
-			'Make a kanban your team can open and change live: columns side by side, cards in them. Pass `columns` (first to last, each with its `cards`, top to bottom), or a kanban `file` (what Export gives, to bring a kanban back as it was). Returns the artifact id, the kanban `rev`, the columns and cards with their ids, and the URL to give the user.',
+			'Make a kanban your team can open and change live: columns side by side, cards in them. A kanban is for work in progress: use one to show the plan you are working on, with a column for each stage (such as To do, Doing, Done) and a card for each step, and move a card with kanban_edit when its step moves on, so the people see where the work stands. Pass `columns` (first to last, each with its `cards`, top to bottom), or a kanban `file` (what Export gives, to bring a kanban back as it was). Returns the artifact id, the kanban `rev`, the columns and cards with their ids, and the URL to give the user.',
 		inputSchema: {
 			type: 'object',
 			properties: {
