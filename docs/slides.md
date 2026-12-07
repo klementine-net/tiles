@@ -43,8 +43,10 @@ takes the room under the heading. `src/lib/kinds/slides/`.
   that has the focus, and a deck emptied by someone else ends it. The slide being worked on is
   held by its id, so a slide put in front of it by someone else never moves what is being
   typed into another slide.
-- **Comments** on a slide or on the whole deck ([comments.md](comments.md)): a slide's open
-  threads show as a pin on it, in the strip and on the stage.
+- **Comments** on a slide, at a place of a slide or on the whole deck
+  ([comments.md](comments.md)): after the tools' comment key the next press on the slide says
+  where the comment goes. A slide's open threads show as a pin on it: one in the strip, on the
+  stage one in its corner and one at each place. The show has none.
 - **Pictures** (`![what it shows](picture:…)`, [pictures.md](pictures.md)): beside the words in a column of
   their own; under a heading alone, or by themselves, they take the slide. Each is shown whole.
   The picture key, a paste or a drop on the slide adds one; on the slide being worked on each

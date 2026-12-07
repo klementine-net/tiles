@@ -69,6 +69,7 @@
 		onfigure,
 		onfigureremove,
 		oncomment,
+		placing = false,
 		onduplicate,
 		onmove,
 		onremove
@@ -95,8 +96,13 @@
 		/** Opens the dialog for the slide's chart or table. */
 		onfigure: () => void;
 		onfigureremove: () => void;
-		/** Opens the comments on the field for a new one, about this slide. */
+		/**
+		 * Opens the comments on the field for a new one, about this slide; the next press on the
+		 * slide says where on it the comment goes instead (the key again: no longer).
+		 */
 		oncomment: () => void;
+		/** The next press on the slide says where the comment goes. */
+		placing?: boolean;
 		onduplicate: () => void;
 		onmove: (by: -1 | 1) => void;
 		onremove: () => void;
@@ -334,6 +340,8 @@
 							{...props}
 							size="icon"
 							aria-label={m.slides_comment()}
+							aria-pressed={placing}
+							data-state={placing ? 'on' : 'off'}
 							disabled={none}
 							onclick={oncomment}
 						>

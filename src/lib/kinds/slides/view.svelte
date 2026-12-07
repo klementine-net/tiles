@@ -12,6 +12,8 @@
 	import { api } from '#convex/_generated/api.js';
 	import CommentPin from '#lib/comments/comment-pin.svelte';
 	import type { Note } from '#lib/comments/note.js';
+	import { pointDetail, pointOf } from '#lib/comments/place.js';
+	import { usePlacing } from '#lib/comments/placing.svelte.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
@@ -24,7 +26,6 @@
 	import { usePictures } from '#lib/pictures/use-pictures.js';
 	import { usePlace } from '#lib/place.svelte.js';
 	import { offerActions } from '#lib/screen-actions.svelte.js';
-	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { watchClose } from '#lib/registry/ui/close-watcher/index.js';
 	import {
@@ -98,10 +99,12 @@
 	};
 
 	// ── Comments ───────────────────────────────────────────────────────────────────────────────
-	// A comment is on a slide (the one being worked on is what a new one would be on) or on the
-	// whole deck. A slide's open threads show as a pin on it, in the strip and on the stage.
+	// A comment is on a slide (the one being worked on is what a new one would be on), on a place
+	// of a slide (kept as the slide and the point, as parts of its width and height:
+	// comments/place.ts), or on the whole deck. A slide's open threads show as a pin on it: in
+	// the strip all of them as one, on the stage those on the slide in its corner and each of
+	// the others at its place. The show has no pins.
 	const room = useRoom();
-	const panel = useSidePanel();
 	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
 	const pins = $derived.by(() => {
 		const bySlide: Record<string, Note[]> = {};
@@ -123,14 +126,68 @@
 			},
 			name: (on) => {
 				const at = slides.findIndex((one) => one.id === on.record);
-				return at < 0 ? undefined : nameOf(slides[at], at + 1);
+				if (at < 0) return undefined;
+				const name = nameOf(slides[at], at + 1);
+				return pointOf(on.detail) ? m.comment_place_on({ thing: name }) : name;
 			}
 		})
 	);
-	function comment() {
-		room.ask();
-		if (panel?.view !== 'comments') panel?.show('comments');
+	// The tools' comment key asks for a comment on the slide and lets the next press on the
+	// stage say where on it the comment goes instead.
+	const placing = usePlacing(() => notes.data?.length ?? -1);
+	/** A press on the stage while a place is chosen. */
+	function placeComment(event: PointerEvent & { currentTarget: HTMLElement }) {
+		if (event.button !== 0 || !slide) return;
+		event.preventDefault();
+		const box = event.currentTarget.getBoundingClientRect();
+		const part = (value: number) => Math.min(1, Math.max(0, value));
+		placing.put({
+			record: slide.id,
+			about: m.comment_place_on({ thing: nameOf(slide, index + 1) }),
+			detail: pointDetail(
+				{
+					x: part((event.clientX - box.left) / box.width),
+					y: part((event.clientY - box.top) / box.height)
+				},
+				4
+			)
+		});
 	}
+	/** The stage's size on the screen: pins that would lie on each other are one. */
+	let stage = $state({ width: 0, height: 0 });
+	/** A pin at this place would lie on the one in the slide's corner (the styles of `.at`). */
+	function inCorner(at: { x: number; y: number }) {
+		const left = Math.min(Math.max(2, at.x * stage.width - 4), stage.width - 34);
+		const top = Math.min(Math.max(2, at.y * stage.height - 20), stage.height - 26);
+		return stage.width > 0 && Math.abs(left - (stage.width - 36)) < 24 && Math.abs(top - 12) < 24;
+	}
+	/**
+	 * The pins of the slide on the stage: `whole` in its corner (the comments on the slide, and
+	 * those at a place a pin there would cover), the others where they are.
+	 */
+	const onStage = $derived.by(() => {
+		const whole: Note[] = [];
+		const placed: { key: string; x: number; y: number; threads: Note[] }[] = [];
+		for (const note of (slide && pins[slide.id]) || []) {
+			const at = pointOf(note.on?.detail);
+			if (!at || inCorner(at)) {
+				whole.push(note);
+				continue;
+			}
+			if (note.status === 'resolved') continue;
+			const near = placed.find(
+				(pin) => Math.hypot((pin.x - at.x) * stage.width, (pin.y - at.y) * stage.height) < 24
+			);
+			if (near) near.threads.push(note);
+			else placed.push({ key: note.id, x: at.x, y: at.y, threads: [note] });
+		}
+		return { whole, placed };
+	});
+	// The place a comment was asked for and is not sent yet: a pin without a number stands there.
+	const drafted = $derived.by(() => {
+		const on = room.picked;
+		return (on && slide && on.record === slide.id && pointOf(on.detail)) || null;
+	});
 
 	let overflowing = $state(false);
 	/** The editor of the slide being worked on, while that slide is written on itself. */
@@ -439,7 +496,8 @@
 			onpicture={() => slide && void choosePictures(slide)}
 			onfigure={() => slide && openFigure(slide)}
 			onfigureremove={() => slide && removeFigure(slide, index + 1)}
-			oncomment={comment}
+			oncomment={placing.key}
+			placing={placing.on}
 			onduplicate={() => slide && duplicate(slide)}
 			onmove={(by) => slide && move(slide, by)}
 			onremove={() => slide && remove(slide, index + 1)}
@@ -508,6 +566,8 @@
 				<!-- pictures pasted or dropped on the slide are kept; anything else is the editor's -->
 				<div
 					class="stage"
+					bind:clientWidth={stage.width}
+					bind:clientHeight={stage.height}
 					onpastecapture={(event) => takePictures(event, slide)}
 					ondropcapture={(event) => takePictures(event, slide)}
 				>
@@ -530,9 +590,24 @@
 							/>
 						{/if}
 					{/key}
-					<div class="pin"><CommentPin threads={pins[slide.id] ?? []} /></div>
+					<div class="pin"><CommentPin threads={onStage.whole} /></div>
+					{#each onStage.placed as pin (pin.key)}
+						<div class="at" style:--x="{pin.x * 100}%" style:--y="{pin.y * 100}%">
+							<CommentPin threads={pin.threads} />
+						</div>
+					{/each}
+					{#if drafted}
+						<div class="at" style:--x="{drafted.x * 100}%" style:--y="{drafted.y * 100}%">
+							<CommentPin draft />
+						</div>
+					{/if}
+					{#if placing.on}
+						<!-- a place for a comment is being chosen: the slide takes one press, and nothing else -->
+						<div class="placing" role="presentation" onpointerdown={placeComment}></div>
+					{/if}
 				</div>
 				<div class="work">
+					{#if placing.on}<p class="where" role="status">{m.comment_place_hint()}</p>{/if}
 					{#if overflowing}
 						<!-- too full: what is beyond the slide's edge is cut off in the show -->
 						<p class="over" role="status">{m.slides_overflow()}</p>
@@ -755,6 +830,28 @@
 	.stage .pin {
 		top: 12px;
 		right: 12px;
+	}
+	/* A pin at a place of the slide: its corner points at the place, and it stays whole at the
+	   slide's edges. */
+	.at {
+		position: absolute;
+		z-index: 1;
+		left: clamp(2px, var(--x) - 4px, 100% - 34px);
+		top: clamp(2px, var(--y) - 20px, 100% - 26px);
+	}
+	/* Over the slide and its pins while a place is chosen. */
+	.placing {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		cursor: crosshair;
+		touch-action: none;
+	}
+	.where {
+		margin: 0;
+		text-align: center;
+		color: var(--cream-ink3);
+		font-size: var(--text-label);
 	}
 	.over {
 		margin: 0;

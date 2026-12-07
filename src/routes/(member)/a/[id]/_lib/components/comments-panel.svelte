@@ -41,8 +41,12 @@
 	const client = useConvexClient();
 	const room = useRoom();
 	const copier = new Copier();
-	// With the panel gone, no thread is the selected one any more (its pin lets go).
-	onDestroy(() => room.select(null));
+	// With the panel gone, no thread is the selected one any more (its pin lets go), and no
+	// comment is being written: what one was asked for is let go (a place's pin without a number).
+	onDestroy(() => {
+		room.select(null);
+		room.settle();
+	});
 	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
 	const artifactId = $derived(id as Id<'artifacts'>);
 

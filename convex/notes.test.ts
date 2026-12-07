@@ -308,6 +308,18 @@ describe('where a thread is', () => {
 		});
 	}
 
+	test('a note at a place of a thing: an agent reads the point beside the detail', async () => {
+		const { alice, make, read } = await world();
+		const artifactId = await make('slides');
+		const on = { record: 'slide:1', about: 'A place on Slide 1', detail: 'at:0.25,0.5' };
+		await alice.mutation(api.notes.add, { artifactId, on, text: 'Here' });
+		expect((await read(artifactId)).comments[0].on).toEqual({
+			kind: 'record',
+			...on,
+			at: { x: 0.25, y: 0.5 }
+		});
+	});
+
 	test('a passage is a document’s alone, and a thread has one place', async () => {
 		const { alice, make, document, list } = await world();
 		const sheet = await make('sheet');

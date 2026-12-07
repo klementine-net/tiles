@@ -24,6 +24,11 @@ export class SidePanel {
 		return this.view !== null;
 	}
 
+	/** On a narrow window the panel covers the tile instead of standing beside it. */
+	get covers() {
+		return !matchMedia('(min-width: 861px)').matches;
+	}
+
 	/** What this device kept (on a wide window), or `asked` on the way here (arrival.ts). */
 	load(asked?: PanelView) {
 		if (asked) {

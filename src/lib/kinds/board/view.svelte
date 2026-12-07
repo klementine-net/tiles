@@ -3,8 +3,9 @@
 	import { useQuery } from 'convex-svelte';
 	import { Editor } from '@klementine/svelte-draw';
 	import { api } from '#convex/_generated/api.js';
+	import { pointDetail, pointOf } from '#lib/comments/place.js';
+	import { usePlacing } from '#lib/comments/placing.svelte.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
-	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import {
 		ContextMenu,
 		ContextMenuContent,
@@ -36,7 +37,8 @@
 	 * person draws is saved as they go, and what anyone else changes (a colleague, an agent)
 	 * shows up without a reload. The frame around it (live-frame.svelte) holds the bar at the
 	 * foot and the states; this adds the tools, the canvas, its right-click menu, the pins of
-	 * the comments on its shapes, and its file for the tile menu's Export.
+	 * the comments on its shapes and on places of the board, and its file for the tile menu's
+	 * Export.
 	 * The engine (svelte-draw) brings the canvas alone; every control here is the board's own.
 	 */
 	let { id }: { id: string } = $props();
@@ -90,18 +92,20 @@
 	/** The canvas's surface: the menu's copy of the selection as a picture is made from it. */
 	let surface = $state<HTMLElement | null>(null);
 
-	// Comments: on a shape (the picked one is what a new comment would be on) or on the whole
-	// board. A shape's open threads show as a pin at its corner (pins.svelte).
+	// Comments: on a shape (the picked one is what a new comment would be on), on a place of the
+	// board (a point on one of its pages, kept as the page and the point: comments/place.ts), or
+	// on the whole board. Open threads show as a pin at the shape's corner or at the place
+	// (pins.svelte).
 	const room = useRoom();
-	const panel = useSidePanel();
 	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
-	const onShapes = $derived((notes.data ?? []).filter((note) => !note.parentId && note.on));
+	const onBoard = $derived((notes.data ?? []).filter((note) => !note.parentId && note.on));
 	/** What a shape is called in a comment: its words, else that it is a shape. */
 	function aboutShape(shape: unknown): string {
 		const words = boardText(shape).trim().replace(/\s+/g, ' ');
 		if (!words) return m.comment_shape();
 		return words.length > 60 ? `${words.slice(0, 59)}…` : words;
 	}
+	const hasPage = (pageId: string) => editor.getPages().some((page) => page.id === pageId);
 	$effect(() =>
 		room.point({
 			picked: () => {
@@ -110,21 +114,54 @@
 				return shape ? { record: shape.id, about: aboutShape(shape) } : null;
 			},
 			show: (on) => {
+				const place = pointOf(on.detail);
+				if (place) {
+					// A place: its page comes to the front and the place to the middle of the view.
+					if (!hasPage(on.record)) return;
+					if (editor.pageId.get() !== on.record) editor.setPage(on.record);
+					const seen = editor.getViewportPageBounds();
+					const z = editor.camera.get().z;
+					editor.pan((seen.x + seen.w / 2 - place.x) * z, (seen.y + seen.h / 2 - place.y) * z);
+					return;
+				}
 				if (!editor.getShape(on.record)) return;
 				editor.select([on.record]);
 				editor.zoomToSelection();
 			},
-			has: (on) => !live.loaded || editor.getShape(on.record) !== undefined,
+			has: (on) =>
+				!live.loaded ||
+				(pointOf(on.detail) ? hasPage(on.record) : editor.getShape(on.record) !== undefined),
 			name: (on) => {
+				if (pointOf(on.detail)) return m.comment_place_board();
 				const shape = editor.getShape(on.record);
 				return shape && aboutShape(shape);
 			}
 		})
 	);
-	function comment() {
-		room.ask();
-		if (panel?.view !== 'comments') panel?.show('comments');
+	// The tools' comment key asks for a comment (on the picked shape, else the whole board) and
+	// lets the next press on the canvas say where it goes instead: a shape, or a place.
+	const placing = usePlacing(() => notes.data?.length ?? -1);
+	/** A press on the canvas while a place is chosen, in the canvas's own pixels. */
+	function place(screen: { x: number; y: number }) {
+		const at = editor.screenToPage(screen);
+		const hit = editor.getShapeAtPoint(at);
+		if (hit) {
+			const shape = editor.getSelectable(hit);
+			editor.select([shape.id]);
+			placing.put({ record: shape.id, about: aboutShape(shape) });
+		} else {
+			placing.put({
+				record: editor.pageId.get(),
+				about: m.comment_place_board(),
+				detail: pointDetail(at)
+			});
+		}
 	}
+	// The place a comment was asked for and is not sent yet: a pin without a number stands there.
+	const drafted = $derived.by(() => {
+		const on = room.picked;
+		return on && pointOf(on.detail) ? on : null;
+	});
 
 	// The others' pointers and what they have picked, drawn by the engine in each one's hue.
 	const peers = glidingPeers(editor);
@@ -219,11 +256,19 @@
 					</ContextMenuContent>
 				</ContextMenu>
 			{/snippet}
-			<BoardTools {editor} {plugins} {labels} oncomment={comment} />
+			<BoardTools {editor} {plugins} {labels} oncomment={placing.key} placing={placing.on} />
 		</BoardCanvas>
-		<BoardPins {editor} threads={onShapes} {surface} />
+		<BoardPins
+			{editor}
+			threads={onBoard}
+			draft={drafted}
+			{surface}
+			placing={placing.on}
+			onplace={place}
+		/>
 		<!-- empty: a board with nothing on it says how it fills -->
-		{#if picturing > 0}<p class="hint" role="status">{m.picture_adding()}</p>
+		{#if placing.on}<p class="hint" role="status">{m.comment_place_hint()}</p>
+		{:else if picturing > 0}<p class="hint" role="status">{m.picture_adding()}</p>
 		{:else if empty}<p class="hint">{m.board_empty()}</p>{/if}
 	</div>
 </LiveFrame>

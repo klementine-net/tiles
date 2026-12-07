@@ -51,13 +51,19 @@
 		editor,
 		plugins,
 		labels,
-		oncomment
+		oncomment,
+		placing = false
 	}: {
 		editor: Editor;
 		plugins: DrawSveltePlugin[];
 		labels: BoardLabels;
-		/** Opens the comments on the field for a new one: on the picked shape, else the board. */
+		/**
+		 * A comment is asked for: on the picked shape, else the board; the next press on the
+		 * canvas says where it goes instead (the key again: no longer).
+		 */
 		oncomment: () => void;
+		/** A place for a comment is being chosen on the canvas. */
+		placing?: boolean;
 	} = $props();
 
 	const FLAT = 'rounded-none bg-transparent p-0 shadow-none';
@@ -219,13 +225,15 @@
 					{/snippet}
 				</PopoverTrigger>
 				<ToolbarSeparator />
-				<!-- a comment on the picked shape, or on the board when none is picked -->
+				<!-- a comment: on the picked shape or the board, or where the canvas is pressed next -->
 				<ToolHint label={m.action_add_note()}>
 					{#snippet control(props)}
 						<ToolbarButton
 							{...props}
 							size="icon"
 							aria-label={m.action_add_note()}
+							aria-pressed={placing}
+							data-state={placing ? 'on' : 'off'}
 							onclick={oncomment}
 						>
 							<ChatCircleText aria-hidden="true" />

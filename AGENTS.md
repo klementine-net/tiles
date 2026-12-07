@@ -192,7 +192,9 @@ you work on, then this.
   `convex/notes.ts` (in code a comment is a `note`; the codes `note_…` are never renamed). A
   kind's screen never builds its own: it tells the room what it points at (`room.point`: what
   is picked, how a thing is shown, whether it is still there), asks for a comment with
-  `room.ask`, and marks a thing with `CommentPin`. The panel and the pages never ask which kind
+  `room.ask`, and marks a thing with `CommentPin`. A kind whose surface takes a comment at a
+  place (a board, a slide) lets `usePlacing` wait for the press and keeps the point with
+  `place.ts`, never in a form of its own. The panel and the pages never ask which kind
   a tile is. Comments are kept apart from a tile's records, so they are in no file, copy,
   version or search. An agent answers (`comment_answer`); only a person resolves. Nothing about
   an agent is orange: orange is Klementine's.

@@ -178,6 +178,164 @@ test('a deck: a comment on a slide, its pin, the agent’s answer, resolved; one
 	await deleteForGood(page, title);
 });
 
+test('a deck: a comment goes where the slide is pressed, and its pin stands at that place', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const title = name('Pointed deck');
+	await startTile(page, 'slides', title);
+	await page.getByRole('button', { name: 'Add slide' }).click();
+	await writeSlide(page, ['# Prices', '- A slice: 4.20 EUR']);
+	const strip = page.getByRole('navigation', { name: 'Slides' });
+	const tools = page.getByRole('toolbar', { name: 'Slide tools' });
+	const key = tools.getByRole('button', { name: 'Comment on this slide' });
+	const hint = page.getByText('Click where the comment goes. Esc stops.');
+	const stage = page.locator('.stage');
+	const draft = stage.locator('.pin[data-state="draft"]');
+
+	// The key asks for a comment on the slide and waits for a press on it; the key again stops.
+	await key.click();
+	await expect(hint).toBeVisible();
+	await expect(key).toHaveAttribute('aria-pressed', 'true');
+	await expect(panel(page).locator('.chip')).toHaveText('Slide 1: Prices');
+	await key.click();
+	await expect(hint).toHaveCount(0);
+
+	// A press on the slide: the comment is at that place of it, and a pin without a number
+	// stands there until it is sent. The slide's text is not written in by that press.
+	const press = async () => {
+		await key.click();
+		await expect(hint).toBeVisible();
+		const box = (await stage.boundingBox())!;
+		await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.6);
+	};
+	await press();
+	await expect(hint).toHaveCount(0);
+	await expect(panel(page).locator('.chip')).toHaveText('A place on Slide 1: Prices');
+	await expect(field(page)).toBeFocused();
+	await expect(draft).toBeVisible();
+	// The panel closed before the comment is sent: nothing is being written, and the pin goes.
+	await panel(page).getByRole('button', { name: 'Close' }).click();
+	await expect(draft).toHaveCount(0);
+	await press();
+	await expect(draft).toBeVisible();
+	await send(page, 'Move this up.');
+	await expect(draft).toHaveCount(0);
+	const pin = stage.getByRole('button', { name: 'Comment 1: Move this up.' });
+	await expect(pin).toBeVisible();
+	// The pin's corner points at the place, as a part of the slide (the stage may have another
+	// size by now: the panel is open beside it).
+	const now = (await stage.boundingBox())!;
+	const mark = (await pin.boundingBox())!;
+	expect(Math.abs(mark.x - (now.x + now.width * 0.25))).toBeLessThan(8);
+	expect(Math.abs(mark.y + mark.height - (now.y + now.height * 0.6))).toBeLessThan(8);
+	// In the strip the slide has its one pin for all its comments.
+	await expect(strip.getByRole('button', { name: /^Comment 1:/ })).toBeVisible();
+
+	// Sent without a press, the comment is on the slide as a whole: its pin is in the corner.
+	await key.click();
+	await expect(hint).toBeVisible();
+	await send(page, 'Shorter title.');
+	await expect(hint).toHaveCount(0);
+	await expect(stage.getByRole('button', { name: 'Comment 2: Shorter title.' })).toBeVisible();
+	await expect(strip.getByRole('button', { name: '2 comments', exact: true })).toBeVisible();
+
+	// A press on what the thread is on brings its slide back to the stage.
+	await page.getByRole('button', { name: 'Add slide' }).click();
+	await expect(pin).toHaveCount(0);
+	await panel(page).getByRole('button', { name: 'A place on Slide 1: Prices' }).click();
+	await expect(pin).toBeVisible();
+
+	// Kept: after a reload the pin is at its place again.
+	await page.reload();
+	await expect(pin).toBeVisible();
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
+test('a board: a comment goes where the canvas is pressed, a place or a shape, and its pin stays there', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const board = name('Bubbles');
+	await startTile(page, 'board', board);
+	const tools = page.getByRole('toolbar', { name: 'Tools' });
+	const key = tools.getByRole('button', { name: 'Add comment' });
+	const hint = page.getByText('Click where the comment goes. Esc stops.');
+	const area = (await page.getByRole('application', { name: 'Canvas' }).boundingBox())!;
+	const draft = page.locator('.pin[data-state="draft"]');
+
+	// Nothing is picked: the key waits for a press on the canvas. Escape, or the key again, stops.
+	await key.click();
+	await expect(hint).toBeVisible();
+	await expect(key).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await expect(hint).toHaveCount(0);
+	await key.click();
+	await key.click();
+	await expect(hint).toHaveCount(0);
+
+	// A press on the empty canvas: the comment is on that place, and a pin without a number
+	// stands there until it is sent.
+	const at = { x: area.x + 300, y: area.y + 200 };
+	await key.click();
+	await page.mouse.click(at.x, at.y);
+	await expect(hint).toHaveCount(0);
+	await expect(panel(page).locator('.chip')).toHaveText('A place on the board');
+	await expect(field(page)).toBeFocused();
+	await expect(draft).toBeVisible();
+	await send(page, 'The counter goes here.');
+	await expect(draft).toHaveCount(0);
+	const pin = page.getByRole('button', { name: 'Comment 1: The counter goes here.' });
+	await expect(pin).toBeVisible();
+	// The pin's corner points at the place (the panel opened beside the canvas, so the canvas
+	// is narrower now, and the place is where it was).
+	const near = async (x: number, y: number) => {
+		const box = (await pin.boundingBox())!;
+		expect(Math.abs(box.x - x)).toBeLessThan(8);
+		expect(Math.abs(box.y + box.height - y)).toBeLessThan(8);
+	};
+	await near(at.x, at.y);
+
+	// It follows the view: the board moved by the wheel, the pin moves with it.
+	await page.mouse.move(at.x + 80, at.y + 80);
+	await page.mouse.wheel(0, 60);
+	await expect.poll(async () => (await pin.boundingBox())!.y + 24).toBeLessThan(at.y - 30);
+	// A press on what the thread is on brings the place back to the middle of the view.
+	await panel(page).getByRole('button', { name: 'A place on the board' }).click();
+	const seen = (await page.getByRole('application', { name: 'Canvas' }).boundingBox())!;
+	await expect
+		.poll(async () => Math.abs((await pin.boundingBox())!.x - (seen.x + seen.width / 2)))
+		.toBeLessThan(12);
+
+	// A press on a shape puts the comment on the shape, as picking it first does (an empty
+	// rectangle is its outline: inside it is the board).
+	await tools.getByRole('radio', { name: 'Rectangle' }).click();
+	await page.mouse.move(seen.x + 60, seen.y + 60);
+	await page.mouse.down();
+	await page.mouse.move(seen.x + 200, seen.y + 160, { steps: 6 });
+	await page.mouse.up();
+	await expect(page.locator('.kd-shape')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await key.click();
+	await expect(hint).toBeVisible();
+	await page.mouse.click(seen.x + 60, seen.y + 110);
+	await expect(panel(page).locator('.chip')).toHaveText('A shape');
+	await send(page, 'Rounder.');
+	await expect(page.getByRole('button', { name: 'Comment 2: Rounder.' })).toBeVisible();
+
+	// Kept: after a reload both pins are there again.
+	await page.reload();
+	await expect(
+		page.getByRole('button', { name: 'Comment 1: The counter goes here.' })
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Comment 2: Rounder.' })).toBeVisible();
+
+	await trashFromPage(page, board);
+	await deleteForGood(page, board);
+});
+
 test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card', async ({
 	page
 }) => {

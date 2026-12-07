@@ -3,6 +3,7 @@ import type { Doc } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { projectIn, tokenArtifact as artifactOfToken } from './lib/access';
 import { requireToken } from './lib/auth';
+import { pointOf } from '../src/lib/comments/place';
 import { relocate } from '../src/lib/kinds/document/anchors';
 import { documentBlocks } from './lib/documents';
 import { actorName, liveOf, readRecords, rowsById, startLive, writeRecords } from './lib/live';
@@ -120,14 +121,19 @@ export const results = query({
 	}
 });
 
-/** Where a thread is, as an agent reads it: on the whole tile, on one thing of it, or on a passage. */
+/**
+ * Where a thread is, as an agent reads it: on the whole tile, on one thing of it, or on a passage.
+ * A thing's `at` is there when the comment is at a place of it (a point on a board's page or on
+ * a slide: comments/place.ts), read out of the `detail`, which stays as it is.
+ */
 const threadPlace = v.union(
 	v.object({ kind: v.literal('whole') }),
 	v.object({
 		kind: v.literal('record'),
 		record: v.string(),
 		about: v.string(),
-		detail: v.optional(v.string())
+		detail: v.optional(v.string()),
+		at: v.optional(v.object({ x: v.number(), y: v.number() }))
 	}),
 	v.object({ kind: v.literal('passage'), blockId: v.string(), exact: v.string() })
 );
@@ -171,13 +177,14 @@ export const noteThreads = query({
 				const replies = notes
 					.filter((n) => n.parentId === root._id)
 					.sort((a, b) => a.createdAt - b.createdAt);
+				const point = pointOf(root.on?.detail);
 				return {
 					n: numbers.get(root._id)!,
 					status: threadStatus(root, replies),
 					on: root.anchor
 						? { kind: 'passage' as const, blockId: root.anchor.blockId, exact: root.anchor.exact }
 						: root.on
-							? { kind: 'record' as const, ...root.on }
+							? { kind: 'record' as const, ...root.on, ...(point ? { at: point } : {}) }
 							: { kind: 'whole' as const },
 					text: root.text,
 					author: writer(root).name,

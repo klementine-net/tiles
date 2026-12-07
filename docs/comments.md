@@ -14,7 +14,9 @@ Exactly one of three:
 - **a thing in a tile** (`on`): one of its records with what it was called when the comment
   was written, and a detail the kind owns. A slide (`Slide 4: Prices`), a board's shape (its
   words), a dashboard's card (its title), a sheet's cells (`B2:C5`, kept as the detail, with
-  the top left cell as the record);
+  the top left cell as the record). A **place** is a thing with a point as its detail
+  (`at:x,y`, `place.ts`): on a board the page and the point in the page's own units, on a deck
+  the slide and the point as parts of its width and height, so it holds at every size;
 - **the whole tile** (neither).
 
 A thing that is gone keeps its comment: the thread says that what it was about is no longer
@@ -41,19 +43,29 @@ there, with the name it had.
   comes to the stage, the shape into view, the cells are selected). While a thread waits for
   the agent, the sentence to say to the agent stands above the threads with its Copy key:
   nothing can be pushed to an agent.
-- **A new comment** is written in the field at the panel's foot. In front of it stands what it
-  will be on: the thing picked in the tile, or „The whole tile“. The × on a picked thing lets
-  it go for this comment.
+- **A new comment** is written in the field at the panel's foot, which floats over the threads
+  with what the comment will be on in front of it: the thing picked in the tile, or „The whole
+  tile“. The × on a picked thing lets it go for this comment.
 - **Asking for one from the tile:** a deck's and a board's tools have a comment key (on the
   slide being worked on, on the picked shape; with none picked, on the board), a sheet's tools
   one for the selected cells, a dashboard card's menu „Comment“. A document's key is in its
   row of tools, on the selected words, and its threads also stand in the margin beside their
   passages.
+- **Anywhere on a board or a slide:** after that key, the next press on the canvas or on the
+  slide says where the comment goes instead (`placing.svelte.ts`): on the shape that is
+  pressed, else at that place. A line says so while it waits; Escape, the key again, sending
+  the comment or leaving the panel ends it. Until the comment is sent a pin without a number
+  stands at the place; a panel closed before that takes the pin with it. On a narrow window,
+  where the panel covers the tile, it opens only once the press came. While a place is chosen
+  the board does not move under the pointer.
 - **A pin** with the thread's number marks the thing (`comment-pin.svelte`): on a slide, in the
-  strip and on the stage; at a shape's corner on a board, at the same size at every zoom; on a
-  card. Several on one thing are one pin that says how many. A press opens the panel on that
-  thread. The pin is ink while the thread waits for the agent, and the comments' own wash once
-  the agent has answered. Resolved threads have no pin. A sheet's cells have none yet.
+  strip (one for all of the slide's comments) and on the stage (in its corner those on the
+  slide, each of the others at its place); at a shape's corner or at a place on a board, at
+  the same size at every zoom; on a card. Several on one thing, or pins that would lie on each
+  other, are one pin that says how many. A press opens the panel on that thread. The pin is
+  ink while the thread waits for the agent, and the comments' own wash once the agent has
+  answered. Resolved threads have no pin, and a deck's show has none. A sheet's cells have
+  none yet.
 - A kind's screen tells the comments what it points at (`room.point`, `room.svelte.ts`): what
   is picked, how to show a thing, whether a thing is still there. Pages and the panel never ask
   which kind a tile is.
@@ -63,7 +75,8 @@ there, with the name it had.
 - `comments_read` `{ artifactId }`: the tile's threads, open and answered first, each with its
   number, where it stands, what it is on (`whole`, a `record` with the id the kind's own read
   tool gives, or a `passage` with its block and words), its words and its replies; and how many
-  are open.
+  are open. A comment at a place has the point beside its record, as `at: { x, y }`: on a
+  board in the page's units, as a shape's `x` and `y`, on a deck as parts of the slide.
 - `comment_answer` `{ artifactId, n, text }`: a reply to thread `n`, written under the agent's
   name. Refused on a resolved thread (`note_resolved`).
 - `document_notes` is unchanged: a document's threads on passages, in reading order.
@@ -77,14 +90,18 @@ not in its versions and not in search.
 
 ## What was checked
 
-`convex/notes.test.ts` (numbers, the three places, who may do what, the agent's two calls) and
+`convex/notes.test.ts` (numbers, the three places, who may do what, the agent's two calls, the
+point an agent reads), `tests/comment-place.test.ts` (a point as a detail) and
 `e2e/comments.e2e.ts` in Chrome against the local app: a deck from the first comment to the
-agent's answer and resolving, pins, a slide that goes; a sheet's cells, a board, a dashboard's
-card; the panel through axe in light and dark. Not tried: two people commenting at the same
-moment, and a phone.
+agent's answer and resolving, pins, a slide that goes; a comment at a place of a slide and of a
+board, with its pin where the press was, after a reload too; a sheet's cells, a board's shape, a
+dashboard's card; the panel through axe in light and dark. Not tried: two people commenting at
+the same moment, a place chosen by touch, and a phone.
 
 ## Not built
 
 A pin on a sheet's cells, and a sheet's comment that moves with its cells (it keeps their
-names, so rows put in above it leave it on what stands there now); an agent starting a thread; a notice when an answer arrives while the
-tile is closed (the tile's row in a list says how many are open).
+names, so rows put in above it leave it on what stands there now); a place on a dashboard or a
+page; a place that follows what lies there (a shape moved away leaves the pin where it was);
+an agent starting a thread; a notice when an answer arrives while the tile is closed (the
+tile's row in a list says how many are open).

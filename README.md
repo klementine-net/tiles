@@ -31,8 +31,8 @@ A **tile** is one thing a team works on. Every tile has a kind:
 - **The frame.** Home, a sidebar with the tiles in their folders and each person's pins, every
   tile by kind, search over titles and the words inside tiles (⌘K), the Trash, version history,
   and files in and out (Markdown, CSV, JSON). [docs/frame.md](docs/frame.md)
-- **Comments** on every kind: on a thing in a tile (a passage, a slide, a shape, cells, a card)
-  or on the whole tile, each with a number. An agent reads and answers them; a person marks
+- **Comments** on every kind: on a thing in a tile (a passage, a slide, a shape, cells, a card),
+  at any place of a board or a slide, or on the whole tile, each with a number. An agent reads and answers them; a person marks
   them as done. [docs/comments.md](docs/comments.md)
 - **Pictures** in documents, slides and boards: pasted, dropped, chosen, or drawn by an agent. They
   go along in a file and in a shared copy. [docs/pictures.md](docs/pictures.md)

@@ -9,11 +9,22 @@
 	 * how many there are. A press opens the panel beside the tile on that thread; with several,
 	 * each press goes on to the next. The agent's answer waiting to be read marks the pin
 	 * (`answered`). Resolved threads have no pin. The screen places it (a corner of the thing).
+	 * `draft`: the place of a comment that is being written, a pin without a number that takes
+	 * no press.
 	 *
 	 * @example
 	 * <CommentPin threads={pins.get(slide.id) ?? []} />
+	 * <CommentPin draft />
 	 */
-	let { threads }: { /** The threads' first comments on this thing. */ threads: Note[] } = $props();
+	let {
+		threads = [],
+		draft = false
+	}: {
+		/** The threads' first comments on this thing. */
+		threads?: Note[];
+		/** The comment is not sent yet. */
+		draft?: boolean;
+	} = $props();
 
 	const room = useRoom();
 	const panel = useSidePanel();
@@ -30,7 +41,9 @@
 	}
 </script>
 
-{#if shown.length > 0}
+{#if draft}
+	<span class="pin" data-state="draft" aria-hidden="true"><span></span></span>
+{:else if shown.length > 0}
 	<button
 		type="button"
 		class="pin"
@@ -67,6 +80,16 @@
 	.pin[data-state='answered'] {
 		background: var(--butter-sunk);
 		color: var(--butter-ink);
+	}
+	/* Not sent yet: the same mark, with a dot where the number will be, and nothing to press. */
+	.pin[data-state='draft'] {
+		cursor: default;
+	}
+	.pin[data-state='draft'] > span {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
 	}
 	.pin > span {
 		display: block;

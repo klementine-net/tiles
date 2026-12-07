@@ -32,6 +32,8 @@ A board is a whiteboard: shapes, pen, lines and arrows, text, sticky notes, pict
   its new place over the 100 ms between updates (at once with reduced motion or without
   frames). This person's pointer and picks go out while the pointer is over the board and stop
   when it leaves. The engine's laser pointer is not among a board's tools.
-- **Comments** on a shape or on the whole board ([comments.md](comments.md)): a shape's open
-  threads show as a pin at its corner (`pins.svelte`), at the same size at every zoom.
+- **Comments** on a shape, at a place of the board or on the whole board
+  ([comments.md](comments.md)): after the tools' comment key the next press on the canvas says
+  where the comment goes. Open threads show as a pin at the shape's corner or at the place
+  (`pins.svelte`), at the same size at every zoom.
 - **Not built:** pages.
