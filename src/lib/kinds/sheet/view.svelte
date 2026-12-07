@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { cellId, Editor, parseRange, type Peer } from '@klementine/svelte-sheet';
+	import { cellId, Editor, parseRange, type Peer, type Pin } from '@klementine/svelte-sheet';
+	import { useQuery } from 'convex-svelte';
+	import { api } from '#convex/_generated/api.js';
+	import type { Note } from '#lib/comments/note.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
 	import { useSidePanel } from '#lib/side-panel.svelte.js';
 	import { downloadFile, fileName } from '#lib/live/download.js';
@@ -72,9 +75,54 @@
 	});
 
 	// Comments: on cells (asked for from the tools, about what is selected: „B2“ or „B2:D8“) or
-	// on the whole sheet. A press on what a thread is about selects those cells again.
+	// on the whole sheet. A press on what a thread is about selects those cells again. The cells
+	// of an open thread carry a pin with its number: the engine's pins (`editor.pins`), which the
+	// grid draws and says the press of.
 	const room = useRoom();
 	const panel = useSidePanel();
+	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
+	/** The open threads on cells, by the cells' name: threads on the same cells share a pin. */
+	const pinned = $derived.by(() => {
+		const byCells: Record<string, Note[]> = {};
+		for (const note of notes.data ?? []) {
+			const cells = note.on?.detail;
+			if (note.parentId || note.status === 'resolved' || !cells || !parseRange(cells)) continue;
+			(byCells[cells] ??= []).push(note);
+		}
+		for (const threads of Object.values(byCells)) threads.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+		return byCells;
+	});
+	$effect(() => {
+		const pins: Pin[] = [];
+		for (const [cells, threads] of Object.entries(pinned)) {
+			const [first] = threads;
+			pins.push({
+				id: cells,
+				...parseRange(cells)!,
+				label: threads.length > 1 ? `×${threads.length}` : String(first.n ?? ''),
+				title:
+					threads.length > 1
+						? m.comments_here({ count: threads.length })
+						: `${m.comment_n({ n: first.n ?? 0 })}: ${first.text.slice(0, 60)}`,
+				// Ink while a thread waits for the agent, the comments' wash once it has answered.
+				tone: threads.some((thread) => thread.status === 'answered') ? 'answered' : 'open',
+				active: threads.some((thread) => thread.id === room.selected)
+			});
+		}
+		// The cells a comment is being written on: a pin without a number, until it is sent.
+		const asked = room.picked?.detail;
+		const draft = asked && !pinned[asked] ? parseRange(asked) : null;
+		if (draft) pins.push({ id: 'draft', ...draft, active: true });
+		editor.pins.set(pins);
+	});
+	/** A pin was pressed: its thread is the selected one in the panel; with several, the next. */
+	function openPin(pin: Pin) {
+		const threads = pinned[pin.id];
+		if (!threads) return;
+		const at = threads.findIndex((thread) => thread.id === room.selected);
+		room.select(threads[(at + 1) % threads.length].id);
+		if (panel?.view !== 'comments') panel?.show('comments');
+	}
 	$effect(() =>
 		room.point({
 			// A sheet always has a selected cell: a comment is aimed at the selection from the tools.
@@ -147,7 +195,7 @@
 		</div>
 		<FormulaBar {editor} onleave={() => grid?.focus()} />
 		<div class="cells">
-			<SheetGrid bind:this={grid} {editor} />
+			<SheetGrid bind:this={grid} {editor} onpin={openPin} />
 			<!-- empty: a sheet with nothing typed says how it fills -->
 			{#if editor.empty && !editing}<p class="hint">{m.sheet_empty()}</p>{/if}
 		</div>

@@ -43,7 +43,9 @@ you work on, then this.
   opened, a table read) runs its work through `asArtifactErrors` (`errors.ts`), or an agent is
   told `internal`; its map names this app's code for each of the engine's, so a new code in
   the library stops the build until it is decided there. A sheet file is read and written through this app's `file.ts`, which gives
-  it this app's name.
+  it this app's name. What a sheet lacks is built in the library, with its tests, and carried
+  here as a patch until it is released (`patches/`, named in `pnpm-workspace.yaml`); never
+  beside it. Carried now: pins on cells (`editor.pins`), which a sheet's comments show as.
 - **Look:** the klementine.ui design system (flat, dark first, generous rounding): its theme
   (`src/lib/klementine/theme.css`) and its components in `src/lib/registry/ui/`, installed by
   the shadcn-svelte CLI from the design system's registry. Never hand-roll a row, button, chip,

@@ -1,0 +1,391 @@
+diff --git a/dist/core/editor.d.ts b/dist/core/editor.d.ts
+index 6bfae14c279a017d04e83b410b904bc61f21765f..575de2a1ee96557a5dc0155c6feb86662dcd434b 100644
+--- a/dist/core/editor.d.ts
++++ b/dist/core/editor.d.ts
+@@ -80,6 +80,32 @@ export type Peer = {
+     /** True while they type in their cell: the flag stays instead of fading. */
+     writing?: boolean;
+ };
++/**
++ * A pin on a cell or on a range: something an app has to show there (a comment, a finding, a
++ * question). The grid draws it, a flag in the top right corner of its cells and a frame around
++ * a range, and says when it is pressed. What a pin means is the app's, and so is where the pins
++ * come from: it sets `editor.pins`. A pin is no part of the sheet: it is in no record, no file
++ * and no undo step, and nothing that changes the sheet moves it.
++ */
++export type Pin = {
++    /** Which: the same for one pin as long as it is there. */
++    id: string;
++    /** Its cells, counted from zero: `top` to `bottom`, `left` to `right` (one cell where they meet). */
++    top: number;
++    left: number;
++    bottom: number;
++    right: number;
++    /** What stands on its flag: a number, a count. A plain corner when left out. */
++    label?: string;
++    /** What it is, in words: the flag's hint, and what a screen reader hears on its cells. */
++    title?: string;
++    /** How it stands, in the app's own word: the pin carries it as `data-tone`, for a stylesheet. */
++    tone?: string;
++    /** Its colour, as CSS (`#b7791f`, `var(--my-amber)`). The stylesheet's `--ks-pin` when left out. */
++    color?: string;
++    /** The one being looked at: its cells are framed, whether one or many. */
++    active?: boolean;
++};
+ /** A sheet as it is saved: its records, and the version of their shape. */
+ export type DocumentFile = {
+     version: number;
+@@ -129,6 +155,8 @@ export declare class Editor {
+     readonly editing: import("./store.ts").Atom<Entry | null>;
+     /** The other people in the sheet right now, for a grid to draw. The app sets them. */
+     readonly peers: import("./store.ts").Atom<readonly Peer[]>;
++    /** What the app has pinned to cells and ranges, for a grid to draw. The app sets them. */
++    readonly pins: import("./store.ts").Atom<readonly Pin[]>;
+     /**
+      * The cell whose kind has something of its own open to pick from (a dropdown's list), or
+      * null. A renderer shows the kind's picker at that cell.
+@@ -194,6 +222,8 @@ export declare class Editor {
+     get range(): Range;
+     /** The selection by name: "B3" or "B3:D8". */
+     get rangeLabel(): string;
++    /** The pins a cell is under, in the order the app gave them. */
++    pinsAt(row: number, col: number): readonly Pin[];
+     /** How many rows a grid shows: what is used and some room below, never past the sheet's edge. */
+     get rows(): number;
+     /** How many columns a grid shows: what is used and some room beside it. */
+@@ -223,6 +253,11 @@ export declare class Editor {
+     move(dRow: number, dCol: number, extend?: boolean): void;
+     /** Selects everything that is used. */
+     selectAll(): void;
++    /**
++     * A pin was pressed: its cells are selected, from its top left cell. Nothing where no pin
++     * has that id. What else a press means is the app's (a grid tells it: `onpin`).
++     */
++    selectPin(id: string): Pin | undefined;
+     /**
+      * Opens the anchor cell for typing: with what is in it, or, with `replaceWith`, starting
+      * over with those characters (the key that was pressed).
+diff --git a/dist/core/editor.js b/dist/core/editor.js
+index 84426d5ae921b0213708adf49a244fd2cd2007a5..28b7361cdafa264f7811b7449366b60eb05c409f 100644
+--- a/dist/core/editor.js
++++ b/dist/core/editor.js
+@@ -4,7 +4,7 @@
+  * a grid. A renderer reads from it and tells it what happened (a key, a press, text that
+  * arrived); a script or a test calls the same methods, with no screen at all.
+  *
+- * What changes is held in signals (`anchor`, `focus`, `editing`, `peers`): `.get()` reads and
++ * What changes is held in signals (`anchor`, `focus`, `editing`, `peers`, `pins`): `.get()` reads and
+  * is reactive where a renderer tracks reads, `.peek()` reads without tracking, `.set()` writes.
+  * What is read from the sheet (`value`, `shown`, `drawn`, …) follows one signal, the sheet's
+  * version, so a reader is told once per change, however many cells it looked at. The cells
+@@ -58,6 +58,8 @@ export class Editor {
+     editing = atom(null);
+     /** The other people in the sheet right now, for a grid to draw. The app sets them. */
+     peers = atom([]);
++    /** What the app has pinned to cells and ranges, for a grid to draw. The app sets them. */
++    pins = atom([]);
+     /**
+      * The cell whose kind has something of its own open to pick from (a dropdown's list), or
+      * null. A renderer shows the kind's picker at that cell.
+@@ -331,6 +333,12 @@ export class Editor {
+     get rangeLabel() {
+         return rangeName(this.range);
+     }
++    /** The pins a cell is under, in the order the app gave them. */
++    pinsAt(row, col) {
++        return this.pins
++            .get()
++            .filter((pin) => row >= pin.top && row <= pin.bottom && col >= pin.left && col <= pin.right);
++    }
+     /** How many rows a grid shows: what is used and some room below, never past the sheet's edge. */
+     get rows() {
+         const used = this.#read().used;
+@@ -448,6 +456,20 @@ export class Editor {
+         this.anchor.set({ row: 0, col: 0 });
+         this.focus.set(used ? { row: used.bottom, col: used.right } : { row: 0, col: 0 });
+     }
++    /**
++     * A pin was pressed: its cells are selected, from its top left cell. Nothing where no pin
++     * has that id. What else a press means is the app's (a grid tells it: `onpin`).
++     */
++    selectPin(id) {
++        const pin = this.pins.peek().find((one) => one.id === id);
++        if (!pin)
++            return undefined;
++        this.select({ row: pin.top, col: pin.left });
++        if (pin.bottom !== pin.top || pin.right !== pin.left) {
++            this.select({ row: pin.bottom, col: pin.right }, true);
++        }
++        return pin;
++    }
+     // ── Typing ──────────────────────────────────────────────────────────────────────────────
+     /**
+      * Opens the anchor cell for typing: with what is in it, or, with `replaceWith`, starting
+diff --git a/dist/core.d.ts b/dist/core.d.ts
+index d512041a02bed6ef16b886da08b4af502006d7a3..e1adfb5a6ff17bf5f70c33b9eddf57fb3ffd3943 100644
+--- a/dist/core.d.ts
++++ b/dist/core.d.ts
+@@ -10,5 +10,5 @@ export { MAX_POINTS, SPARKLINE, SparklineCellUtil, sparklinePlugin, type Sparkli
+ export { defaultPlugins } from './cells/index.ts';
+ export { formatNumber, fromEditText, show, toEditText, type Shown } from './core/display.ts';
+ export { decimalCommas, delimiterOf, fromInput, parseCsv, parseDelimited, parseSheetFile, SHEET_FORMAT, toCsv, toInput, toSheetFile, type CellValue, type Delimiter, type FileCell, type SheetFile } from './core/file.ts';
+-export { Editor, HEAD_HEIGHT, HEAD_WIDTH, ROW_HEIGHT, type DocumentFile, type DrawnCell, type EditorOptions, type Entry, type KeyInfo, type Peer } from './core/editor.ts';
++export { Editor, HEAD_HEIGHT, HEAD_WIDTH, ROW_HEIGHT, type DocumentFile, type DrawnCell, type EditorOptions, type Entry, type KeyInfo, type Peer, type Pin } from './core/editor.ts';
+ export { applySheetOps, readSheet, recordName, recordsFromRows, sheetErrors, type SheetOps } from './core/ops.ts';
+diff --git a/dist/sheet.css b/dist/sheet.css
+index e69d6030f7851270e639812f458d37e09487c667..4cf84ebf42a266be3d573ce1a685ebee9cd83661 100644
+--- a/dist/sheet.css
++++ b/dist/sheet.css
+@@ -48,6 +48,8 @@
+ 	--ks-select: var(--ks-ink);
+ 	/* The mark on a cell whose kind does not hold its value. */
+ 	--ks-mark: var(--ks-ink);
++	/* What an app pinned to cells: its flag and its frame. A pin may bring a colour of its own. */
++	--ks-pin: var(--ks-light, #a8660c) var(--ks-dark, #e8b563);
+ 	/* What a kind colours by a condition: a graph that rises, and one that falls. */
+ 	--ks-up: var(--ks-light, #2f7d52) var(--ks-dark, #7ccb99);
+ 	--ks-down: var(--ks-light, #b23a2e) var(--ks-dark, #f0796f);
+@@ -466,6 +468,60 @@
+ 	}
+ }
+ 
++/* What an app pinned to cells (editor.pins), in the pin's colour (--ks-pin): over the others'
++   ranges, under this person's own selection. One cell has the flag alone; a range, and the pin
++   being looked at, a frame as well. Only the flag takes a press. */
++.ks-pin {
++	position: absolute;
++	pointer-events: none;
++}
++.ks-pin:is([data-range], [data-active]) {
++	background: color-mix(in oklab, var(--ks-pin) 8%, transparent);
++	border: 1px solid var(--ks-pin);
++}
++.ks-pin[data-active] {
++	background: color-mix(in oklab, var(--ks-pin) 16%, transparent);
++}
++/* The flag at the top right corner: a plain corner, or its label on a small tab. The tab sits
++   on the line above the cell, half over each row, where neither row has anything written; in
++   the first row, where the letters would cover it, it hangs inside. */
++.ks-pin-flag {
++	position: absolute;
++	top: 0;
++	right: 0;
++	width: 8px;
++	height: 8px;
++	margin: 0;
++	padding: 0;
++	border: 0;
++	background: var(--ks-pin);
++	clip-path: polygon(0 0, 100% 0, 100% 100%);
++	color: var(--ks-ground);
++	font: inherit;
++	font-size: 10px;
++	font-weight: 600;
++	line-height: 14px;
++	cursor: pointer;
++	pointer-events: auto;
++}
++.ks-pin-flag[data-label] {
++	top: -7px;
++	width: auto;
++	min-width: 14px;
++	height: 14px;
++	padding: 0 4px;
++	border-radius: 7px 0 0 7px;
++	clip-path: none;
++}
++.ks-pin[data-first] > .ks-pin-flag[data-label] {
++	top: 0;
++	border-radius: 0 0 0 7px;
++}
++/* A framed pin's flag stands on the frame's corner, not inside it. */
++.ks-pin:is([data-range], [data-active]) > .ks-pin-flag {
++	margin: -1px -1px 0 0;
++}
++
+ /* The entry field: on the selected cell the whole time, and to be seen only while it is open. */
+ .ks-entry {
+ 	position: absolute;
+diff --git a/dist/svelte/grid.svelte b/dist/svelte/grid.svelte
+index 960b3756843db5a816ccb793de937f44ae7fe373..f286c4e2c532195d2fcab04ce12806196f4527d7 100644
+--- a/dist/svelte/grid.svelte
++++ b/dist/svelte/grid.svelte
+@@ -12,6 +12,7 @@
+ 		ROW_HEIGHT,
+ 		type Editor,
+ 		type KindCell,
++		type Pin,
+ 		type Pos,
+ 		type Range
+ 	} from '../core.js';
+@@ -52,6 +53,11 @@
+ 	 * washed, their cell ringed, their name on a flag that shows when they move and fades after
+ 	 * a moment (it stays while they type there).
+ 	 *
++	 * What the app has pinned to cells (`editor.pins`: a comment, a finding) shows as a flag in
++	 * the top right corner of its cells, with its label on it, and as a frame around a range. A
++	 * press on a flag selects the pin's cells and tells the app (`onpin`); the flag is the
++	 * pointer's way only, and what a screen reader hears of a pin is its title on its cells.
++	 *
+ 	 * Fills its parent: give the parent a size. The controls are the app's: the grid brings none.
+ 	 * A control that changes the sheet keeps the keys with the grid by not taking the focus (or
+ 	 * by calling `focus()` on the grid when it is done).
+@@ -64,7 +70,8 @@
+ 		label,
+ 		labels,
+ 		scheme = 'light',
+-		autofocus = true
++		autofocus = true,
++		onpin
+ 	}: {
+ 		editor: Editor;
+ 		/** The sheet's name for a screen reader. The grid's own word for itself when left out. */
+@@ -75,6 +82,8 @@
+ 		scheme?: 'light' | 'dark' | 'auto';
+ 		/** Whether the grid takes the keys when it appears. It does unless this is false. */
+ 		autofocus?: boolean;
++		/** A pin's flag was pressed (its cells are selected by then). */
++		onpin?: (pin: Pin) => void;
+ 	} = $props();
+ 
+ 	/** How many rows and columns are drawn while the grid's size is not known yet. */
+@@ -195,14 +204,43 @@
+ 				single: p.top === p.bottom && p.left === p.right
+ 			}))
+ 	);
++	// The pins on the part of the sheet in view: a pin is drawn where its top right cell is, so
++	// one that begins beyond the sheet this screen draws is not.
++	const shownPins = $derived(
++		editor.pins
++			.get()
++			.filter(
++				(pin) =>
++					pin.top < rows &&
++					pin.left < cols &&
++					pin.top < lastRow &&
++					pin.bottom >= firstRow &&
++					pin.left < lastCol &&
++					pin.right >= firstCol
++			)
++			.map((pin) => ({
++				pin,
++				box: box({
++					top: pin.top,
++					left: pin.left,
++					bottom: Math.min(rows - 1, pin.bottom),
++					right: Math.min(cols - 1, pin.right)
++				}),
++				range: pin.top !== pin.bottom || pin.left !== pin.right
++			}))
++	);
+ 	const anchorName = $derived(cellName(anchor));
+ 	const anchorText = $derived(editor.shown(anchor.row, anchor.col).text);
++	// What the selected cell is called: its name and what it shows, then what is pinned to it.
+ 	const anchorLabel = $derived(
+-		!anchorText
+-			? words.emptyCell(anchorName)
+-			: editor.invalid(anchor.row, anchor.col)
+-				? words.invalidCell(anchorName, anchorText)
+-				: words.cell(anchorName, anchorText)
++		[
++			!anchorText
++				? words.emptyCell(anchorName)
++				: editor.invalid(anchor.row, anchor.col)
++					? words.invalidCell(anchorName, anchorText)
++					: words.cell(anchorName, anchorText),
++			...editor.pinsAt(anchor.row, anchor.col).flatMap((pin) => (pin.title ? [pin.title] : []))
++		].join(', ')
+ 	);
+ 
+ 	/** How tall what a kind opens may be, and how little room under a cell sends it above. */
+@@ -282,6 +320,8 @@
+ 	/** What a press landed on, when it is a kind's own to take: its open picker, a button in its view. */
+ 	const PICKER = '.ks-picker';
+ 	const PRESSED = '.ks-view :is(button, [data-ks-press])';
++	/** A pin's flag: a press on it is the pin's. */
++	const FLAG = '.ks-pin-flag';
+ 	const within = (event: Event, selector: string) =>
+ 		event.target instanceof Element && event.target.closest(selector) !== null;
+ 
+@@ -300,6 +340,8 @@
+ 		// half out of view would move away from under the pointer before the press is over.
+ 		// With Shift the press is for the selection, as on any cell, and the button is left alone.
+ 		if (within(event, PRESSED) && !event.shiftKey) return;
++		// A pin's flag takes the press itself too (`pinned`); with Shift it is the cell under it.
++		if (within(event, FLAG) && !event.shiftKey) return;
+ 		editor.select(posAt(event), event.shiftKey);
+ 		dragging = true;
+ 		body?.setPointerCapture(event.pointerId);
+@@ -328,6 +370,17 @@
+ 		focus();
+ 	}
+ 
++	/** A press on a pin's flag is done: its cells are selected, and the app is told. */
++	function pinned(event: MouseEvent, pin: Pin) {
++		// The press is the pin's alone: not a tap on the cell under it.
++		event.stopPropagation();
++		// With Shift the press stretched the selection, as on any cell.
++		if (event.shiftKey) return;
++		const now = editor.selectPin(pin.id);
++		focus();
++		if (now) onpin?.(now);
++	}
++
+ 	/** A cell that was opened with what is in it gets the caret after it. */
+ 	async function caretToEnd() {
+ 		await tick();
+@@ -583,6 +636,34 @@
+ 					</div>
+ 				</div>
+ 			{/each}
++			{#each shownPins as { pin, box: at, range } (pin.id)}
++				<!-- A pin: a frame around a range, or around the one being looked at, and its flag
++				     in the top right corner, which is the pointer's way to it. -->
++				<div
++					class="ks-pin"
++					data-range={range || undefined}
++					data-first={pin.top === 0 || undefined}
++					data-active={pin.active || undefined}
++					data-tone={pin.tone}
++					style:--ks-pin={pin.color}
++					style:left="{at.left}px"
++					style:top="{at.top}px"
++					style:width="{at.width}px"
++					style:height="{at.height}px"
++				>
++					<button
++						class="ks-pin-flag"
++						type="button"
++						tabindex="-1"
++						aria-hidden="true"
++						title={pin.title}
++						data-label={pin.label ? true : undefined}
++						onclick={(event) => pinned(event, pin)}
++					>
++						{pin.label ?? ''}
++					</button>
++				</div>
++			{/each}
+ 			{#if !single}
+ 				<div
+ 					class="ks-range"
+diff --git a/dist/svelte/grid.svelte.d.ts b/dist/svelte/grid.svelte.d.ts
+index 3534452770649695ab3d4834ae3c65aba6e37fb3..79e677b9d75465f0dc74f359c93d43f334187dd4 100644
+--- a/dist/svelte/grid.svelte.d.ts
++++ b/dist/svelte/grid.svelte.d.ts
+@@ -1,5 +1,5 @@
+ import './reactive.ts';
+-import { type Editor } from '../core.ts';
++import { type Editor, type Pin } from '../core.ts';
+ import { type GridLabels } from './labels.ts';
+ type $$ComponentProps = {
+     editor: Editor;
+@@ -11,6 +11,8 @@ type $$ComponentProps = {
+     scheme?: 'light' | 'dark' | 'auto';
+     /** Whether the grid takes the keys when it appears. It does unless this is false. */
+     autofocus?: boolean;
++    /** A pin's flag was pressed (its cells are selected by then). */
++    onpin?: (pin: Pin) => void;
+ };
+ declare const Grid: import("svelte").Component<$$ComponentProps, {
+     focus: () => void;

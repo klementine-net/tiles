@@ -1,10 +1,19 @@
 <script lang="ts">
-	import { Grid, type Editor, type GridLabels } from '@klementine/svelte-sheet';
+	import { Grid, type Editor, type GridLabels, type Pin } from '@klementine/svelte-sheet';
 	import '@klementine/svelte-sheet/sheet.css';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** The engine's grid as a sheet shows it: in the app's words and colours. Fills its parent. */
-	let { editor, autofocus = true }: { editor: Editor; autofocus?: boolean } = $props();
+	let {
+		editor,
+		autofocus = true,
+		onpin
+	}: {
+		editor: Editor;
+		autofocus?: boolean;
+		/** A pin on cells was pressed (`editor.pins`: a comment's). */
+		onpin?: (pin: Pin) => void;
+	} = $props();
 
 	/** What the grid says, in the app's language. */
 	const labels: GridLabels = {
@@ -21,7 +30,7 @@
 	export const focus = () => grid?.focus();
 </script>
 
-<div class="grid-room"><Grid bind:this={grid} {editor} {labels} {autofocus} /></div>
+<div class="grid-room"><Grid bind:this={grid} {editor} {labels} {autofocus} {onpin} /></div>
 
 <style>
 	.grid-room {
@@ -46,6 +55,16 @@
 		/* A small graph that rises, and one that falls: the theme's success and its signal red. */
 		--ks-up: var(--green-ink);
 		--ks-down: var(--danger-ink);
+		/* A comment's pin on its cells, as a pin is everywhere (comment-pin.svelte): ink while the
+		   thread waits for the agent. */
+		--ks-pin: var(--cream-ink);
+	}
+	/* Once the agent has answered: the comments' own wash, with its ink on the flag. */
+	.grid-room :global(.ks-pin[data-tone='answered']) {
+		--ks-pin: var(--butter-sunk);
+	}
+	.grid-room :global(.ks-pin[data-tone='answered'] > .ks-pin-flag) {
+		color: var(--butter-ink);
 	}
 	/* Someone's name on their cell is a caption of the app. */
 	.grid-room :global(.ks-peer-name) {

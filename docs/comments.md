@@ -64,8 +64,10 @@ there, with the name it had.
   the same size at every zoom; on a card. Several on one thing, or pins that would lie on each
   other, are one pin that says how many. A press opens the panel on that thread. The pin is
   ink while the thread waits for the agent, and the comments' own wash once the agent has
-  answered. Resolved threads have no pin, and a deck's show has none. A sheet's cells have
-  none yet.
+  answered. Resolved threads have no pin, and a deck's show has none. On a sheet the pin is
+  the grid's own (`editor.pins` of the sheet's engine): a flag with the thread's number at the
+  top right corner of its cells, a frame around a range and around the selected thread's
+  cells, and a flag without a number while the comment is written.
 - A kind's screen tells the comments what it points at (`room.point`, `room.svelte.ts`): what
   is picked, how to show a thing, whether a thing is still there. Pages and the panel never ask
   which kind a tile is.
@@ -94,14 +96,14 @@ not in its versions and not in search.
 point an agent reads), `tests/comment-place.test.ts` (a point as a detail) and
 `e2e/comments.e2e.ts` in Chrome against the local app: a deck from the first comment to the
 agent's answer and resolving, pins, a slide that goes; a comment at a place of a slide and of a
-board, with its pin where the press was, after a reload too; a sheet's cells, a board's shape, a
-dashboard's card; the panel through axe in light and dark. Not tried: two people commenting at
+board, with its pin where the press was, after a reload too; a sheet's cells with their pin (one
+thread, two on the same cells, a resolved one), a board's shape, a dashboard's card; the panel through axe in light and dark. Not tried: two people commenting at
 the same moment, a place chosen by touch, and a phone.
 
 ## Not built
 
-A pin on a sheet's cells, and a sheet's comment that moves with its cells (it keeps their
-names, so rows put in above it leave it on what stands there now); a place on a dashboard or a
+A sheet's comment that moves with its cells (it keeps their names, so rows put in above it
+leave it on what stands there now); a place on a dashboard or a
 page; a place that follows what lies there (a shape moved away leaves the pin where it was);
 an agent starting a thread; a notice when an answer arrives while the tile is closed (the
 tile's row in a list says how many are open).

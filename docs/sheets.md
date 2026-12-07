@@ -49,7 +49,9 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   decimal point, `,` or `;` between arguments. No dates.
 - **Comments** on the selected cells or on the whole sheet ([comments.md](comments.md)), from
   the key at the end of the tools. A comment names its cells („B2:C5“); a press on it in the
-  panel selects them again.
+  panel selects them again. Its cells carry a pin with the thread's number, the engine's own
+  (`editor.pins`, carried as a patch until the library's next release): a press on it opens
+  the thread. A comment keeps its cells' names and does not move with them.
 - **Screen:** `view.svelte` with the tools (undo, redo, bold, italic, alignment, number
   format, decimals, kind of cell), the entry bar and the grid (the engine's `Grid`; only the
   rows and columns in view are drawn). Selection by pointer and arrows, typing, Enter and Tab, Delete, copy, cut and paste

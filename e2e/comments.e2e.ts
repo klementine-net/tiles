@@ -22,6 +22,22 @@ const panel = (page: Page) => page.getByRole('complementary', { name: 'Comments'
 const field = (page: Page) => panel(page).getByRole('textbox', { name: 'New comment' });
 const threads = (page: Page) => panel(page).locator('[data-thread]');
 
+/**
+ * The panel as axe finds it once it has come to rest: a colour still on its way from one theme
+ * to the other has less contrast than it ends with, so the transitions finish first.
+ */
+async function panelFindings(page: Page): Promise<string[]> {
+	await page
+		.waitForFunction(
+			() => document.getAnimations().every((animation) => animation.playState !== 'running'),
+			undefined,
+			{ timeout: 3000 }
+		)
+		.catch(() => undefined);
+	const found = await new AxeBuilder({ page }).include('#side-panel').analyze();
+	return found.violations.map((v) => v.id);
+}
+
 async function send(page: Page, words: string) {
 	await field(page).fill(words);
 	await field(page).press('Enter');
@@ -94,11 +110,7 @@ test('a deck: a comment on a slide, its pin, the agent’s answer, resolved; one
 	await expect(panel(page).getByText('No comments yet')).toBeVisible();
 	for (const theme of ['light', 'dark'] as const) {
 		await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
-		const found = await new AxeBuilder({ page }).include('#side-panel').analyze();
-		expect(
-			found.violations.map((v) => v.id),
-			`the empty panel, ${theme}`
-		).toEqual([]);
+		expect(await panelFindings(page), `the empty panel, ${theme}`).toEqual([]);
 	}
 	await send(page, 'Write prices as 4.20 €.');
 	// It has a number, a pin on the slide (in the strip and on the stage), and counts in the bar.
@@ -142,11 +154,7 @@ test('a deck: a comment on a slide, its pin, the agent’s answer, resolved; one
 	await expect(page.locator('.stage').getByRole('listitem')).toHaveText(['A slice: 4.20 €']);
 	for (const theme of ['light', 'dark'] as const) {
 		await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
-		const found = await new AxeBuilder({ page }).include('#side-panel').analyze();
-		expect(
-			found.violations.map((v) => v.id),
-			`the panel with threads, ${theme}`
-		).toEqual([]);
+		expect(await panelFindings(page), `the panel with threads, ${theme}`).toEqual([]);
 	}
 
 	// Only a person resolves: the pin goes, the thread folds away, the agent is refused.
@@ -353,10 +361,34 @@ test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card'
 	await page.getByRole('button', { name: 'Add comment' }).click();
 	await expect(panel(page).locator('.chip')).toHaveText('B1:B2');
 	await expect(field(page)).toBeFocused();
+	// While it is written the cells carry a pin without a number, then the thread's.
+	const flag = page.locator('.ks-pin-flag');
+	await expect(flag).toHaveText('');
 	await send(page, 'Are these right?');
+	await expect(flag).toHaveText('1');
 	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 	await panel(page).getByRole('button', { name: 'B1:B2' }).click();
 	await expect(page.getByText('B1:B2').first()).toBeVisible();
+	// With the panel closed, a press on the pin leads back to its thread and selects its cells.
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	await panel(page).getByRole('button', { name: 'Close' }).click();
+	await expect(panel(page)).toBeHidden();
+	await flag.click();
+	const asked = threads(page).filter({ hasText: 'Are these right?' });
+	await expect(asked).toHaveAttribute('data-selected', 'true');
+	await expect(page.getByText('B1:B2').first()).toBeVisible();
+	// A second thread on the same cells shares the pin; resolved, a thread has none.
+	await page.getByRole('button', { name: 'Add comment' }).click();
+	await send(page, 'And the units?');
+	await expect(flag).toHaveText('×2');
+	await asked.getByRole('button', { name: 'Mark as resolved' }).click();
+	await expect(flag).toHaveText('2');
+	// One cell takes a comment as a range does, and has a pin of its own.
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height * 3.5);
+	await page.getByRole('button', { name: 'Add comment' }).click();
+	await expect(panel(page).locator('.chip')).toHaveText('A4');
+	await send(page, 'What goes here?');
+	await expect(flag).toHaveText(['2', '3']);
 	await trashFromPage(page, sheet);
 	await deleteForGood(page, sheet);
 
