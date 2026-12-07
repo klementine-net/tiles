@@ -506,7 +506,7 @@ test('a kanban an agent made: a card dragged to another column, a comment on it,
 		artifactId: id,
 		update: [{ id: 'card:none', title: 'Nothing' }]
 	});
-	expect(missing.code).toBe('unknown_card');
+	expect(missing.code).toBe('kanban_card_not_found');
 	const stale = await claude.call('kanban_edit', {
 		artifactId: id,
 		baseRev: kanban.rev,

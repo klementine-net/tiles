@@ -18,12 +18,23 @@ tools' names; a `board` is the whiteboard ([boards.md](boards.md)).
   this app's messages, in English and German. Three things at the seam are this app's: the
   name a kanban file carries (`file.ts`), its error class (`errors.ts`: what the engine refuses
   as a `BoardError` leaves the kind as an `ArtifactError`; without it an agent would be told
-  `internal`), and the rule that a card's column exists (`standing`, below). The engine's codes
-  are this app's as they are (`unknown_column`, `unknown_card`, `duplicate_id`, `bad_text`,
-  `bad_props`), except `bad_file`: a file that cannot be read is `file_invalid` here, for every
-  kind. The map lists every code of the engine, so a new one in the library stops the build
+  `internal`), and the rule that a card's column exists (`standing`, below). Each of the
+  engine's codes has this app's name here, which says the thing and then what is wrong with
+  it, as the other kinds' codes do:
+
+  | The engine's code | This app's code            | When                                         |
+  | ----------------- | -------------------------- | -------------------------------------------- |
+  | `unknown_column`  | `kanban_column_not_found`  | no column has this id                        |
+  | `unknown_card`    | `kanban_card_not_found`    | no card has this id, or none in that column  |
+  | `duplicate_id`    | `kanban_id_used`           | a column or a card with this id is there     |
+  | `bad_text`        | `kanban_text_invalid`      | a name or a title is empty or too long       |
+  | `bad_props`       | `kanban_card_kind_invalid` | a card's kind or its settings are not valid  |
+  | `bad_file`        | `file_invalid`             | the file is no kanban file (as for any kind) |
+
+  The map lists every code of the engine, so a new one in the library stops the build
   until it is decided there. `LIMITS.kanbanColumnName` and `LIMITS.kanbanCardTitle` are the
   engine's `MAX_NAME` and `MAX_TITLE`, kept in two places; a test holds them together.
+
 - **Model:** a column is a record `column:<id>` with its `name` (1 to 120 characters), its
   place among the columns (`index`, a fractional key) and whether it is `folded`. A card is a
   record `card:<id>` with its `title` (1 to 500 characters), the `column` it is in, its place
@@ -76,7 +87,7 @@ tools' names; a `board` is the whiteboard ([boards.md](boards.md)).
   writes nothing. An agent may give a new column or card an id of its own (`column:review`).
   With `baseRev`, an edit over something a person changed since the agent read is refused
   (`changed_since_read`); the cards of a column it removes count. A column or a card that is
-  not there answers `unknown_column` or `unknown_card`, with status 400.
+  not there answers `kanban_column_not_found` or `kanban_card_not_found`.
 - **File:** Export gives `<title>.kanban.json`: the engine's file (`version`, `records`) with
   this app's name for it and the title in front (`format: tiles-kanban`), its columns first to
   last, then each column's cards top to bottom. Import takes it back as a new kanban. The

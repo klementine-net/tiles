@@ -87,12 +87,12 @@ export const ERROR_CODES = [
 	// pages
 	'page_invalid',
 	'item_invalid',
-	// kanbans (the engine's own codes, as they are)
-	'unknown_column',
-	'unknown_card',
-	'duplicate_id',
-	'bad_text',
-	'bad_props',
+	// kanbans
+	'kanban_column_not_found',
+	'kanban_card_not_found',
+	'kanban_id_used',
+	'kanban_text_invalid',
+	'kanban_card_kind_invalid',
 	// pictures in tiles
 	'picture_invalid',
 	'picture_too_large',

@@ -406,46 +406,61 @@ test('what an agent gets wrong is refused with a code, and nothing is half done'
 	const refused = (ops: Parameters<typeof applyKanbanOps>[1]) =>
 		code(() => applyKanbanOps(records, ops));
 	// Things that are not there.
-	assert.equal(refused({ remove: ['column:nowhere'] }), 'unknown_column');
-	assert.equal(refused({ remove: ['card:nowhere'] }), 'unknown_card');
-	assert.equal(refused({ addCards: [{ column: 'column:nowhere', title: 'x' }] }), 'unknown_column');
-	assert.equal(refused({ update: [{ id: 'card:nowhere', title: 'x' }] }), 'unknown_card');
-	assert.equal(refused({ update: [{ id: 'column:nowhere', name: 'x' }] }), 'unknown_column');
+	assert.equal(refused({ remove: ['column:nowhere'] }), 'kanban_column_not_found');
+	assert.equal(refused({ remove: ['card:nowhere'] }), 'kanban_card_not_found');
+	assert.equal(
+		refused({ addCards: [{ column: 'column:nowhere', title: 'x' }] }),
+		'kanban_column_not_found'
+	);
+	assert.equal(refused({ update: [{ id: 'card:nowhere', title: 'x' }] }), 'kanban_card_not_found');
+	assert.equal(
+		refused({ update: [{ id: 'column:nowhere', name: 'x' }] }),
+		'kanban_column_not_found'
+	);
 	assert.equal(
 		refused({ update: [{ id: 'card:pears', column: 'column:nowhere' }] }),
-		'unknown_column'
+		'kanban_column_not_found'
 	);
 	assert.equal(
 		refused({ addColumns: [{ name: 'x', before: 'column:nowhere' }] }),
-		'unknown_column'
+		'kanban_column_not_found'
 	);
 	// A place beside a card of another column is no place.
-	assert.equal(refused({ update: [{ id: 'card:pears', before: 'card:tins' }] }), 'unknown_card');
+	assert.equal(
+		refused({ update: [{ id: 'card:pears', before: 'card:tins' }] }),
+		'kanban_card_not_found'
+	);
 	assert.equal(
 		refused({ addCards: [{ column: 'column:todo', title: 'x', before: 'card:tins' }] }),
-		'unknown_card'
+		'kanban_card_not_found'
 	);
 	// An id that is taken.
-	assert.equal(refused({ addColumns: [{ id: 'column:todo', name: 'x' }] }), 'duplicate_id');
+	assert.equal(refused({ addColumns: [{ id: 'column:todo', name: 'x' }] }), 'kanban_id_used');
 	assert.equal(
 		refused({ addCards: [{ id: 'card:pears', column: 'column:done', title: 'x' }] }),
-		'duplicate_id'
+		'kanban_id_used'
 	);
 	// Words that are missing or too long.
-	assert.equal(refused({ addColumns: [{ name: '' }] }), 'bad_text');
-	assert.equal(refused({ addColumns: [{}] }), 'bad_text');
-	assert.equal(refused({ addColumns: [{ name: 'x'.repeat(MAX_NAME + 1) }] }), 'bad_text');
-	assert.equal(refused({ addCards: [{ column: 'column:todo', title: '   ' }] }), 'bad_text');
+	assert.equal(refused({ addColumns: [{ name: '' }] }), 'kanban_text_invalid');
+	assert.equal(refused({ addColumns: [{}] }), 'kanban_text_invalid');
+	assert.equal(
+		refused({ addColumns: [{ name: 'x'.repeat(MAX_NAME + 1) }] }),
+		'kanban_text_invalid'
+	);
+	assert.equal(
+		refused({ addCards: [{ column: 'column:todo', title: '   ' }] }),
+		'kanban_text_invalid'
+	);
 	assert.equal(
 		refused({ update: [{ id: 'card:pears', title: 'x'.repeat(MAX_TITLE + 1) }] }),
-		'bad_text'
+		'kanban_text_invalid'
 	);
-	assert.equal(refused({ update: [{ id: 'column:todo', name: 7 }] }), 'bad_text');
+	assert.equal(refused({ update: [{ id: 'column:todo', name: 7 }] }), 'kanban_text_invalid');
 	// A tick that is neither set nor not.
-	assert.equal(refused({ update: [{ id: 'card:mill', done: 'yes' }] }), 'bad_props');
+	assert.equal(refused({ update: [{ id: 'card:mill', done: 'yes' }] }), 'kanban_card_kind_invalid');
 	assert.equal(
 		refused({ addCards: [{ column: 'column:todo', title: 'x', done: 1 }] }),
-		'bad_props'
+		'kanban_card_kind_invalid'
 	);
 	// Arguments that are not what the tool takes.
 	for (const ops of [
@@ -477,7 +492,9 @@ test('what an agent gets wrong is refused with a code, and nothing is half done'
 				]
 			}),
 		(e) =>
-			e instanceof ArtifactError && e.code === 'bad_text' && e.message.startsWith('update[1]: ')
+			e instanceof ArtifactError &&
+			e.code === 'kanban_text_invalid' &&
+			e.message.startsWith('update[1]: ')
 	);
 	// A refused edit gives nothing to write, and the board it was asked of is as it was.
 	assert.deepEqual(records, plan());
@@ -503,7 +520,7 @@ test('a card of a kind this app does not know keeps it, and gets a tick only whe
 	});
 	assert.equal(
 		code(() => applyKanbanOps(records, { update: [{ id: 'card:odd', done: true }] })),
-		'bad_props'
+		'kanban_card_kind_invalid'
 	);
 	// Renamed and moved, it stays what it is.
 	const moved = applyKanbanOps(records, {
@@ -633,8 +650,9 @@ test('what the engine refuses leaves the kind as this app’s error, under this 
 				throw new BoardError(engine, 'no.');
 			})
 		);
-	// The engine's codes are this app's as they are; a file that cannot be read is `file_invalid`
-	// here for every kind.
+	// Each of the engine's codes under this app's name for it: the five about columns and cards
+	// say `kanban_` and what is wrong; a file that cannot be read is `file_invalid` here for
+	// every kind.
 	assert.deepEqual(
 		(
 			[
@@ -646,13 +664,20 @@ test('what the engine refuses leaves the kind as this app’s error, under this 
 				'bad_file'
 			] as const
 		).map(as),
-		['unknown_column', 'unknown_card', 'duplicate_id', 'bad_text', 'bad_props', 'file_invalid']
+		[
+			'kanban_column_not_found',
+			'kanban_card_not_found',
+			'kanban_id_used',
+			'kanban_text_invalid',
+			'kanban_card_kind_invalid',
+			'file_invalid'
+		]
 	);
 	const refuse = () => {
 		throw new BoardError('bad_text', 'no.');
 	};
 	const asApps = (message: string) => (e: unknown) =>
-		e instanceof ArtifactError && e.code === 'bad_text' && e.message === message;
+		e instanceof ArtifactError && e.code === 'kanban_text_invalid' && e.message === message;
 	assert.throws(() => asArtifactErrors(refuse), asApps('no.'));
 	assert.throws(() => asArtifactErrors(refuse, 'update[2]'), asApps('update[2]: no.'));
 	await assert.rejects(

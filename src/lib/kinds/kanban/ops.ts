@@ -124,14 +124,20 @@ export function applyKanbanOps(
 	const column = (id: unknown, where: string): ColumnRecord => {
 		const found = typeof id === 'string' ? board.column(id) : undefined;
 		if (!found) {
-			throw new ArtifactError('unknown_column', `${where}: no column ${JSON.stringify(id)} here.`);
+			throw new ArtifactError(
+				'kanban_column_not_found',
+				`${where}: no column ${JSON.stringify(id)} here.`
+			);
 		}
 		return found;
 	};
 	const card = (id: unknown, where: string): CardRecord => {
 		const found = typeof id === 'string' ? board.card(id) : undefined;
 		if (!found) {
-			throw new ArtifactError('unknown_card', `${where}: no card ${JSON.stringify(id)} here.`);
+			throw new ArtifactError(
+				'kanban_card_not_found',
+				`${where}: no card ${JSON.stringify(id)} here.`
+			);
 		}
 		return found;
 	};
@@ -141,7 +147,7 @@ export function applyKanbanOps(
 		const next = card(before, where);
 		if (next.column !== columnId) {
 			throw new ArtifactError(
-				'unknown_card',
+				'kanban_card_not_found',
 				`${where}: the card ${next.id} is not in the column ${columnId}.`
 			);
 		}
@@ -286,7 +292,7 @@ function updateCard(
 		// to become one in so many words.
 		if (now.kind !== undefined && now.kind !== TASK && given.task !== true) {
 			throw new ArtifactError(
-				'bad_props',
+				'kanban_card_kind_invalid',
 				`${where}: the card is of the kind "${now.kind}", which has no tick. Pass "task": true to make it a task.`
 			);
 		}

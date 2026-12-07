@@ -8,17 +8,21 @@ import { ArtifactError } from '../../live/error.ts';
  * being opened, a copy being read. So every way into the kind runs its work through this, and
  * what the engine refuses leaves as this app's error, with the same words.
  *
- * The engine's codes are this app's codes as they are, except `bad_file`: a file that cannot be
- * read is `file_invalid` here for every kind, and a kanban's is no other thing. The map lists
- * every code of the engine: it stops compiling when the library adds one, so a new code is
- * decided here and never reaches an agent as `internal`.
+ * None of the engine's codes is this app's as it is. Here a code names the thing and then what
+ * is wrong with it (`shape_not_found`, `slide_invalid`), and a route that answers with a status
+ * gives 404 to one that ends in `_not_found`. The five about a kanban's columns and cards say
+ * `kanban_` first, because a dashboard has cards of its own (`card_not_found`) and a sheet has
+ * columns; a card's settings are named as a sheet names a cell's (`cell_kind_invalid`). A file
+ * that cannot be read is `file_invalid` for every kind, and a kanban's is no other thing. The
+ * map lists every code of the engine: it stops compiling when the library adds one, so a new
+ * code is decided here and never reaches an agent as `internal`.
  */
 const CODES: Record<BoardErrorCode, ErrorCode> = {
-	unknown_column: 'unknown_column',
-	unknown_card: 'unknown_card',
-	duplicate_id: 'duplicate_id',
-	bad_text: 'bad_text',
-	bad_props: 'bad_props',
+	unknown_column: 'kanban_column_not_found',
+	unknown_card: 'kanban_card_not_found',
+	duplicate_id: 'kanban_id_used',
+	bad_text: 'kanban_text_invalid',
+	bad_props: 'kanban_card_kind_invalid',
 	bad_file: 'file_invalid'
 };
 
