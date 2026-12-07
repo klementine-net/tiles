@@ -44,7 +44,15 @@ const ABOVE: Record<string, string[]> = {
 	slides: ['Present']
 };
 
-for (const kind of ['document', 'sheet', 'board', 'slides', 'dashboard', 'page'] as const) {
+for (const kind of [
+	'document',
+	'sheet',
+	'board',
+	'slides',
+	'dashboard',
+	'page',
+	'kanban'
+] as const) {
 	test(`⌘K offers what a ${kind}’s screen offers, no more and no less`, async ({ page }) => {
 		const title = name(`Offer ${kind}`);
 		await startTile(page, kind, title);

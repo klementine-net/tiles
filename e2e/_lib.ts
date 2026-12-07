@@ -46,7 +46,7 @@ export async function openFind(page: Page) {
  */
 export async function startTile(
 	page: Page,
-	kind: 'document' | 'sheet' | 'board' | 'dashboard' | 'slides' | 'page',
+	kind: 'document' | 'sheet' | 'board' | 'dashboard' | 'slides' | 'page' | 'kanban',
 	title: string
 ) {
 	await home(page);

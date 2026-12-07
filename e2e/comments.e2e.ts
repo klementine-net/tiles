@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import {
 	deleteForGood,
 	failOnPageErrors,
+	home,
 	importDashboard,
 	name,
 	startTile,
@@ -416,4 +417,106 @@ test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card'
 	await panel(page).getByRole('button', { name: 'Close' }).click();
 	await trashFromPage(page, dashboard);
 	await deleteForGood(page, dashboard);
+});
+
+test('a kanban an agent made: a card dragged to another column, a comment on it, and the agent’s edit at once', async ({
+	page,
+	request
+}) => {
+	test.setTimeout(120_000);
+	const title = name('Agent’s kanban');
+	await home(page);
+	const claude = await agent(page, request, name('Kanban agent'));
+
+	// The agent makes it, with ids of its own for what it will name again.
+	const made = await claude.call('kanban_create', {
+		title,
+		columns: [
+			{
+				id: 'column:todo',
+				name: 'To do',
+				cards: ['Order pears', { id: 'card:jam', title: 'Cook jam', task: true }]
+			},
+			{ id: 'column:done', name: 'Done' }
+		]
+	});
+	const id = made.artifactId as string;
+	await page.goto(`/a/${id}`);
+	const board = page.getByRole('region', { name: title, exact: true });
+	const tools = page.getByRole('toolbar', { name: 'Tools' });
+	const todo = board.getByRole('region', { name: 'To do', exact: true });
+	const done = board.getByRole('region', { name: 'Done', exact: true });
+	const pears = board.getByRole('group', { name: 'Order pears', exact: true });
+	await expect(todo.getByRole('group')).toHaveCount(2);
+	await expect(todo.getByRole('checkbox', { name: 'Cook jam' })).not.toBeChecked();
+
+	// With the mouse: the card is carried from its column into the other.
+	const from = (await pears.boundingBox())!;
+	const to = (await done.boundingBox())!;
+	await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(from.x + from.width / 2 + 20, from.y + from.height / 2 + 10, { steps: 4 });
+	await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
+	await page.mouse.up();
+	await expect(done.getByRole('group', { name: 'Order pears', exact: true })).toBeVisible();
+	await expect(todo.getByRole('group')).toHaveCount(1);
+
+	// A comment from the tools is about the card that has the keys, by its title.
+	await pears.click();
+	await tools.getByRole('button', { name: 'Add comment' }).click();
+	await expect(field(page)).toBeFocused();
+	await expect(panel(page).locator('.chip')).toHaveText('Order pears');
+	await send(page, 'How many?');
+	// A press on what the thread is about gives that card the keys again.
+	await todo.getByRole('group', { name: 'Cook jam', exact: true }).click();
+	await panel(page).getByRole('button', { name: 'Order pears' }).click();
+	await expect(pears).toBeFocused();
+
+	// The agent reads the comment on the card and the board as the person left it.
+	const read = await claude.call('comments_read', { artifactId: id });
+	expect(read.comments[0]).toMatchObject({
+		n: 1,
+		text: 'How many?',
+		status: 'open',
+		on: { kind: 'record', about: 'Order pears' }
+	});
+	const kanban = await claude.call('kanban_read', { artifactId: id });
+	expect(kanban.columns.map((column: { id: string }) => column.id)).toEqual([
+		'column:todo',
+		'column:done'
+	]);
+	expect(kanban.columns[1].cards).toMatchObject([
+		{ id: read.comments[0].on.record, title: 'Order pears' }
+	]);
+
+	// Its edit is on the open screen at once: a card moved and ticked, one added.
+	const edited = await claude.call('kanban_edit', {
+		artifactId: id,
+		baseRev: kanban.rev,
+		addCards: [{ column: 'column:todo', title: 'Wash the jars' }],
+		update: [{ id: 'card:jam', column: 'column:done', done: true }]
+	});
+	expect(edited.added.cards).toHaveLength(1);
+	await expect(done.getByRole('checkbox', { name: 'Cook jam' })).toBeChecked();
+	await expect(todo.getByRole('group', { name: 'Wash the jars', exact: true })).toBeVisible();
+
+	// What it cannot do is refused under a code, and nothing is written: a card that is not
+	// there, and a card someone changed since it read.
+	const missing = await claude.call('kanban_edit', {
+		artifactId: id,
+		update: [{ id: 'card:none', title: 'Nothing' }]
+	});
+	expect(missing.code).toBe('unknown_card');
+	const stale = await claude.call('kanban_edit', {
+		artifactId: id,
+		baseRev: kanban.rev,
+		update: [{ id: 'card:jam', title: 'Cook quince jam' }]
+	});
+	expect(stale.code).toBe('changed_since_read');
+	await expect(done.getByRole('checkbox', { name: 'Cook jam' })).toBeChecked();
+
+	await panel(page).getByRole('button', { name: 'Close' }).click();
+	await claude.leave();
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
 });

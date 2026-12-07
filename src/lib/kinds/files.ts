@@ -30,5 +30,9 @@ export const KIND_FILES: Record<Kind, KindFiles> = {
 	page: {
 		extensions: ['.html', '.htm', '.json'],
 		read: async (file) => (await import('./page/open.ts')).openPageFile(file)
+	},
+	kanban: {
+		extensions: ['.json'],
+		read: async (file) => (await import('./kanban/open.ts')).openKanbanFile(file)
 	}
 };

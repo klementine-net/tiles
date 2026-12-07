@@ -87,6 +87,12 @@ export const ERROR_CODES = [
 	// pages
 	'page_invalid',
 	'item_invalid',
+	// kanbans (the engine's own codes, as they are)
+	'unknown_column',
+	'unknown_card',
+	'duplicate_id',
+	'bad_text',
+	'bad_props',
 	// pictures in tiles
 	'picture_invalid',
 	'picture_too_large',
@@ -141,6 +147,9 @@ export const LIMITS = {
 	cellText: 5000,
 	/** One paragraph (any block of a document), in characters. */
 	blockText: 20_000,
+	/** A kanban column's name and a kanban card's title, in characters. */
+	kanbanColumnName: 120,
+	kanbanCardTitle: 500,
 	/** How many days a tile stays in the trash before it is deleted for good. */
 	trashDays: 30,
 	/** How many tiles one person keeps pinned in a workspace's rail. */

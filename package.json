@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "0.0.1",
 	"license": "MIT",
-	"description": "The documents, sheets, boards, slides, dashboards and pages a team and its agents make together.",
+	"description": "The documents, sheets, boards, slides, dashboards, pages and kanbans a team and its agents make together.",
 	"author": "Simon Lund",
 	"homepage": "https://github.com/klementine-net/tiles#readme",
 	"repository": {
@@ -85,6 +85,7 @@
 		"@fontsource/instrument-sans": "^5.3.0",
 		"@fontsource/jetbrains-mono": "^5.3.0",
 		"@klementine/hyades": "^0.1.0",
+		"@klementine/svelte-board": "^0.3.0",
 		"@klementine/svelte-draw": "^0.1.2",
 		"@klementine/svelte-sheet": "^0.3.0",
 		"@modelcontextprotocol/client": "^2.4.0",

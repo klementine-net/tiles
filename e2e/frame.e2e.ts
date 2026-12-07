@@ -239,7 +239,8 @@ test('All tiles lists every tile, one kind at a time; a folder opens in the rail
 		'Boards',
 		'Slides',
 		'Dashboards',
-		'Pages'
+		'Pages',
+		'Kanbans'
 	]);
 	await kinds.getByRole('radio', { name: 'Sheets' }).click();
 	await page.waitForURL(/\/tiles\?kind=sheet$/);

@@ -1,7 +1,7 @@
 # Agents: Tiles
 
-Tiles: the documents, sheets, boards, slides, dashboards and pages a team and its agents make
-together. A SvelteKit 3 app on Convex. Read README.md, then the page under `docs/` for the part
+Tiles: the documents, sheets, boards, slides, dashboards, pages and kanbans a team and its
+agents make together. A SvelteKit 3 app on Convex. Read README.md, then the page under `docs/` for the part
 you work on, then this.
 
 - **This repository is public** (`klementine-net/tiles`), MIT licensed. Everything committed
@@ -46,6 +46,16 @@ you work on, then this.
   it this app's name. What a sheet lacks is built in the library, with its tests, and carried
   here as a patch until it is released (`patches/`, named in `pnpm-workspace.yaml`); never
   beside it. Carried now: pins on cells (`editor.pins`), which a sheet's comments show as.
+- **The kanban's engine** is `@klementine/svelte-board` from npm (`docs/kanban.md`). The kind
+  is `kanban` everywhere; a `board` is the whiteboard. Code without Svelte (the kind's sync
+  rules, file, the agent's tools, a node test) imports `@klementine/svelte-board/core`, never
+  the root. The engine brings the board (columns, cards, the drag, the keys) and no controls:
+  the tools, a column's keys under its cards and the dialogs are this app's files in
+  `src/lib/kinds/kanban/`, and what the library lacks is built in the library and used from a
+  release, never beside it or as a patch here. Every way into the kind runs its work through
+  `asArtifactErrors` (`errors.ts`), whose map lists every code of the engine. Whoever reads a
+  kanban as a whole (a tool, the file, a copy) reads it through `standing`
+  (`sync-rules.ts`): a card's column exists, and the sync cannot ask that of one record.
 - **Look:** the klementine.ui design system (flat, dark first, generous rounding): its theme
   (`src/lib/klementine/theme.css`) and its components in `src/lib/registry/ui/`, installed by
   the shadcn-svelte CLI from the design system's registry. Never hand-roll a row, button, chip,

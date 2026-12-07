@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import AppWindow from 'phosphor-svelte/lib/AppWindow';
 import ChartBar from 'phosphor-svelte/lib/ChartBar';
 import FileText from 'phosphor-svelte/lib/FileText';
+import Kanban from 'phosphor-svelte/lib/Kanban';
 import PresentationChart from 'phosphor-svelte/lib/PresentationChart';
 import Shapes from 'phosphor-svelte/lib/Shapes';
 import Table from 'phosphor-svelte/lib/Table';
@@ -80,6 +81,14 @@ export const KIND_SHARED_VIEWS: Partial<Record<Kind, KindSharedView>> = {
 		icon: AppWindow,
 		view: () => import('./page/shared.svelte'),
 		read: async () => (await import('./page/shared.ts')).pageShared.read,
+		fills: true,
+		file: m.shared_open_in_tiles
+	},
+	kanban: {
+		name: m.kind_kanban,
+		icon: Kanban,
+		view: () => import('./kanban/shared.svelte'),
+		read: async () => (await import('./kanban/shared.ts')).kanbanShared.read,
 		fills: true,
 		file: m.shared_open_in_tiles
 	}

@@ -1,6 +1,7 @@
 import AppWindow from 'phosphor-svelte/lib/AppWindow';
 import ChartBar from 'phosphor-svelte/lib/ChartBar';
 import FileText from 'phosphor-svelte/lib/FileText';
+import Kanban from 'phosphor-svelte/lib/Kanban';
 import PresentationChart from 'phosphor-svelte/lib/PresentationChart';
 import Shapes from 'phosphor-svelte/lib/Shapes';
 import Table from 'phosphor-svelte/lib/Table';
@@ -111,5 +112,19 @@ export const KIND: Record<Kind, KindFrame> = {
 			{ id: 'file', label: m.page_download_file() },
 			{ id: 'html', label: m.page_download_html() }
 		]
+	},
+	kanban: {
+		name: m.kind_kanban,
+		plural: m.kinds_kanban,
+		untitled: m.untitled_kanban,
+		startLabel: m.new_kanban,
+		startNamed: (title) => m.new_kanban_named({ title }),
+		icon: Kanban,
+		start: async () => {
+			const { BOARD_VERSION } = await import('@klementine/svelte-board/core');
+			return { kind: 'kanban', schema: BOARD_VERSION };
+		},
+		view: () => import('./kanban/view.svelte'),
+		exports: () => [{ id: 'file', label: m.action_download() }]
 	}
 };

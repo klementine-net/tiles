@@ -14,7 +14,8 @@ export const KIND_RECORDS = {
 	board: { live: true, recordTypes: ['shape', 'asset'] },
 	slides: { live: true, recordTypes: ['slide'] },
 	dashboard: { live: true, recordTypes: ['card'] },
-	page: { live: true, recordTypes: ['source', 'item'] }
+	page: { live: true, recordTypes: ['source', 'item'] },
+	kanban: { live: true, recordTypes: ['column', 'card'] }
 } as const satisfies Record<string, { live: boolean; recordTypes: readonly string[] }>;
 
 export type Kind = keyof typeof KIND_RECORDS;

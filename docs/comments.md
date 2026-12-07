@@ -13,10 +13,11 @@ Exactly one of three:
   them, found again as the text changes; [documents.md](documents.md));
 - **a thing in a tile** (`on`): one of its records with what it was called when the comment
   was written, and a detail the kind owns. A slide (`Slide 4: Prices`), a board's shape (its
-  words), a dashboard's card (its title), a sheet's cells (`B2:C5`, kept as the detail, with
-  the top left cell as the record). A **place** is a thing with a point as its detail
-  (`at:x,y`, `place.ts`): on a board the page and the point in the page's own units, on a deck
-  the slide and the point as parts of its width and height, so it holds at every size;
+  words), a dashboard's card (its title), a kanban's card (its title), a sheet's cells
+  (`B2:C5`, kept as the detail, with the top left cell as the record). A **place** is a thing
+  with a point as its detail (`at:x,y`, `place.ts`): on a board the page and the point in the
+  page's own units, on a deck the slide and the point as parts of its width and height, so it
+  holds at every size;
 - **the whole tile** (neither).
 
 A thing that is gone keeps its comment: the thread says that what it was about is no longer
@@ -40,7 +41,8 @@ there, with the name it had.
   is in its name, for whoever hears it, not on it): the answered
   threads first, then the open ones, by number; the resolved ones folded away. Above each
   thread what it is on; a press on that shows the thing where the tile's screen can (the slide
-  comes to the stage, the shape into view, the cells are selected). While a thread waits for
+  comes to the stage, the shape into view, the cells are selected, a kanban's card gets the
+  keys). While a thread waits for
   the agent, the sentence to say to the agent stands above the threads with its Copy key:
   nothing can be pushed to an agent.
 - **A new comment** is written in the field at the panel's foot, which floats over the threads
@@ -48,7 +50,8 @@ there, with the name it had.
   tile“. The × on a picked thing lets it go for this comment.
 - **Asking for one from the tile:** a deck's and a board's tools have a comment key (on the
   slide being worked on, on the picked shape; with none picked, on the board), a sheet's tools
-  one for the selected cells, a dashboard card's menu „Comment“. A document's key is in its
+  one for the selected cells, a kanban's tools one for the card that has the keys (with none,
+  on the kanban), a dashboard card's menu „Comment“. A document's key is in its
   row of tools, on the selected words, and its threads also stand in the margin beside their
   passages.
 - **Anywhere on a board or a slide:** after that key, the next press on the canvas or on the
@@ -67,7 +70,8 @@ there, with the name it had.
   answered. Resolved threads have no pin, and a deck's show has none. On a sheet the pin is
   the grid's own (`editor.pins` of the sheet's engine): a flag with the thread's number at the
   top right corner of its cells, a frame around a range and around the selected thread's
-  cells, and a flag without a number while the comment is written.
+  cells, and a flag without a number while the comment is written. A kanban's
+  cards have none yet.
 - A kind's screen tells the comments what it points at (`room.point`, `room.svelte.ts`): what
   is picked, how to show a thing, whether a thing is still there. Pages and the panel never ask
   which kind a tile is.
@@ -97,8 +101,9 @@ point an agent reads), `tests/comment-place.test.ts` (a point as a detail) and
 `e2e/comments.e2e.ts` in Chrome against the local app: a deck from the first comment to the
 agent's answer and resolving, pins, a slide that goes; a comment at a place of a slide and of a
 board, with its pin where the press was, after a reload too; a sheet's cells with their pin (one
-thread, two on the same cells, a resolved one), a board's shape, a dashboard's card; the panel through axe in light and dark. Not tried: two people commenting at
-the same moment, a place chosen by touch, and a phone.
+thread, two on the same cells, a resolved one), a board's shape, a dashboard's card, a kanban's
+card as an agent reads it; the panel through axe in light and dark. Not tried: two people
+commenting at the same moment, a place chosen by touch, and a phone.
 
 ## Not built
 

@@ -26,6 +26,9 @@ importers:
       '@klementine/hyades':
         specifier: ^0.1.0
         version: 0.1.0
+      '@klementine/svelte-board':
+        specifier: ^0.3.0
+        version: 0.3.0(@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))
       '@klementine/svelte-draw':
         specifier: ^0.1.2
         version: 0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
@@ -971,6 +974,12 @@ packages:
 
   '@klementine/hyades@0.1.0':
     resolution: {integrity: sha512-1PPXCg08ObbPUL5geS6et7jV3qdrPVxz4ZKGHVuYR28cvJl95ZNupV0BpyLfX78mVViy4XTwbt0ru/ZK1o8c9g==}
+
+  '@klementine/svelte-board@0.3.0':
+    resolution: {integrity: sha512-CsQ8yZyxYWNlg0OXSq548f7/8uJRvPMSIoveqZu+YnwzTUywxf/0Dkz9QjbzWc0tvB5xZ1fN9Ik7YU+dQUqfTw==}
+    peerDependencies:
+      '@klementine/svelte-draw': ^0.1.1
+      svelte: ^5.57.1
 
   '@klementine/svelte-draw@0.1.2':
     resolution: {integrity: sha512-aULMYgSKUM+B0LMzm2XNxFyfH80SxZVZeZP7LTgG+g1s8b3oEmRLe3DQdHH5PhXlxdKpMU+q78X6P31k4I/H8Q==}
@@ -3495,6 +3504,11 @@ snapshots:
   '@keyv/serialize@1.1.1': {}
 
   '@klementine/hyades@0.1.0': {}
+
+  '@klementine/svelte-board@0.3.0(@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))':
+    dependencies:
+      '@klementine/svelte-draw': 0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))
+      svelte: 5.57.2(@typescript-eslint/types@8.71.2)
 
   '@klementine/svelte-draw@0.1.2(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0))':
     dependencies:

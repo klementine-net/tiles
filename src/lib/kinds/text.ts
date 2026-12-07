@@ -2,6 +2,7 @@ import type { Kind } from './records.ts';
 import { boardText } from './board/text.ts';
 import { dashboardText } from './dashboard/text.ts';
 import { documentText } from './document/text.ts';
+import { kanbanText } from './kanban/text.ts';
 import { pageText } from './page/text.ts';
 import { sheetText } from './sheet/text.ts';
 import { slidesText } from './slides/text.ts';
@@ -17,7 +18,8 @@ export const KIND_TEXT: Record<Kind, (record: unknown) => string> = {
 	board: boardText,
 	slides: slidesText,
 	dashboard: dashboardText,
-	page: pageText
+	page: pageText,
+	kanban: kanbanText
 };
 
 /** The words of one record kept as JSON text; a record that does not parse has none. */

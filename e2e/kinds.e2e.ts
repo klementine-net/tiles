@@ -721,3 +721,81 @@ test('slides: from an empty deck to a show; a slide is written on itself, carrie
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
 });
+
+test('a kanban: from an empty board to columns and a card, the card moved with the keys, ticked, and kept', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	const title = name('Plan');
+	await startTile(page, 'kanban', title);
+	const board = page.getByRole('region', { name: title, exact: true });
+	const tools = page.getByRole('toolbar', { name: 'Tools' });
+	const todo = board.getByRole('region', { name: 'To do', exact: true });
+	const done = board.getByRole('region', { name: 'Done', exact: true });
+	const card = (called: string) => board.getByRole('group', { name: called, exact: true });
+
+	// empty: the board says what it is, and its tools are there all the same
+	await expect(board.getByText('No columns yet')).toBeVisible();
+	await expect(tools.getByRole('button', { name: 'Undo' })).toBeDisabled();
+
+	// Columns are named in a dialog, from the tools.
+	for (const column of ['To do', 'Done']) {
+		await tools.getByRole('button', { name: 'Add column' }).click();
+		const dialog = page.getByRole('dialog', { name: 'New column' });
+		await dialog.getByLabel('Name').fill(column);
+		await dialog.getByRole('button', { name: 'Add column' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(board.getByRole('heading', { name: column, exact: true })).toBeVisible();
+	}
+	await expect(board.getByText('No columns yet')).toHaveCount(0);
+
+	// A card is typed under its column: Enter adds it and keeps the field, Escape leaves.
+	await todo.getByRole('button', { name: 'Add a card to To do' }).click();
+	const field = todo.getByRole('textbox', { name: 'Add a card to To do' });
+	await expect(field).toBeFocused();
+	await field.fill('Order pears');
+	await field.press('Enter');
+	await expect(todo.getByRole('group', { name: 'Order pears', exact: true })).toBeVisible();
+	await expect(field).toHaveValue('');
+	await field.press('Escape');
+	await expect(field).toHaveCount(0);
+	await expect(todo.getByRole('button', { name: 'Add a card to To do' })).toBeFocused();
+
+	// With the keys: Space picks the card up, the arrow chooses the next column, Space puts it
+	// down; each step is said, in the app's words, and the card keeps the keys.
+	const said = board.locator('[aria-live="polite"]');
+	await card('Order pears').focus();
+	await page.keyboard.press('Space');
+	await expect(said).toHaveText('Order pears picked up in To do.');
+	await page.keyboard.press('ArrowRight');
+	await expect(said).toHaveText('Order pears: Done, place 1 of 1.');
+	await page.keyboard.press('Space');
+	await expect(said).toHaveText('Order pears put down in Done, place 1 of 1.');
+	await expect(done.getByRole('group', { name: 'Order pears', exact: true })).toBeVisible();
+	await expect(todo.getByRole('group')).toHaveCount(0);
+	await expect(card('Order pears')).toBeFocused();
+
+	// The card that has the keys is the one the tools' menu is about: it becomes a task.
+	await tools.getByRole('button', { name: 'Actions for the card Order pears' }).click();
+	await page.getByRole('menuitem', { name: 'Turn into a task' }).click();
+	const tick = done.getByRole('checkbox', { name: 'Order pears' });
+	await expect(tick).not.toBeChecked();
+	await tick.click();
+	await expect(tick).toBeChecked();
+
+	// One step back and forth again, from the tools.
+	await tools.getByRole('button', { name: 'Undo' }).click();
+	await expect(tick).not.toBeChecked();
+	await tools.getByRole('button', { name: 'Redo' }).click();
+	await expect(tick).toBeChecked();
+
+	// Kept: the columns, the card where it was put, and its tick are there after a reload.
+	await saved(page);
+	await page.reload();
+	await expect(board.getByRole('heading', { name: 'To do', exact: true })).toBeVisible();
+	await expect(done.getByRole('checkbox', { name: 'Order pears' })).toBeChecked();
+	await expect(todo.getByRole('group')).toHaveCount(0);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});

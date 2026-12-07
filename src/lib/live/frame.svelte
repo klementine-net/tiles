@@ -34,7 +34,8 @@
 	 * heading itself (a document's paper). `head`: the content begins with a row of the kind's
 	 * tools that it draws itself (a sheet, a board); a kind with no tools at its top gets a
 	 * row's room there while the rail is hidden, for the key that shows it, so that key never
-	 * lies on the tile.
+	 * lies on the tile. `skeleton`: the kind's own placeholder while the tile is on its way, in
+	 * the shape of what will stand there (a kanban's columns); without it, one plain bar.
 	 *
 	 * @example
 	 * <LiveFrame {live} errorTitle="The board didn’t load" contentErrorTitle="The shapes didn’t load">
@@ -49,6 +50,7 @@
 		tools,
 		head = false,
 		heading = true,
+		skeleton,
 		children
 	}: {
 		live: LiveView;
@@ -63,6 +65,8 @@
 		/** The content begins with its own row of tools (which leaves room for the rail's key). */
 		head?: boolean;
 		heading?: boolean;
+		/** Drawn in the content's place while it loads, instead of the frame's one plain bar. */
+		skeleton?: Snippet;
 		children: Snippet;
 	} = $props();
 
@@ -100,9 +104,13 @@
 	><title>{live.head ? `${live.head.title} · ${m.brand()}` : m.brand()}</title></svelte:head
 >
 
+{#snippet placeholder()}
+	{#if skeleton}{@render skeleton()}{:else}<Skeleton class="size-full rounded-none" />{/if}
+{/snippet}
+
 {#if live.loading}
 	<!-- loading: the content's place, and the bar's name under it -->
-	<div class="body" aria-hidden="true"><Skeleton class="size-full rounded-none" /></div>
+	<div class="body" aria-hidden="true">{@render placeholder()}</div>
 	<Bar {trail} loading />
 {:else if code === 'artifact_not_found'}
 	<!-- not found (or not in the viewer's workspace, which looks the same): the body says so -->
@@ -169,7 +177,7 @@
 		</div>
 	{:else if !live.loaded}
 		<!-- loading: the content is on its way -->
-		<div class="body" aria-hidden="true"><Skeleton class="size-full rounded-none" /></div>
+		<div class="body" aria-hidden="true">{@render placeholder()}</div>
 	{:else}
 		<!-- data: the kind's own screen. It takes the plain keys typed into it (a cell's words, a
 		     canvas tool's letter), so the app's letter shortcuts stay out (shortcuts.svelte.ts). -->

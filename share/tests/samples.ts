@@ -272,6 +272,32 @@ export const SAMPLES: Partial<Record<Kind, Sample>> = {
 			['card:3', weeks],
 			['card:5', { ...weeks, cut: 12 }]
 		])
+	},
+	kanban: {
+		title: 'Pear week',
+		records: json([
+			{ id: 'column:todo', type: 'column', name: 'To do', index: 'a1' },
+			{ id: 'column:done', type: 'column', name: 'Done', index: 'a2', folded: true },
+			{ id: 'card:pears', type: 'card', column: 'column:todo', index: 'a1', title: 'Order pears' },
+			{
+				id: 'card:mill',
+				type: 'card',
+				column: 'column:todo',
+				index: 'a2',
+				title: 'Call the mill',
+				kind: 'task',
+				props: { done: false }
+			},
+			{
+				id: 'card:tins',
+				type: 'card',
+				column: 'column:done',
+				index: 'a1',
+				title: 'Wash the tins',
+				kind: 'task',
+				props: { done: true }
+			}
+		])
 	}
 };
 

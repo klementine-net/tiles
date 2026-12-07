@@ -28,8 +28,9 @@ export type Cells = {
 
 /**
  * Where a person is in an artifact: the record they are writing in (`at`: a document's block,
- * for the lease; a sheet's open cell), their caret in a document, their pointer on a board,
- * their cells in a sheet. Each is null when it does not apply.
+ * for the lease; a sheet's open cell; in a kanban the card that has their keys), their caret in
+ * a document, their pointer on a board, their cells in a sheet. Each is null when it does not
+ * apply.
  */
 export type Place = {
 	at: string | null;

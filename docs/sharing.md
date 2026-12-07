@@ -35,6 +35,7 @@ named in `src/lib/kinds/shared.ts`):
 | Slides    | its Markdown file, charts with their rows  | speaker notes, which sheet a chart reads                                     |
 | Dashboard | its cards, each with the numbers it showed | the sheets, the connections, the SQL; a number that cannot be read stays out |
 | Page      | its file: the HTML and what it keeps       | everything people do in the tile later                                       |
+| Kanban    | its own file: the columns and their cards  |                                                                              |
 
 Comments stay here whatever the kind: they are kept apart from a tile's records
 ([comments.md](comments.md)). Pictures are in the copy, the tile's own ones only. A page keeps what its script put there, which can be

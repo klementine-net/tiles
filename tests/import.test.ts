@@ -15,6 +15,8 @@ import { checkRecord as checkCard, inOrder } from '../src/lib/kinds/dashboard/mo
 import { startRecords as startCards } from '../src/lib/kinds/dashboard/ops.ts';
 import { checkRecord, placedBlocks } from '../src/lib/kinds/document/records.ts';
 import { KIND_FILES } from '../src/lib/kinds/files.ts';
+import { toKanbanFile } from '../src/lib/kinds/kanban/file.ts';
+import { startRecords as startKanban } from '../src/lib/kinds/kanban/ops.ts';
 import { toPageFile } from '../src/lib/kinds/page/file.ts';
 import { startRecords as startPage, readPage } from '../src/lib/kinds/page/ops.ts';
 import { checkRecord as checkPageRecord } from '../src/lib/kinds/page/model.ts';
@@ -299,7 +301,7 @@ test('a deck’s own file comes back as the same slides; a plain Markdown file s
 	assert.equal((await open('SHOUT.SLIDES.MD', '# One')).kind, 'slides');
 });
 
-test('a .json file goes to the kind it says it is: four kinds keep one, each takes only its own', async () => {
+test('a .json file goes to the kind it says it is: five kinds keep one, each takes only its own', async () => {
 	const sheet = new Sheet();
 	sheet.setInput(0, 0, 'Rent');
 	const editor = boardEditor([]);
@@ -308,7 +310,8 @@ test('a .json file goes to the kind it says it is: four kinds keep one, each tak
 		['sheet', toSheetFile('S', sheet.store.snapshot())],
 		['board', toBoardFile('B', editor.store.snapshot())],
 		['dashboard', toDashboardFile('D', startCards([{ kind: 'text', title: 'Note', text: 'Hi' }]))],
-		['page', toPageFile('P', startPage('<h1>Hi</h1>'))]
+		['page', toPageFile('P', startPage('<h1>Hi</h1>'))],
+		['kanban', toKanbanFile('K', startKanban([{ name: 'To do', cards: ['Order pears'] }]))]
 	];
 	for (const [kind, file] of files) {
 		// Whatever the file is called: what is inside says whose it is.
@@ -342,6 +345,17 @@ test('a file that cannot be a tile says why, before anything is made', async () 
 	);
 	assert.equal(
 		await reason('board.json', '{"format":"tiles-board","version":1,"records":[{"type":"shape"}]}'),
+		'unreadable'
+	);
+	assert.equal(
+		await reason(
+			'kanban.json',
+			'{"format":"tiles-kanban","version":1,"records":[{"type":"card"}]}'
+		),
+		'unreadable'
+	);
+	assert.equal(
+		await reason('newer.json', '{"format":"tiles-kanban","title":"x","version":99,"records":[]}'),
 		'unreadable'
 	);
 	// a title too long for a tile is cut, never refused

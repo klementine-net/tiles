@@ -43,6 +43,6 @@ heading or alone (`src/lib/kinds/slides/markdown.ts`); on a board it is the draw
   naming one keeps it through every clean-up), `e2e/pictures.e2e.ts` in Chrome; a file of 5 MB, and a
   restart of the one server.
 - **Not built:** cropping, a width of one's own in a document, a library of a workspace's pictures,
-  pictures in sheets, dashboards and pages (a page brings its own as `data:`), video. A WebP or PNG an
+  pictures in sheets, dashboards, kanbans and pages (a page brings its own as `data:`), video. A WebP or PNG an
   agent sends keeps what is written beside the picture.
 - **Not tried:** Firefox and Safari, a phone's camera, the desktop window's browser.

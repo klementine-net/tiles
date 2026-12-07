@@ -5,6 +5,7 @@ import type { TableRead, TableSource } from './tables.ts';
 import { boardShared } from './board/shared.ts';
 import { dashboardShared } from './dashboard/shared.ts';
 import { documentShared } from './document/shared.ts';
+import { kanbanShared } from './kanban/shared.ts';
 import { pageShared } from './page/shared.ts';
 import { sheetShared } from './sheet/shared.ts';
 import { slidesShared } from './slides/shared.ts';
@@ -51,5 +52,6 @@ export const KIND_SHARED: Partial<Record<Kind, KindShared>> = {
 	board: boardShared,
 	slides: slidesShared,
 	dashboard: dashboardShared,
-	page: pageShared
+	page: pageShared,
+	kanban: kanbanShared
 };

@@ -1,7 +1,7 @@
 # Tiles
 
-The documents, sheets, boards, slides, dashboards and pages a team and its agents make
-together. People write in the browser, agents read and change the same tiles over MCP, and
+The documents, sheets, boards, slides, dashboards, pages and kanbans a team and its agents
+make together. People write in the browser, agents read and change the same tiles over MCP, and
 everyone sees the others live: who is here, and where their caret, their cell or their pointer
 is, each person in a colour of their own.
 
@@ -24,6 +24,7 @@ A **tile** is one thing a team works on. Every tile has a kind:
 | [Slides](docs/slides.md)        | A deck written on its slides, kept as Markdown; the words pick each layout       |
 | [Dashboard](docs/dashboards.md) | Cards (a number, a line, bars, a table, text) that read a sheet or a SQL query   |
 | [Page](docs/pages.md)           | A small app a team uses together, such as a poll or a checklist, written as HTML |
+| [Kanban](docs/kanban.md)        | Columns side by side with cards in them; a card moves from column to column      |
 
 - **Live.** Every kind is kept as records in one shared store, so two people, or a person and
   an agent, change different parts of one tile at the same time, and every open screen follows
@@ -36,7 +37,7 @@ A **tile** is one thing a team works on. Every tile has a kind:
   them as done. [docs/comments.md](docs/comments.md)
 - **Pictures** in documents, slides and boards: pasted, dropped, chosen, or drawn by an agent. They
   go along in a file and in a shared copy. [docs/pictures.md](docs/pictures.md)
-- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty-six tools: one
+- **Agents.** Any MCP client works on a workspace's tiles with a token. Twenty-nine tools: one
   that lists the tiles, two for comments, four for documents, three for each other kind (`<kind>_create`,
   `<kind>_read`, `<kind>_edit`), two more for dashboards (their connections, a query run), and two
   for pictures (`picture_add`, `picture_read`).
@@ -176,8 +177,9 @@ convex/                 the database's functions: the schema, people and workspa
                         (the frame), live + agent (what is inside a tile), notes (comments), tokens, pins, search,
                         history, purge + crons, connections + queries (a dashboard's databases);
                         lib/access (who reaches what), lib/live
-src/lib/kinds/          one folder per kind (document, sheet, board, slides, dashboard, page), the
-                        contract a kind fulfils, the registries that name the kinds, and what kinds share
+src/lib/kinds/          one folder per kind (document, sheet, board, slides, dashboard, page,
+                        kanban), the contract a kind fulfils, the registries that name the kinds,
+                        and what kinds share
 src/lib/pictures/       pictures in tiles: the reference, a file told by its bytes, in and out of files
 src/lib/comments/       comments on every kind: a thread, its pin, what a tile's screen points at
 src/lib/charts/         line, bar, sparkline, legend, tooltip, and the arithmetic under them
@@ -214,9 +216,10 @@ built and what nobody has verified.
 ## Credits
 
 The board is [svelte-draw](https://www.npmjs.com/package/@klementine/svelte-draw), the
-sheet is [svelte-sheet](https://www.npmjs.com/package/@klementine/svelte-sheet) and the rules
-of the desktop window's tabs are [Hyades](https://www.npmjs.com/package/@klementine/hyades),
-three libraries by the same author. The data lives in [Convex](https://www.convex.dev),
+sheet is [svelte-sheet](https://www.npmjs.com/package/@klementine/svelte-sheet), the kanban is
+[svelte-board](https://www.npmjs.com/package/@klementine/svelte-board) and the rules of the
+desktop window's tabs are [Hyades](https://www.npmjs.com/package/@klementine/hyades), four
+libraries by the same author. The data lives in [Convex](https://www.convex.dev),
 people's presence runs on its presence component, a document's editor is
 [TipTap](https://tiptap.dev), the desktop window is [Tauri](https://tauri.app), the controls
 are built on [bits-ui](https://bits-ui.com), the keyboard shortcuts run on
