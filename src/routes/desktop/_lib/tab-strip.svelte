@@ -429,7 +429,8 @@
 </div>
 
 <style>
-	/* 44px of window chrome on the app's ground; the pages' own rail and bar start under it. */
+	/* 44px of window chrome on the app's ground; the pages' own rail and bar start under it,
+	   past a fine line that sets the row off from the page (the line is inside the 44px). */
 	.strip {
 		display: flex;
 		align-items: center;
@@ -437,6 +438,7 @@
 		min-width: 0;
 		height: 44px;
 		padding: 0 8px;
+		border-bottom: 1px solid var(--cream-edge);
 		background: var(--canvas-ground);
 		color: var(--cream-ink2);
 	}

@@ -450,8 +450,10 @@
 		min-width: 0;
 		min-height: 0;
 	}
+	/* The row's room before the tabs are known, with the row's own line. */
 	.row {
 		height: 44px;
+		border-bottom: 1px solid var(--cream-edge);
 	}
 	/* Every open page keeps its place and size under the row; only the one in front is seen
 	   and reached. Hidden by visibility, not by `display`, so a page behind keeps its layout

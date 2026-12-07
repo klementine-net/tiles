@@ -53,8 +53,8 @@ an agent was given stay valid.
   may not raise itself, so one that stands behind others is closed and opened again.
 - **The window** (`src/routes/desktop/_lib/desktop-window.svelte`): at the left, full
   height, the rail, the window's own and one for all tabs. Beside it the row of tabs, and
-  under the row one page of the app per tab, each in a frame of its own and drawn without a
-  rail (the server knows a page is fetched for a frame from the request's `Sec-Fetch-Dest`,
+  under the row, past a fine line, one page of the app per tab, each in a frame of its own and
+  drawn without a rail (the server knows a page is fetched for a frame from the request's `Sec-Fetch-Dest`,
   which WebKitGTK sends as Chrome does; a browser that does not say is found out once the
   page runs). The rail acts on the tab in front: a place opens there (Ctrl click or the
   middle button: in a tab of its own), Search and Settings open over that tab's page, and
