@@ -15,6 +15,7 @@
 	import { pointDetail, pointOf } from '#lib/comments/place.js';
 	import { usePlacing } from '#lib/comments/placing.svelte.js';
 	import { useRoom } from '#lib/comments/room.svelte.js';
+	import AskAgent from '#lib/components/ask-agent.svelte';
 	import { downloadFile, fileName } from '#lib/live/download.js';
 	import LiveFrame from '#lib/live/frame.svelte';
 	import { useLive } from '#lib/live/use-live.svelte.js';
@@ -28,14 +29,6 @@
 	import { offerActions } from '#lib/screen-actions.svelte.js';
 	import { Button } from '#lib/registry/ui/button/index.js';
 	import { watchClose } from '#lib/registry/ui/close-watcher/index.js';
-	import {
-		Empty,
-		EmptyContent,
-		EmptyDescription,
-		EmptyHeader,
-		EmptyMedia,
-		EmptyTitle
-	} from '#lib/registry/ui/empty/index.js';
 	import { Field, FieldDescription, FieldLabel } from '#lib/registry/ui/field/index.js';
 	import { inertOutside } from '#lib/registry/ui/inert-outside/index.js';
 	import { Textarea } from '#lib/registry/ui/textarea/index.js';
@@ -507,22 +500,19 @@
 		/>
 	{/snippet}
 	{#if !slide}
-		<!-- empty: no slides yet; what a deck is made of, and the way to the first slide -->
+		<!-- empty: no slides yet; the way to the first slide, and the prompt for an agent that
+		     drafts the deck -->
 		<div class="blank">
-			<Empty class="py-16">
-				<EmptyHeader>
-					<EmptyMedia variant="icon" tint="cream"
-						><PresentationChart aria-hidden="true" /></EmptyMedia
-					>
-					<EmptyTitle>{m.slides_empty_title()}</EmptyTitle>
-					<EmptyDescription>{m.slides_empty_body()}</EmptyDescription>
-				</EmptyHeader>
-				<EmptyContent>
-					<Button variant="primary" size="sm" onclick={add}>
-						<Plus aria-hidden="true" />{m.slides_add()}
-					</Button>
-				</EmptyContent>
-			</Empty>
+			<AskAgent
+				icon={PresentationChart}
+				title={m.slides_empty_title()}
+				description={m.slides_empty_body()}
+				words={m.slides_empty_words({ title: title(), id })}
+			>
+				<Button variant="primary" size="sm" onclick={add}>
+					<Plus aria-hidden="true" />{m.slides_add()}
+				</Button>
+			</AskAgent>
 		</div>
 	{:else}
 		<!-- data: the slides on the left, the one being worked on in the middle, its text under it -->

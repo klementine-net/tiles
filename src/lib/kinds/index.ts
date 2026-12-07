@@ -32,7 +32,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			return { kind: 'document', schema: DOCUMENT_VERSION };
 		},
 		view: () => import('./document/view.svelte'),
-		exports: () => [{ id: 'file', label: m.action_download() }]
+		exports: () => [{ id: 'file', label: m.action_download() }],
+		prompt: (tile) => m.prompt_document(tile)
 	},
 	sheet: {
 		name: m.kind_sheet,
@@ -49,7 +50,8 @@ export const KIND: Record<Kind, KindFrame> = {
 		exports: () => [
 			{ id: 'file', label: m.sheet_download_file() },
 			{ id: 'csv', label: m.sheet_download_csv() }
-		]
+		],
+		prompt: (tile) => m.prompt_sheet(tile)
 	},
 	board: {
 		name: m.kind_board,
@@ -63,7 +65,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			return { kind: 'board', schema: SCHEMA_VERSION };
 		},
 		view: () => import('./board/view.svelte'),
-		exports: () => [{ id: 'file', label: m.action_download() }]
+		exports: () => [{ id: 'file', label: m.action_download() }],
+		prompt: (tile) => m.prompt_board(tile)
 	},
 	slides: {
 		name: m.kind_slides,
@@ -80,7 +83,8 @@ export const KIND: Record<Kind, KindFrame> = {
 		exports: () => [
 			{ id: 'deck', label: m.slides_download_deck() },
 			{ id: 'pdf', label: m.slides_download_pdf() }
-		]
+		],
+		prompt: (tile) => m.prompt_slides(tile)
 	},
 	dashboard: {
 		name: m.kind_dashboard,
@@ -94,7 +98,8 @@ export const KIND: Record<Kind, KindFrame> = {
 			return { kind: 'dashboard', schema: DASHBOARD_VERSION };
 		},
 		view: () => import('./dashboard/view.svelte'),
-		exports: () => [{ id: 'file', label: m.action_download() }]
+		exports: () => [{ id: 'file', label: m.action_download() }],
+		prompt: (tile) => m.prompt_dashboard(tile)
 	},
 	page: {
 		name: m.kind_page,
@@ -111,7 +116,8 @@ export const KIND: Record<Kind, KindFrame> = {
 		exports: () => [
 			{ id: 'file', label: m.page_download_file() },
 			{ id: 'html', label: m.page_download_html() }
-		]
+		],
+		prompt: (tile) => m.prompt_page(tile)
 	},
 	kanban: {
 		name: m.kind_kanban,
@@ -125,6 +131,7 @@ export const KIND: Record<Kind, KindFrame> = {
 			return { kind: 'kanban', schema: BOARD_VERSION };
 		},
 		view: () => import('./kanban/view.svelte'),
-		exports: () => [{ id: 'file', label: m.action_download() }]
+		exports: () => [{ id: 'file', label: m.action_download() }],
+		prompt: (tile) => m.prompt_kanban(tile)
 	}
 };

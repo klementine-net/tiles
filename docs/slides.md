@@ -20,7 +20,8 @@ takes the room under the heading. `src/lib/kinds/slides/`.
   apart from them and always in view, „Present“, the row's one filled key (its glyph on a
   phone). The slides stand on the
   left (along the top on a phone), the one being worked on in the middle, and under it its
-  speaker notes.
+  speaker notes. A deck without a slide says so and has two keys: „Add slide“, and „Copy
+  prompt“ for an agent that drafts it ([frame.md](frame.md), Copy prompt).
 - **The slide is the editor** (`slide-editor.svelte`): a press on it puts the caret there, and
   what is typed is laid out as it will be shown, so the layout changes under the words (a
   heading alone is a title slide until a second line stands under it). `# `, `- `, `1. ` and

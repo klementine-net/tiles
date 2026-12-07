@@ -577,12 +577,19 @@ test('a page: its data shared live, a link inside it stays; its script reaches n
 });
 
 test('slides: from an empty deck to a show; a slide is written on itself, carries a chart, moves, goes and comes back', async ({
-	page
+	page,
+	context
 }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 	const title = name('Slides');
-	await startTile(page, 'slides', title);
-	// empty: what a deck is made of, and the way to the first slide
+	const id = await startTile(page, 'slides', title);
+	// empty: the way to the first slide, and the prompt for an agent that drafts the deck
 	await expect(page.getByText('No slides yet')).toBeVisible();
+	await page.getByRole('button', { name: 'Copy prompt', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		`Draft the deck “${title}” in Tiles (id ${id}). It is already there and empty: don’t make a new one.`
+	);
 	await page.getByRole('button', { name: 'Add slide' }).click();
 	// The slide is its own editor: the caret waits in a heading that says so in the slide's middle.
 	const stage = page.locator('.stage');

@@ -629,6 +629,28 @@ test('Copy link puts the tile’s address on the clipboard', async ({ page, cont
 	await deleteForGood(page, title);
 });
 
+test('Copy prompt puts what to say to an agent about the tile on the clipboard: its kind, title and id', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const title = name('Prompted');
+	const id = await startTile(page, 'sheet', title);
+	await openTileMenu(page, title);
+	await page.getByRole('menuitem', { name: 'Copy prompt' }).click();
+	await expect(
+		page.locator('[data-slot="toaster-item"]').filter({ hasText: 'Prompt copied' })
+	).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		`Work on the sheet “${title}” in Tiles (id ${id}). It is already there: don’t make a new one.`
+	);
+	// The id is for the agent: it is on the clipboard, never on the screen.
+	await expect(page.getByText(id, { exact: false })).toHaveCount(0);
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});
+
 test('a project removed in another window says so in this one', async ({ page, context }) => {
 	const project = name('Shared shelf');
 	await home(page);

@@ -128,10 +128,11 @@ you work on, then this.
 - **One tile menu** (`src/lib/components/tile-menu/`, `docs/frame.md`): the same rows wherever
   a tile is named (its row in the rail or a list, its tab, its name in the footer; a
   right-click, or a row's ⋯ key), made from one list (`TileActions`): Rename, Move to, Pin to
-  sidebar, Pin tab (desktop), Copy link, Duplicate, Save as template, Export with the kind's
-  ways, Move to trash. Never build a tile menu of one's own; a new action for every tile goes
-  into that list. A kind's file is made by its view, which offers its ways (`offerExport`);
-  the kind declares them in its registry entry (`exports`). A tile trashed from any of them is
+  sidebar, Pin tab (desktop), Copy link, Copy prompt, Duplicate, Save as template, Export with
+  the kind's ways, Move to trash. Never build a tile menu of one's own; a new action for every
+  tile goes into that list. A kind's file is made by its view, which offers its ways
+  (`offerExport`); the kind declares them in its registry entry (`exports`), and there too what
+  „Copy prompt“ says to an agent about one of its tiles (`prompt`). A tile trashed from any of them is
   said to every page (`src/lib/trashed.ts`); the tile's own page hears it and leaves.
 - **What a screen offers is said once:** a kind's own key is a `TileAction`
   (`src/lib/live/tile-action.svelte`, in the frame's `actions` row at the top), which draws
@@ -180,8 +181,8 @@ you work on, then this.
   themselves (a dashboard, a page: an agent does), or where it has no surface yet and what it
   is for needs saying (a kanban without a column, a deck without a slide). Then it says what
   the tile is for and has the one key that gets it filled; for an agent that key copies the
-  prompt (`src/lib/components/ask-agent.svelte`), which names the tile by its id and never
-  shows it. A surface a person fills (a sheet's grid, a board's canvas, a document's paper)
+  prompt (`src/lib/components/ask-agent.svelte`, the key alone `prompt-key.svelte`), which
+  names the tile by its id and never shows it. A surface a person fills (a sheet's grid, a board's canvas, a document's paper)
   shows itself empty, with no words over it.
 - **Words** go through Paraglide (`messages/en.json`, `messages/de.json`, same keys; German
   with „du“ and „…“). Sentence case; no „please“, no „!“; errors say what happened, then what

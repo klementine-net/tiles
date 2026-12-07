@@ -83,6 +83,12 @@ export type KindFrame = {
 	 * One way: the menu says only „Export“.
 	 */
 	exports: () => { id: string; label: string }[];
+	/**
+	 * What to say to an agent about a tile of this kind, for the tile menu's „Copy prompt“: it
+	 * names the tile by its title and its id, so the agent works on this one and makes no other.
+	 * The person adds what is to be done.
+	 */
+	prompt: (tile: { title: string; id: string }) => string;
 };
 
 /**

@@ -12,6 +12,7 @@ import PushPin from 'phosphor-svelte/lib/PushPin';
 import PushPinSimple from 'phosphor-svelte/lib/PushPinSimple';
 import PushPinSimpleSlash from 'phosphor-svelte/lib/PushPinSimpleSlash';
 import PushPinSlash from 'phosphor-svelte/lib/PushPinSlash';
+import Robot from 'phosphor-svelte/lib/Robot';
 import Trash from 'phosphor-svelte/lib/Trash';
 import { untrack } from 'svelte';
 import { api } from '#convex/_generated/api.js';
@@ -54,13 +55,14 @@ const NONE = 'none';
 
 /**
  * Everything a person can do with one tile as a thing, as one list: rename it, file it in a
- * project, pin it to the rail, pin its tab (in the desktop window), copy its link, duplicate
- * it, keep it as a template, export it, move it to the trash (with Undo). Every place that
- * offers a tile's menu reads this list: the ⋯ key and the right-click menu on its rows in the
- * rail and in lists, on its tab, and on its name in its bar (tile-menu.svelte,
- * tile-context.svelte); the name in its bar also offers it to ⌘K. So the words and their
- * order never differ. A template gets the short menu: rename and trash. What belongs to the
- * panel beside a tile (Comments, History, Info) is not here: those are the bar's keys.
+ * project, pin it to the rail, pin its tab (in the desktop window), copy its link, copy the
+ * prompt that names it for an agent, duplicate it, keep it as a template, export it, move it
+ * to the trash (with Undo). Every place that offers a tile's menu reads this list: the ⋯ key
+ * and the right-click menu on its rows in the rail and in lists, on its tab, and on its name
+ * in its bar (tile-menu.svelte, tile-context.svelte); the name in its bar also offers it to
+ * ⌘K. So the words and their order never differ. A template gets the short menu: rename and
+ * trash. What belongs to the panel beside a tile (Comments, History, Info) is not here: those
+ * are the bar's keys.
  *
  * Call during a component's init: it reads the app's contexts.
  */
@@ -196,6 +198,18 @@ export class TileActions {
 			() => m.link_copy_failed()
 		);
 
+	// What to say to an agent about the tile: its kind's line, which names it by title and id.
+	#copyPrompt = () =>
+		this.#run(
+			async () => {
+				const t = this.tile;
+				if (!t.kind) return;
+				await navigator.clipboard.writeText(KIND[t.kind].prompt({ title: t.title, id: t.id }));
+				toast({ verb: m.toast_prompt_copied(), title: t.title });
+			},
+			() => m.prompt_copy_failed()
+		);
+
 	#saveTemplate = () =>
 		this.#run(async () => {
 			await this.#client.mutation(api.artifacts.copy, {
@@ -329,6 +343,13 @@ export class TileActions {
 				label: m.action_copy_link(),
 				icon: LinkSimple,
 				run: () => void this.#copyLink()
+			},
+			{
+				id: 'copy-prompt',
+				label: m.action_copy_prompt(),
+				icon: Robot,
+				run: () => void this.#copyPrompt(),
+				disabled: !t.kind
 			},
 			{
 				id: 'duplicate',

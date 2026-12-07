@@ -94,6 +94,7 @@ for (const kind of [
 			'Move to',
 			'Pin to sidebar',
 			'Copy link',
+			'Copy prompt',
 			'Duplicate',
 			'Save as template',
 			'Export',

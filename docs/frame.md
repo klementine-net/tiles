@@ -57,8 +57,8 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 - **One menu per tile** (`src/lib/components/tile-menu/`), the same wherever the tile is named:
   a right-click on its row in the rail, on a list's row, on its tab (the desktop window) and on
   its name in its footer, and the ⋯ key of a row. Its rows: Rename, Move to, Pin to sidebar,
-  Pin tab (the desktop window only), Copy link, Duplicate, Save as template, Export, then Move
-  to trash. A template has Rename and Move to trash. One list (`tile-actions.svelte.ts`) makes
+  Pin tab (the desktop window only), Copy link, Copy prompt, Duplicate, Save as template,
+  Export, then Move to trash. A template has Rename and Move to trash. One list (`tile-actions.svelte.ts`) makes
   the ⋯ menu, the right-click menu and, on the tile's own page, ⌘K's rows. A double click on a
   tile's name (its row in the rail, its tab, its name in the footer) renames it.
 - **Export** in the menu has the kind's ways (a sheet: its file or CSV; a deck: Markdown or
@@ -183,6 +183,14 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 - **Copy link** (the tile menu): the tile's address on the clipboard. It opens for the people
   of the tile's workspace and nobody else. For anyone else there is **Share** (off for now),
   which makes a link to a copy ([sharing.md](sharing.md)).
+- **Copy prompt** (the tile menu, so on every tile of every kind and in ⌘K): what to say to an
+  agent about the tile, on the clipboard. Nothing can be pushed to an agent, so the person
+  pastes it there and adds what is to be done. It is one line, the kind's own (`prompt` in its
+  registry entry, `src/lib/kinds/index.ts`): „Work on the sheet “Budget” in Tiles (id …). It
+  is already there: don't make a new one.“ The id is for the agent and is never on the screen.
+  An empty dashboard, page, kanban and deck have the same key on the screen
+  (`src/lib/components/prompt-key.svelte`), which copies a line for the start: fill it, build
+  it, keep your plan on it, draft it.
 
 ## The example tile
 

@@ -79,7 +79,7 @@ itself, and what is said about it as a whole stands under it.
   names the tile by its id, which is on the screen only when the browser refuses the
   clipboard. Its words keep 32rem, a reader's measure for three sentences; the design
   system's Empty part keeps 20rem, the measure of one. A deck without a slide says so and
-  offers the first one.
+  offers the first one, with the key that copies the prompt beside it.
 - **The rail hidden** (⌘\ in a browser): the key that shows it sits at the top left, in the
   line of a tile's tools, which leave room for it; a tile without tools keeps a row free for
   it.
