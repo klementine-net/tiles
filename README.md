@@ -107,8 +107,9 @@ pnpm desktop       # builds the shell with cargo and opens the window
 
 A Tauri window around the one server, with tabs: one page of the app per tab. Closed, it stays in
 the tray, so your agents still reach it. It needs Rust.
-`pnpm desktop:package` makes the installers for the system it runs on; only the Linux package
-has been run so far. [docs/desktop.md](docs/desktop.md)
+`pnpm desktop:package` makes the installers for the system it runs on, and each
+[release](https://github.com/klementine-net/tiles/releases) has the ones for macOS, Windows and
+Linux attached; only the Linux package has been run so far. [docs/desktop.md](docs/desktop.md)
 
 ## Connect an agent
 

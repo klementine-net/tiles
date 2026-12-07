@@ -2,7 +2,8 @@
 
 A window around the one server, with a row of tabs and one page of the app per tab. Proven on
 Linux only. It is packaged for macOS, Windows and Linux as installers that carry everything
-they need (Packages, below); the Linux package has been run, the others not yet.
+they need (Packages, below), attached to each release on GitHub; the Linux package has been
+run, the others not yet.
 
 ## Run it
 
@@ -191,7 +192,9 @@ run started by hand keeps them on the run.
   the package, answered on its port with the app's page and with the agent door's 20 tools, and
   took its server and database with it when it was stopped. The run used this machine's Node
   through `TILES_NODE`; the packaged `tiles-node` was run for its version only.
-- **Not yet:** the macOS and Windows packages have not been built or run, and the workflow has
-  not run. The packages are not signed: macOS asks for the app to be opened from Privacy &
+- **Built, not run:** the workflow made the first release's installers (0.0.1: the `.deb`, the
+  AppImage, both `.dmg` and the Windows installer), all four runners without an error. Nobody
+  has started the macOS and Windows installers or the AppImage yet.
+- **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
   developer account for each system. No updates: a new version is a new download.
