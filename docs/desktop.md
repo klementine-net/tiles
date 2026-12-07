@@ -206,9 +206,9 @@ run started by hand keeps them on the run.
     the package pushed its functions, a script opened every tile in Chrome without a window and
     none showed an error, and the browser tests about comments, a sheet, a kanban and „Copy
     prompt“ wrote to it and passed.
-- **Built, not run:** the workflow made the first release's installers (0.0.1: the `.deb`, the
-  AppImage, both `.dmg` and the Windows installer), all four runners without an error. Nobody
-  has started the macOS and Windows installers or the AppImage yet.
+- **Built, not run:** the workflow made the installers of both releases (0.0.1 and 0.0.2: the
+  `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without an
+  error each time. Nobody has started the macOS and Windows installers or the AppImage yet.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
   developer account for each system. No updates: a new version is a new download.
