@@ -65,8 +65,8 @@ address is fixed when the app is built.
   them: `server/start.ts` always starts the gate as `local`, no route answers `/sign-in`, and
   nothing makes the session cookie the gate would ask for, or checks one.
   Settings still shows Members. Not tried:
-  macOS and Windows, and a newer version on an older data folder. The checksums for macOS,
-  Windows and Linux on ARM are taken from the release's list of files; those downloads have
-  never run.
+  macOS and Windows. A newer version on an older data folder was tried once, with the desktop
+  package ([desktop.md](desktop.md), Packages). The checksums for macOS, Windows and Linux on
+  ARM are taken from the release's list of files; those downloads have never run.
 - Convex's backend has its own licence, the Functional Source License (FSL-1.1-Apache-2.0).
   Read it before putting the program into an image that is given to others.

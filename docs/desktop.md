@@ -187,11 +187,25 @@ The installers are made by `.github/workflows/release.yml` on GitHub's runners, 
 NSIS installer). A tag `v*` makes a draft release with them, which the maintainer publishes; a
 run started by hand keeps them on the run.
 
-- **Proven:** the Linux `.deb` (108 MB, 335 MB installed): unpacked, made read-only and
-  started on a virtual display with its own data folder, it pushed the functions from inside
-  the package, answered on its port with the app's page and with the agent door's 20 tools, and
-  took its server and database with it when it was stopped. The run used this machine's Node
-  through `TILES_NODE`; the packaged `tiles-node` was run for its version only.
+- **Proven:** the Linux `.deb`, built on Linux with `pnpm desktop:package`.
+  - 0.0.1 (108 MB, 335 MB installed): unpacked, made read-only and started on a virtual
+    display with its own data folder, it pushed the functions from inside the package, answered
+    on its port with the app's page and with the agent door's 20 tools, and took its server and
+    database with it when it was stopped. The run used this machine's Node through
+    `TILES_NODE`; the packaged `tiles-node` was run for its version only.
+  - 0.0.2 (113 MB as a file): unpacked and made read-only, its server was started as the shell
+    starts it, by the packaged `tiles-node`, on a data folder and ports of its own. It pushed
+    the functions from inside the package and answered with the app's page and the agent
+    door's 29 tools. The browser tests ran against it (`pnpm e2e` with `E2E_BASE_URL`): 83
+    passed and 6 were skipped (sharing is off); the one that asks for the development server's
+    person by name cannot pass here, and one about a document's pictures failed in that run and
+    passed when its file was run again. The window itself was not started for 0.0.2:
+    `src-tauri/` differs from 0.0.1 in the version only.
+  - **0.0.2 on data of 0.0.1:** on a copy of a data folder that 0.0.1 had filled (seven tiles:
+    decks, a board, a sheet, a page and two empty ones; no document and no filled dashboard),
+    the package pushed its functions, a script opened every tile in Chrome without a window and
+    none showed an error, and the browser tests about comments, a sheet, a kanban and „Copy
+    prompt“ wrote to it and passed.
 - **Built, not run:** the workflow made the first release's installers (0.0.1: the `.deb`, the
   AppImage, both `.dmg` and the Windows installer), all four runners without an error. Nobody
   has started the macOS and Windows installers or the AppImage yet.
