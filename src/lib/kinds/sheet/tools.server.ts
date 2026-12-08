@@ -15,10 +15,17 @@ import {
 	toCsv,
 	type SheetRecord
 } from '@klementine/svelte-sheet/core';
+import { standing } from './comments.js';
 import { asArtifactErrors } from './errors.js';
 import { parseSheetFile, toSheetFile } from './file.js';
 import { sheetSync } from './sync-rules.js';
-import { AgentError, str, type KindTools, type Tool } from '#lib/server/agent-core.js';
+import {
+	AgentError,
+	str,
+	type CommentRead,
+	type KindTools,
+	type Tool
+} from '#lib/server/agent-core.js';
 import { baseRevOf, createLive, editLive, readLive, type StoredRecord } from '#lib/server/live.js';
 
 /*
@@ -76,7 +83,7 @@ const SHEET_TOOLS: Tool[] = [
 	{
 		name: 'sheet_edit',
 		description:
-			'Change a sheet in place. `clear` empties ranges, `write` puts tables of values down, `format` sets how ranges are shown, `widths` sets column widths; they run in that order as one change. Pass `baseRev` from your last sheet_read: if someone changed a cell you write since then, nothing is written and you get `changed_since_read` with those cells; read again and decide. Cells you do not name are never touched. Returns the new `rev` and the cells that now show an error. A cell people made a checkbox, a dropdown or a small graph keeps that when you write into it (a checkbox holds true or false); kinds of cells cannot be set from here. Rows and columns cannot be inserted or deleted yet.',
+			'Change a sheet in place. `clear` empties ranges, `write` puts tables of values down, `format` sets how ranges are shown, `widths` sets column widths; they run in that order as one change. Pass `baseRev` from your last sheet_read: if someone changed a cell you write since then, nothing is written and you get `changed_since_read` with those cells; read again and decide. Cells you do not name are never touched. Returns the new `rev` and the cells that now show an error. A cell people made a checkbox, a dropdown or a small graph keeps that when you write into it (a checkbox holds true or false); kinds of cells cannot be set from here. Rows and columns cannot be put in or taken out from here yet: people do that in the sheet, and every address you pass names the sheet as it stands when you read it.',
 		inputSchema: {
 			type: 'object',
 			properties: {
@@ -212,15 +219,17 @@ async function sheetRead(args: Record<string, unknown>, token: string, origin: s
 
 async function sheetEdit(args: Record<string, unknown>, token: string, origin: string) {
 	const artifactId = str(args.artifactId, 'artifactId') as Id<'artifacts'>;
+	// The sheet the edit was last worked out on: a record is named by where it stands there.
+	let sheet: Sheet | undefined;
 	const edit = await editLive({
 		token,
 		artifactId,
 		kind: 'sheet',
 		baseRev: baseRevOf(args.baseRev, 'sheet'),
 		title: args.title === undefined ? undefined : str(args.title, 'title'),
-		name: recordName,
+		name: (id) => (sheet ? recordName(sheet, id) : id),
 		work: (current) => {
-			const sheet = sheetOn(current.records);
+			sheet = sheetOn(current.records);
 			const changes = applySheetOps(sheet, {
 				clear: args.clear,
 				write: args.write,
@@ -266,4 +275,27 @@ function callSheetTool(
 	return run && asArtifactErrors((): Promise<unknown> => run(args, token, origin));
 }
 
-export const sheetTools: KindTools = { tools: SHEET_TOOLS, call: callSheetTool };
+/**
+ * A sheet's comments for an agent: each one on cells says where those cells stand now. The
+ * sheet is read only when a comment is on cells. A way into the kind like the tools: what the
+ * engine refuses leaves as this app's error.
+ */
+function commentsStanding<T extends CommentRead>(
+	comments: T[],
+	token: string,
+	artifactId: string
+): Promise<T[]> {
+	return asArtifactErrors(async () => {
+		if (!comments.some((comment) => comment.on.kind === 'record' && comment.on.detail)) {
+			return comments;
+		}
+		const stored = await readLive(token, artifactId as Id<'artifacts'>, 'sheet');
+		return standing(sheetOn(stored.records), comments);
+	});
+}
+
+export const sheetTools: KindTools = {
+	tools: SHEET_TOOLS,
+	comments: { kind: 'sheet', standing: commentsStanding },
+	call: callSheetTool
+};

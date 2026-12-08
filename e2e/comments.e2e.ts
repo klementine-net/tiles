@@ -346,12 +346,19 @@ test('a board: a comment goes where the canvas is pressed, a place or a shape, a
 });
 
 test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card', async ({
-	page
+	page,
+	request
 }) => {
 	test.setTimeout(120_000);
 	// A sheet: about the selected cells, and a press on the thread selects them again.
 	const sheet = name('Commented sheet');
-	await startTile(page, 'sheet', sheet);
+	const sheetId = await startTile(page, 'sheet', sheet);
+	const claude = await agent(page, request, name('Agent'));
+	/** What an agent is told a comment of the sheet is on. */
+	const told = async (n: number) => {
+		const read = await claude.call('comments_read', { artifactId: sheetId });
+		return read.comments.find((c: { n: number }) => c.n === n).on;
+	};
 	const a1 = page
 		.locator('[role="row"][aria-rowindex="1"] [role="gridcell"][aria-colindex="1"]')
 		.first();
@@ -390,6 +397,34 @@ test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card'
 	await expect(panel(page).locator('.chip')).toHaveText('A4');
 	await send(page, 'What goes here?');
 	await expect(flag).toHaveText(['2', '3']);
+	// A row put in above them (a press on the row's number, then the keys): each comment stays
+	// on its cells, and is called by where they stand now.
+	const rowNumber = page.locator('.ks-row-head');
+	await rowNumber.first().click();
+	await page.keyboard.press('Control+Alt+=');
+	await expect(panel(page).getByRole('button', { name: 'B2:B3' })).toBeVisible();
+	await expect(panel(page).getByRole('button', { name: 'A5' })).toBeVisible();
+	await expect(flag).toHaveText(['2', '3']);
+	// An agent is told where the cells stand now, once the row is kept; `about` keeps what they
+	// were called.
+	await expect.poll(async () => (await told(2)).detail).toBe('B2:B3');
+	expect(await told(2)).toMatchObject({ kind: 'record', about: 'B1:B2', detail: 'B2:B3' });
+	expect(await told(3)).toMatchObject({ kind: 'record', about: 'A4', detail: 'A5' });
+	// The row of the one cell taken out: its comment is on nothing now, keeps the name it was
+	// written under, and has no pin. Undo brings the row back, and the comment onto its cell.
+	await rowNumber.nth(4).click();
+	await page.keyboard.press('Control+Alt+-');
+	await expect(panel(page).getByRole('button', { name: 'A5' })).toBeHidden();
+	await expect(panel(page).getByRole('button', { name: 'A4' })).toBeVisible();
+	await expect(panel(page).getByText('What it was about is no longer there.')).toBeVisible();
+	await expect(flag).toHaveText(['2']);
+	await expect.poll(async () => (await told(3)).detail).toBeUndefined();
+	expect(await told(3)).toMatchObject({ kind: 'record', about: 'A4' });
+	await page.keyboard.press('Control+z');
+	await expect(panel(page).getByRole('button', { name: 'A5' })).toBeVisible();
+	await expect(panel(page).getByText('What it was about is no longer there.')).toBeHidden();
+	await expect(flag).toHaveText(['2', '3']);
+	await claude.leave();
 	await trashFromPage(page, sheet);
 	await deleteForGood(page, sheet);
 

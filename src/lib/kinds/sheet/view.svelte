@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { cellId, Editor, parseRange, type Peer, type Pin } from '@klementine/svelte-sheet';
+	import { Editor, parseRange, rangeName, type Peer, type Pin } from '@klementine/svelte-sheet';
 	import { useQuery } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
 	import type { Note } from '#lib/comments/note.js';
@@ -9,6 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { offerExport } from '#lib/tile-export.svelte.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { cellsOf, commentRange, onCells } from './comments.js';
 	import { csvFile, toSheetFile } from './file.js';
 	import { sheetSync } from './sync-rules.js';
 	import { useLive } from '../../live/use-live.svelte.js';
@@ -49,7 +50,7 @@
 		const { row, col } = editor.anchor.get();
 		const { top, left, bottom, right } = editor.range;
 		live.presence.setCells({ row, col, top, left, bottom, right });
-		live.presence.setAt(editing ? cellId(editing.row, editing.col) : null);
+		live.presence.setAt(editing ? editor.cellId(editing.row, editing.col) : null);
 	});
 
 	// Where the others are, each in their hue; the name says so while they type in their cell.
@@ -59,7 +60,7 @@
 				const cells = person.cells;
 				if (!cells) return [];
 				const hue = hueOf(person);
-				const writing = person.at === cellId(cells.row, cells.col);
+				const writing = person.at === editor.cellId(cells.row, cells.col);
 				return [
 					{
 						...cells,
@@ -77,17 +78,21 @@
 	// Comments: on cells (asked for from the tools, about what is selected: „B2“ or „B2:D8“) or
 	// on the whole sheet. A press on what a thread is about selects those cells again. The cells
 	// of an open thread carry a pin with its number: the engine's pins (`editor.pins`), which the
-	// grid draws and says the press of.
+	// grid draws and says the press of. A comment stays on its cells when rows or columns are
+	// put in or taken out (comments.ts), so every place below is asked for where they stand now.
 	const room = useRoom();
 	const panel = useSidePanel();
 	const notes = useQuery(api.notes.list, () => ({ artifactId: id }));
-	/** The open threads on cells, by the cells' name: threads on the same cells share a pin. */
+	/**
+	 * The open threads on cells, by what their cells are called now: threads that stand on the
+	 * same cells share a pin, whatever they were called when each was written.
+	 */
 	const pinned = $derived.by(() => {
 		const byCells: Record<string, Note[]> = {};
 		for (const note of notes.data ?? []) {
-			const cells = note.on?.detail;
-			if (note.parentId || note.status === 'resolved' || !cells || !parseRange(cells)) continue;
-			(byCells[cells] ??= []).push(note);
+			if (note.parentId || note.status === 'resolved') continue;
+			const at = cellsOf(editor, note.on?.detail);
+			if (at) (byCells[rangeName(at)] ??= []).push(note);
 		}
 		for (const threads of Object.values(byCells)) threads.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
 		return byCells;
@@ -110,9 +115,8 @@
 			});
 		}
 		// The cells a comment is being written on: a pin without a number, until it is sent.
-		const asked = room.picked?.detail;
-		const draft = asked && !pinned[asked] ? parseRange(asked) : null;
-		if (draft) pins.push({ id: 'draft', ...draft, active: true });
+		const asked = cellsOf(editor, room.picked?.detail);
+		if (asked && !pinned[rangeName(asked)]) pins.push({ id: 'draft', ...asked, active: true });
 		editor.pins.set(pins);
 	});
 	/** A pin was pressed: its thread is the selected one in the panel; with several, the next. */
@@ -128,21 +132,30 @@
 			// A sheet always has a selected cell: a comment is aimed at the selection from the tools.
 			picked: () => null,
 			show: (on) => {
-				const range = parseRange(on.detail ?? '');
+				const range = cellsOf(editor, on.detail);
 				if (!range) return;
 				editor.select({ row: range.top, col: range.left });
 				editor.select({ row: range.bottom, col: range.right }, true);
 				grid?.focus();
 			},
-			// The cells of a sheet are always there, written in or not.
-			has: () => true
+			// Cells are there, written in or not, until their rows or columns are taken out.
+			has: (on) => !!cellsOf(editor, on.detail),
+			// What they are called now: a row put in above them gave them another name.
+			name: (on) => {
+				const at = cellsOf(editor, on.detail);
+				return at && rangeName(at);
+			}
 		})
 	);
 	function comment() {
 		editor.commit();
-		const { top, left } = editor.range;
-		const name = editor.rangeLabel;
-		room.ask({ record: cellId(top, left), about: name, detail: name });
+		const range = commentRange({
+			range: editor.range,
+			whole: editor.whole.get(),
+			used: editor.sheet.used(),
+			anchor: editor.anchor.get()
+		});
+		room.ask(onCells(editor, range));
 		if (panel?.view !== 'comments') panel?.show('comments');
 	}
 

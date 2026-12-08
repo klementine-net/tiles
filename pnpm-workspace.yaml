@@ -19,8 +19,3 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: false
 minimumReleaseAgeExclude:
   - '@klementine/*'
-
-# What the sheet lacks is built in its library and carried here until a release has it: pins
-# on cells (a comment's mark), from the library's own build. With the release the patch goes.
-patchedDependencies:
-  '@klementine/svelte-sheet@0.3.0': patches/@klementine__svelte-sheet@0.3.0.patch

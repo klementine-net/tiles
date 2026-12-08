@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	applySheetOps,
-	cellId,
 	cellName,
 	checkRecord,
 	colIndex,
@@ -429,16 +428,19 @@ test('an edit says what it changed, and writing the same again changes nothing',
 		write: [{ at: 'B1', rows: [[20]] }],
 		format: [{ range: 'C1', italic: true }]
 	});
-	assert.deepEqual(edit.remove, [cellId(0, 0)]);
-	assert.deepEqual(edit.put.map((r) => r.id).sort(), [cellId(0, 1), cellId(0, 2)]);
+	assert.deepEqual(edit.remove, [sheet.cellId(0, 0)]);
+	assert.deepEqual(edit.put.map((r) => r.id).sort(), [sheet.cellId(0, 1), sheet.cellId(0, 2)]);
 	// The cells an edit writes over that changed since the agent read are named as cells.
 	const revs = new Map([
-		[cellId(0, 0), 2],
-		[cellId(0, 1), 9],
-		[cellId(0, 2), 3]
+		[sheet.cellId(0, 0), 2],
+		[sheet.cellId(0, 1), 9],
+		[sheet.cellId(0, 2), 3]
 	]);
-	assert.deepEqual(changedSince(edit, revs, 5).map(recordName), ['B1']);
-	assert.equal(recordName('col:B'), 'column B');
+	assert.deepEqual(
+		changedSince(edit, revs, 5).map((id) => recordName(sheet, id)),
+		['B1']
+	);
+	assert.equal(recordName(sheet, 'col:B'), 'column B');
 });
 
 test('what an agent gets wrong is refused with a code', () => {
@@ -557,8 +559,11 @@ test('a file that is not a sheet, or holds a broken cell, is refused', () => {
 		code(() => parseSheetFile({ ...file, format: 'tiles-board' })),
 		'file_invalid'
 	);
+	// A file of the version every sheet downloaded so far carries, and of today's, is read; one
+	// of a version this app does not know yet is refused.
+	assert.equal(parseSheetFile({ ...file, version: 2 }).records.length, 1);
 	assert.equal(
-		code(() => parseSheetFile({ ...file, version: 2 })),
+		code(() => parseSheetFile({ ...file, version: 3 })),
 		'file_invalid'
 	);
 	assert.equal(
@@ -824,11 +829,10 @@ test('the engine’s codes about a cell’s kind say cell_ in this app, where a 
 		'cell_value_invalid'
 	]);
 	// The rest are this app's codes as they are.
-	assert.deepEqual((['cell_invalid', 'range_invalid', 'file_invalid'] as const).map(as), [
-		'cell_invalid',
-		'range_invalid',
-		'file_invalid'
-	]);
+	assert.deepEqual(
+		(['cell_invalid', 'range_invalid', 'file_invalid', 'sheet_full'] as const).map(as),
+		['cell_invalid', 'range_invalid', 'file_invalid', 'sheet_full']
+	);
 	// A sheet file whose cell has a kind no record can hold.
 	const file = { format: 'tiles-sheet', version: 1, cells: { A1: { input: 1, kind: '1st' } } };
 	assert.throws(

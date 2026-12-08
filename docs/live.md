@@ -26,7 +26,9 @@ a new kind is checked there without a line of its own.
   text, last write wins per record); `heads.rev` counts its changes. Rules in
   `convex/lib/live.ts`, the browser's side in `convex/live.ts`, the agent's in
   `convex/agent.ts` (`liveCreate`, `liveRead`, `liveWrite`).
-  Which record types a kind keeps: `src/lib/kinds/records.ts`. The counters (`rev`,
+  Which record types a kind keeps: `src/lib/kinds/records.ts`; any other type is refused
+  (`record_invalid`), so a kind whose engine is a library lists every type that library
+  writes. The counters (`rev`,
   `recordCount`, `changedBy`) sit in `heads`, one row per live artifact.
 - **Browser:** `/a/[id]` picks the view by kind. `useLive` (`src/lib/live/use-live.svelte.ts`)
   reads the artifact whole once (`live.records`), then follows only what changes

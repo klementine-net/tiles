@@ -326,6 +326,7 @@
 	"err_cell_kind_invalid": "A cell’s kind or its settings aren’t valid.",
 	"err_cell_kind_unknown": "A cell is of a kind this window doesn’t know. Reload to get the latest version.",
 	"err_cell_value_invalid": "This cell doesn’t take that value.",
+	"err_sheet_full": "There’s no room for more rows or columns: the last ones of the sheet hold something. Empty them first.",
 	"artifact_unknown_title": "This tile can’t be shown yet",
 	"artifact_unknown_body": "It is of a kind this window doesn’t know. Reload to get the latest version.",
 	"kind_sheet": "Sheet",

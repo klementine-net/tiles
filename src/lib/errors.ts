@@ -56,6 +56,7 @@ export const ERROR_CODES = [
 	'cell_kind_invalid',
 	'cell_kind_unknown',
 	'cell_value_invalid',
+	'sheet_full',
 	// a table a card or a slide shows (its own rows, or a range of a sheet)
 	'table_invalid',
 	'table_too_large',

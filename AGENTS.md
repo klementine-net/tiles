@@ -45,7 +45,10 @@ you work on, then this.
   the library stops the build until it is decided there. A sheet file is read and written through this app's `file.ts`, which gives
   it this app's name. What a sheet lacks is built in the library, with its tests, and carried
   here as a patch until it is released (`patches/`, named in `pnpm-workspace.yaml`); never
-  beside it. Carried now: pins on cells (`editor.pins`), which a sheet's comments show as.
+  beside it. Nothing is carried now. A place on a sheet does not say which record is there
+  (rows and columns are put in and taken out): ask the sheet or the editor (`cellId`, `where`),
+  and keep cells for later by their range's id, never by name (`comments.ts`, as a comment
+  does). Whoever reads a sheet hands the engine every record, rows included.
 - **The kanban's engine** is `@klementine/svelte-board` from npm (`docs/kanban.md`). The kind
   is `kanban` everywhere; a `board` is the whiteboard. Code without Svelte (the kind's sync
   rules, file, the agent's tools, a node test) imports `@klementine/svelte-board/core`, never

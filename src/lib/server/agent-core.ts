@@ -24,6 +24,9 @@ export class AgentError extends Error {
 /** One tool as the MCP endpoint lists it. */
 export type Tool = { name: string; description: string; inputSchema: Record<string, unknown> };
 
+/** What `comments_read` says a comment is on, as far as a kind may change it. */
+export type CommentRead = { on: { kind: string; detail?: string } };
+
 /**
  * What an agent can do with one kind of artifact: the tools it lists, and the call that runs
  * one of them (undefined for a name that is not this kind's).
@@ -35,6 +38,19 @@ export type KindTools = {
 	 * kept first, and the call gets their references.
 	 */
 	pictures?: true;
+	/**
+	 * The kind's comments as an agent reads them (`comments_read`), where the kind has something
+	 * to say that the comment itself does not hold: a sheet's cells move when rows are put in,
+	 * so the sheet says where each comment's cells stand now. `kind` is the artifact's.
+	 */
+	comments?: {
+		kind: string;
+		standing: <T extends CommentRead>(
+			comments: T[],
+			token: string,
+			artifactId: string
+		) => Promise<T[]>;
+	};
 	call: (
 		name: string,
 		args: Record<string, unknown>,

@@ -8,7 +8,8 @@ import { ArtifactError } from '../../live/error.ts';
  * being opened, a card that reads a table. So every way into the kind runs its work through
  * this, and what the engine refuses leaves as this app's error, with the same words.
  *
- * Most of the engine's codes are this app's codes as they are. The three about a cell's kind
+ * Most of the engine's codes are this app's codes as they are (`sheet_full` among them: rows or
+ * columns were to be put in, and the sheet's last ones hold something). The three about a cell's kind
  * (a checkbox, a dropdown, a small graph) say `cell_` here, because in this app a kind is what
  * an artifact is (`kind_mismatch`). The map lists every code of the engine: it stops compiling
  * when the library adds one, so a new code is decided here and never reaches an agent as
@@ -20,8 +21,12 @@ const CODES: Record<SheetErrorCode, ErrorCode> = {
 	file_invalid: 'file_invalid',
 	kind_invalid: 'cell_kind_invalid',
 	kind_unknown: 'cell_kind_unknown',
-	value_invalid: 'cell_value_invalid'
+	value_invalid: 'cell_value_invalid',
+	sheet_full: 'sheet_full'
 };
+
+/** This app's code for one of the engine's: how a key the grid refused is said to a person. */
+export const appCode = (code: SheetErrorCode): ErrorCode => CODES[code];
 
 /** Runs work of the sheet's engine; what the engine refuses leaves as this app's error. */
 export function asArtifactErrors<T>(work: () => T): T {

@@ -7,10 +7,15 @@
  * each, last write wins per record); `recordTypes` are the record types the data layer accepts
  * for it. Every kind is live (a document is one record per
  * paragraph); the flag stays so a kind that is not can be added again.
+ *
+ * A kind whose engine is a library keeps every type that library writes: a type missing here
+ * is refused on the way in, and the change it came with is never kept (a sheet's `row`, the
+ * record of a row that was put in, moved or taken out; tests/sheet-rows.test.ts holds the list
+ * against what the engine writes).
  */
 export const KIND_RECORDS = {
 	document: { live: true, recordTypes: ['block'] },
-	sheet: { live: true, recordTypes: ['cell', 'col'] },
+	sheet: { live: true, recordTypes: ['cell', 'col', 'row'] },
 	board: { live: true, recordTypes: ['shape', 'asset'] },
 	slides: { live: true, recordTypes: ['slide'] },
 	dashboard: { live: true, recordTypes: ['card'] },

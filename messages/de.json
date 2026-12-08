@@ -326,6 +326,7 @@
 	"err_cell_kind_invalid": "Die Art einer Zelle oder ihre Einstellungen sind nicht gültig.",
 	"err_cell_kind_unknown": "Eine Zelle hat eine Art, die dieses Fenster nicht kennt. Lade neu, um die neueste Version zu bekommen.",
 	"err_cell_value_invalid": "Diese Zelle nimmt diesen Wert nicht an.",
+	"err_sheet_full": "Für weitere Zeilen oder Spalten ist kein Platz: In den letzten der Tabelle steht etwas. Leere sie zuerst.",
 	"artifact_unknown_title": "Diese Kachel kann noch nicht angezeigt werden",
 	"artifact_unknown_body": "Dieses Fenster kennt seine Art nicht. Lade neu, um die neueste Version zu bekommen.",
 	"kind_sheet": "Tabelle",

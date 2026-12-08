@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { Grid, type Editor, type GridLabels, type Pin } from '@klementine/svelte-sheet';
 	import '@klementine/svelte-sheet/sheet.css';
+	import { errorText } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { toast } from '#lib/registry/ui/toast/index.js';
+	import { appCode } from './errors.js';
 
 	/** The engine's grid as a sheet shows it: in the app's words and colours. Fills its parent. */
 	let {
@@ -30,7 +33,18 @@
 	export const focus = () => grid?.focus();
 </script>
 
-<div class="grid-room"><Grid bind:this={grid} {editor} {labels} {autofocus} {onpin} /></div>
+<!-- A key that did nothing says why (no room for the rows it was to put in): otherwise a
+     person presses it again and again. -->
+<div class="grid-room">
+	<Grid
+		bind:this={grid}
+		{editor}
+		{labels}
+		{autofocus}
+		{onpin}
+		onrefused={(code) => toast({ title: errorText(appCode(code)), variant: 'butter' })}
+	/>
+</div>
 
 <style>
 	.grid-room {
