@@ -229,6 +229,11 @@ run started by hand keeps them on the run.
     and took it out again: the cells stood one row lower and then as before, each time also
     after the page was loaded again. The browser tests about comments and a sheet wrote to
     the copy and passed (6 of 6), and every tile opened again after them.
+  - **0.0.3 installed over 0.0.2:** that `.deb` was then installed on the machine it was
+    built on, over an installed 0.0.2 and on its data (a copy of the folder was kept first),
+    and started there. Its server pushed its functions from inside the package and answered
+    on its port, and the same script opened all seven tiles in Chrome without a window; none
+    showed an error. The script did not look at the app's own window, and wrote nothing.
 - **Built, not run:** the workflow made the installers of all three releases (0.0.1, 0.0.2 and
   0.0.3: the `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners
   without an error in a build. For 0.0.3 the Apple silicon job was cancelled before it began,
