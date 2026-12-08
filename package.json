@@ -1,7 +1,7 @@
 {
 	"name": "tiles",
 	"private": true,
-	"version": "0.0.2",
+	"version": "0.0.3",
 	"license": "MIT",
 	"description": "The documents, sheets, boards, slides, dashboards, pages and kanbans a team and its agents make together.",
 	"author": "Simon Lund",

@@ -56,7 +56,7 @@ async function handle(m: Rpc, token: string | null, origin: string) {
 				protocolVersion:
 					typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : PROTOCOL,
 				capabilities: { tools: {} },
-				serverInfo: { name: 'tiles', version: '0.0.2' }
+				serverInfo: { name: 'tiles', version: '0.0.3' }
 			});
 		case 'ping':
 			return ok(m.id, {});
