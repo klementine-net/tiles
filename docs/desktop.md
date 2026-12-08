@@ -229,9 +229,11 @@ run started by hand keeps them on the run.
     and took it out again: the cells stood one row lower and then as before, each time also
     after the page was loaded again. The browser tests about comments and a sheet wrote to
     the copy and passed (6 of 6), and every tile opened again after them.
-- **Built, not run:** the workflow made the installers of both releases (0.0.1 and 0.0.2: the
-  `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without an
-  error each time. Nobody has started the macOS and Windows installers or the AppImage yet.
+- **Built, not run:** the workflow made the installers of all three releases (0.0.1, 0.0.2 and
+  0.0.3: the `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners
+  without an error in a build. For 0.0.3 the Apple silicon job was cancelled before it began,
+  because GitHub had no runner free for it, and built on a second start. Nobody has started
+  the macOS and Windows installers or the AppImage yet.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
   developer account for each system. No updates: a new version is a new download.
