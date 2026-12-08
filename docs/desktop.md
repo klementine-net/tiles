@@ -207,6 +207,28 @@ run started by hand keeps them on the run.
     the package pushed its functions, a script opened every tile in Chrome without a window and
     none showed an error, and the browser tests about comments, a sheet, a kanban and „Copy
     prompt“ wrote to it and passed.
+  - **0.0.3, built and read, not started:** the `.deb` (113 MB as a file) was unpacked and
+    read without starting anything in it: the package says 0.0.3 and so does its server's
+    agent door, the sheet's engine inside is 0.6.0, and the record types its data layer keeps
+    for a sheet include `row`. Its server was not started: the firewall of the machine it was
+    built on asks about a new program, and that was left alone. The build there made the
+    `.deb` and then stopped at the AppImage, whose tool (linuxdeploy) did not run on that
+    machine. What was run instead is the same code from the checkout, on the checkout's Node,
+    as one server (`pnpm build`, `pnpm start`), on the commit before the six places that say
+    the version were changed. On an empty data folder the browser tests ran against it
+    (`pnpm e2e` with `E2E_BASE_URL` and `E2E_CONVEX_ENV_FILE`): 84 passed, 6 were skipped
+    (sharing is off) and 2 failed: the one that asks for the development server's person by
+    name, which cannot pass here, and the one about a document's pictures, the same that
+    missed in 0.0.2's run, which passed again when its file was run again. The shell
+    (`src-tauri/`), the server's start (`server/`) and the package's build differ from 0.0.2
+    in the version only.
+  - **0.0.3 on data of 0.0.2:** on a copy of the data folder an installed 0.0.2 runs on (seven
+    tiles; the one sheet among them was empty), that server pushed its functions, and a
+    script opened every tile in Chrome without a window and none showed an error. The script
+    typed three numbers and their sum into the sheet, put a row in above them with the keys
+    and took it out again: the cells stood one row lower and then as before, each time also
+    after the page was loaded again. The browser tests about comments and a sheet wrote to
+    the copy and passed (6 of 6), and every tile opened again after them.
 - **Built, not run:** the workflow made the installers of both releases (0.0.1 and 0.0.2: the
   `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without an
   error each time. Nobody has started the macOS and Windows installers or the AppImage yet.
