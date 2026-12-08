@@ -37,8 +37,8 @@ function read({ name, text }: FileText): KindFile | null {
 		({ title, records } = parseSheetFile(file));
 	} else {
 		const delimiter = name.toLowerCase().endsWith('.tsv') ? '\t' : delimiterOf(text);
-		// A byte order mark is not part of the first field.
-		const rows = parseDelimited(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text, delimiter);
+		// The engine leaves out a byte order mark in front of the text.
+		const rows = parseDelimited(text, delimiter);
 		if (rows.length > MAX_ROWS || rows.some((row) => row.length > MAX_COLS)) {
 			throw new ArtifactError(
 				'artifact_too_large',

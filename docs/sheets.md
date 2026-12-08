@@ -9,8 +9,10 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   only the sheet's Svelte files import the root. The controls are this app's own files on the
   design system's parts (`toolbar.svelte`, `kind-tools.svelte`, `formula-bar.svelte`),
   working on the engine's `Editor`. The grid takes its ground, ink, lines, selection and the
-  colours of a graph that rises or falls from the theme (`--ks-*`, set in `view.svelte`), so it follows the
-  app's appearance; its words are this app's messages. Three things at the seam are this
+  colours of a graph that rises or falls from the theme (`--ks-*`, set in `grid.svelte`), so it
+  follows the app's appearance; with the system's forced colours on (a contrast theme) the
+  engine draws in the system's colours and these values do not apply. Its words are this app's
+  messages. Three things at the seam are this
   app's: the name a sheet file carries (`file.ts`), its error class (`errors.ts`: what the
   engine refuses as a `SheetError` leaves the kind as an `ArtifactError`; without it an agent
   would be told `internal`), and the reader's language (the editor is given the app's, not the
@@ -44,7 +46,9 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   (`kind-tools.svelte`). A new dropdown offers the values the selected cells hold, and its
   options are typed into the field beside the menu, separated by commas. A new graph draws the
   numbers to the left of its cell; its range is its entry, so the entry bar shows
-  `=SPARKLINE(B2:B5)`, and that typed into a plain cell makes a graph. A graph with the
+  `=SPARKLINE(B2:B5)`, and that typed into a plain cell makes a graph. A graph that has no
+  range yet (no numbers stood to its left) has an empty entry, and a range typed there is its
+  range, with the function around it or without. A graph with the
   engine's `trend` setting is drawn in the theme's green when it rises and its red when it
   falls; only a sheet file sets `trend` here, neither the menu nor the entry. A kind never
   changes what a cell holds: a formula, CSV, a card that reads a table and an agent get the
@@ -74,7 +78,9 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   format, decimals, kind of cell), the entry bar and the grid (the engine's `Grid`; only the
   rows and columns in view are drawn). Selection by pointer and arrows, typing, Enter and Tab, Delete, copy, cut and paste
   (within the sheet formulas move along; from elsewhere as tab-separated text), undo and redo,
-  column widths by dragging. A press on a row's number or a column's letter selects the whole
+  column widths by dragging. Plain words longer than their cell run on over the empty cells to
+  its right and end at the next cell that shows something; a cell of a kind stays in its cell.
+  A press on a row's number or a column's letter selects the whole
   row or column (Shift Space and Ctrl Space do it from the keys); with whole rows or columns
   selected, Ctrl Alt = (⌘ ⌥ = on a Mac) puts as many in before them and Ctrl Alt − takes them
   out, each one undo step, and every formula keeps pointing at its cells. The engine reads the
@@ -136,4 +142,4 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   of cells for agents. Not tried: two people putting rows in at the same moment (the
   library's own tests have it), the row keys on a Mac, and the row keys on Windows with a
   keyboard on which Ctrl Alt gives a third character (AltGr; on a German one „~“ for +): the
-  engine may not know the key there.
+  engine may not know the key there. A contrast theme was not looked at in this app either.
