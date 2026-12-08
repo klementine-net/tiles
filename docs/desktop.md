@@ -202,7 +202,8 @@ run started by hand keeps them on the run.
     passed when its file was run again. The window itself was not started for 0.0.2:
     `src-tauri/` differs from 0.0.1 in the version only.
   - **0.0.2 on data of 0.0.1:** on a copy of a data folder that 0.0.1 had filled (seven tiles:
-    decks, a board, a sheet, a page and two empty ones; no document and no filled dashboard),
+    a document, a board, a sheet, a page, two decks, one of them empty, and an empty dashboard;
+    no filled dashboard),
     the package pushed its functions, a script opened every tile in Chrome without a window and
     none showed an error, and the browser tests about comments, a sheet, a kanban and „Copy
     prompt“ wrote to it and passed.
