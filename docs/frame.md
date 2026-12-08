@@ -94,7 +94,8 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   folder in place to the twelve tiles changed last in it (`rail-tile-list.svelte`). A tile's
   row (`rail-tile.svelte`) has the tile menu: its ⋯ key always shows on the open tile and on
   the others while pointed at or focused; a right-click on the row opens the same menu, and a
-  double click renames. A name too long for the rail is whole in a hint, only then
+  double click renames. The key lies over the row's end: a name has the row's whole width, and
+  only while the key shows does it make room for it and is cut off there. A name too long for the rail is whole in a hint, only then
   (`full-name-hint.svelte`; a tab's name too). Which
   folders stand open is kept per device, like the rail's width. Its edge sets its width
   (drag, or the arrow keys on the focused edge; double-click resets); ⌘\ or its key hides it, and

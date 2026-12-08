@@ -15,9 +15,10 @@
 	 * One tile in the rail: its glyph and name, the way to it. Its ⋯ key opens the tile menu
 	 * (always there on the tile that is open, on the others while pointed at or focused), a
 	 * right-click anywhere on the row opens the same menu, and a double click on the name renames
-	 * it. A name too long for the rail is whole in a hint. `filed`: the row can be dragged onto
-	 * a folder or the Trash, like a row of a list, and it says where the tile is filed (a pinned
-	 * tile's row does not know, and its menu reads it when it opens).
+	 * it. The key lies over the row's end: the name has the row's whole width and makes room for
+	 * the key only while it shows. A name too long for the rail is whole in a hint. `filed`: the
+	 * row can be dragged onto a folder or the Trash, like a row of a list, and it says where the
+	 * tile is filed (a pinned tile's row does not know, and its menu reads it when it opens).
 	 */
 	let {
 		tile,
@@ -75,11 +76,12 @@
 <TileRename tile={actions} returnFocus={() => key} />
 
 <style>
-	/* The row is the rail's place (nav-item): its link takes the room, the ⋯ key sits at its
-	   end, as a folder's row has its key at its start. */
-	.rail-tile {
+	/* The row is the rail's place (nav-item): its link is the whole row, and the ⋯ key lies over
+	   its end. The rail gives every place its own padding; this row has none, and says so with
+	   all of its classes, or the rail's rule wins and the name's room ends 10px early. */
+	.nav-item.sub.rail-tile {
+		position: relative;
 		padding: 0;
-		gap: 0;
 	}
 	.rail-tile:has(a[aria-current='page']),
 	.rail-tile[data-state='open'] {
@@ -96,7 +98,7 @@
 		align-items: center;
 		gap: 10px;
 		height: 100%;
-		padding: 0 4px 0 10px;
+		padding: 0 10px;
 		color: inherit;
 		text-decoration: none;
 	}
@@ -105,19 +107,34 @@
 		outline-offset: -2px;
 		border-radius: 10px;
 	}
-	/* The ⋯ key: on the open tile, and on another while it is pointed at, focused, or its menu
-	   is open. Hidden, it keeps its room, so the name never shifts under the pointer. */
+	/* The ⋯ key: on the open tile, and on another while it is pointed at, focused, or one of its
+	   menus is open (the key's, or the row's right-click menu). Hidden, it takes no room and no
+	   press: the name runs to the row's end, and a press there is a press on the link. */
 	.rail-tile :global(.more) {
-		flex: none;
+		position: absolute;
+		top: 3px;
+		right: 3px;
 		width: 24px;
 		height: 24px;
-		margin-right: 3px;
 		opacity: 0;
+		pointer-events: none;
 	}
 	.rail-tile:hover :global(.more),
 	.rail-tile:focus-within :global(.more),
 	.rail-tile:has(a[aria-current='page']) :global(.more),
+	.rail-tile[data-state='open'] :global(.more),
 	.rail-tile :global(.more[data-state='open']) {
 		opacity: 1;
+		pointer-events: auto;
+	}
+	/* Only while the key shows does the name give it room (the key's 24px, 3px to the row's
+	   end and 4px before it), and is cut off there. It starts where it started, so it never
+	   moves under the pointer. */
+	.rail-tile:hover a,
+	.rail-tile:focus-within a,
+	.rail-tile a[aria-current='page'],
+	.rail-tile[data-state='open'] a,
+	.rail-tile:has(:global(.more[data-state='open'])) a {
+		padding-right: 31px;
 	}
 </style>

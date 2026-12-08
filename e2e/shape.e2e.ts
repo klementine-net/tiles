@@ -13,7 +13,8 @@ import {
 /*
  * A screen's shape beyond the document (format.e2e.ts): a board's tools are a flat row above
  * its canvas, with nothing floating over it; a project and the Trash begin with their name
- * and have the slim bar at the foot, like every tile; Home's greeting holds its room.
+ * and have the slim bar at the foot, like every tile; Home's greeting holds its room; a
+ * tile's row in the rail gives its name the whole row.
  */
 
 failOnPageErrors();
@@ -216,4 +217,66 @@ test('Home’s greeting keeps its room: whatever the line, the language and the 
 	expect(await heading.evaluate((h1) => (h1 as HTMLElement).innerText)).toBe(
 		'The best ideas\ncome after lunch'
 	);
+});
+
+test('a tile’s row in the rail: its name has the whole row, and makes room for the ⋯ key only while the key shows', async ({
+	page
+}) => {
+	const title = name('A name far too long for the rail to hold in one row');
+	await startTile(page, 'document', title);
+	const link = rail(page).getByRole('link', { name: title });
+	const key = rail(page).getByRole('button', { name: `Actions for ${title}` });
+	/** How far before the row's end the name's room ends, and whether the name is cut off. */
+	const room = () =>
+		link.evaluate((a) => {
+			const words = a.querySelector<HTMLElement>('[data-name]')!;
+			const row = a.closest('.rail-tile')!.getBoundingClientRect();
+			return {
+				before: Math.round(row.right - words.getBoundingClientRect().right),
+				cut: words.scrollWidth > words.clientWidth
+			};
+		});
+	/** The key's own room: its 24px, 3px to the row's end and 4px before it. */
+	const kept = 31;
+	const away = () => page.mouse.move(700, 400);
+
+	// The open tile, not pointed at: its key shows, and the name is cut off before it.
+	await away();
+	await expect(key).toHaveCSS('opacity', '1');
+	expect(await room()).toEqual({ before: kept, cut: true });
+
+	// Another page is open and the row is not pointed at: no key, and the name runs to the
+	// row's end, as far as the row's own edge lets it.
+	await home(page);
+	await away();
+	await expect(key).toHaveCSS('opacity', '0');
+	expect(await room()).toEqual({ before: 10, cut: true });
+
+	// Pointed at: the key shows over the row's end, and the name has made room for it. It
+	// begins where it began.
+	const began = (await link.locator('[data-name]').boundingBox())!.x;
+	await link.hover();
+	await expect(key).toHaveCSS('opacity', '1');
+	expect(await room()).toEqual({ before: kept, cut: true });
+	expect((await link.locator('[data-name]').boundingBox())!.x).toBe(began);
+	const words = (await link.locator('[data-name]').boundingBox())!;
+	expect(words.x + words.width).toBeLessThanOrEqual((await key.boundingBox())!.x);
+
+	// The key under the pointer opens the tile menu. With the pointer in the menu the key and
+	// its room stay, and so they do under the row's right-click menu: the name does not move
+	// while a menu of its row is open.
+	const rename = page.getByRole('menuitem', { name: 'Rename' });
+	for (const open of [() => key.click(), () => link.click({ button: 'right' })]) {
+		await open();
+		await rename.hover();
+		await expect(key).toHaveCSS('opacity', '1');
+		expect(await room()).toEqual({ before: kept, cut: true });
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+	}
+
+	await link.click();
+	await page.waitForURL(/\/a\//);
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
 });

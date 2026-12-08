@@ -82,7 +82,9 @@ you work on, then this.
   pinned tiles and the workspace's tiles scrolling by themselves (the way to All tiles, the
   folders, each opening in place, then the tiles filed in none), the Trash, and the account
   initial with the appearance key at the foot. A tile's row has the tile menu: its ⋯ key
-  always shows on the open tile, on the others while pointed at or focused; a right-click
+  always shows on the open tile, on the others while pointed at or focused, and it lies over
+  the row's end (the name has the row's whole width and makes room only while the key shows,
+  never a place kept for a hidden key); a right-click
   opens the same menu, a double click renames, and a name cut off is whole in a hint (only
   then; a tab's name too). A folder is a `project` in the data and in
   addresses; only the word on the screen is „folder“. Columns scroll themselves. A tile's
