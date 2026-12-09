@@ -35,11 +35,13 @@
 	} from '@klementine/svelte-sheet';
 	import ToolHint from '../../components/tool-hint.svelte';
 	import KindTools from './kind-tools.svelte';
+	import RowsTools from './rows-tools.svelte';
 
 	/**
 	 * The sheet's tools: undo and redo, then how the selected cells are shown (bold, italic,
 	 * alignment, number format, decimal places), then which kind of cell they are
-	 * (`kind-tools.svelte`). Each acts on the whole selection and reads its state from the
+	 * (`kind-tools.svelte`), then the menu that puts rows and columns in and takes them out
+	 * (`rows-tools.svelte`). Each acts on the whole selection and reads its state from the
 	 * selected cell. A press on a tool leaves the keys with the grid (the view around this keeps
 	 * the press from taking the focus); after a menu closes or a field is left, `onleave` hands
 	 * them back.
@@ -218,6 +220,8 @@
 		</ToolHint>
 		<ToolbarSeparator />
 		<KindTools {editor} {onleave} />
+		<ToolbarSeparator />
+		<RowsTools {editor} {onleave} />
 		<ToolbarSeparator />
 		<!-- a comment on the selected cells -->
 		<ToolHint label={m.action_add_note()}>

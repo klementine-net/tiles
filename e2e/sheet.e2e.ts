@@ -125,3 +125,71 @@ test('a sheet: formulas work out, the bar shows what was typed, tools act on the
 	await trashFromPage(page, title);
 	await deleteForGood(page, title);
 });
+
+test('a sheet: rows and columns are put in and taken out from the tools’ menu', async ({
+	page
+}) => {
+	const title = name('Rows');
+	await startTile(page, 'sheet', title);
+	const tools = page.getByRole('toolbar', { name: 'Format' });
+	const selected = page.getByRole('status', { name: 'Selected cells' });
+	const menu = tools.getByRole('button', { name: 'Rows and columns' });
+
+	// Three words down column A.
+	await content.sheet.write(page, 'one');
+	await page.keyboard.type('two');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('three');
+	await page.keyboard.press('Enter');
+
+	// On „two“, one cell: a row above it moves it and what is under it down, and the keys
+	// are with the grid again, on the new row.
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('ArrowUp');
+	await expect(selected).toHaveText('A2');
+	await menu.click();
+	await page.getByRole('menuitem', { name: 'Insert row above' }).click();
+	await expect(cell(page, 1, 1)).toHaveText('one');
+	await expect(cell(page, 2, 1)).toHaveCount(0);
+	await expect(cell(page, 3, 1)).toHaveText('two');
+	await expect(cell(page, 4, 1)).toHaveText('three');
+	await page.keyboard.type('new');
+	await page.keyboard.press('Enter');
+	await expect(cell(page, 2, 1)).toHaveText('new');
+
+	// Two columns selected: the menu says how many come in, and Undo takes them back as one step.
+	await page.keyboard.press('Shift+ArrowRight');
+	await expect(selected).toHaveText('A3:B3');
+	await menu.click();
+	await page.getByRole('menuitem', { name: 'Insert 2 columns left' }).click();
+	await expect(cell(page, 3, 3)).toHaveText('two');
+	await expect(cell(page, 3, 1)).toHaveCount(0);
+	await tools.getByRole('button', { name: 'Undo' }).click();
+	await expect(cell(page, 3, 1)).toHaveText('two');
+
+	// Whole columns selected: the menu offers the columns' steps only.
+	await page.keyboard.press('Control+Space');
+	await expect(selected).toHaveText('A:B');
+	await menu.click();
+	await expect(page.getByRole('menuitem', { name: 'Delete 2 columns' })).toBeEnabled();
+	await expect(page.getByRole('menuitem', { name: 'Delete row' })).toBeDisabled();
+	await expect(page.getByRole('menuitem', { name: 'Insert row above' })).toBeDisabled();
+	await page.keyboard.press('Escape');
+
+	// A row taken out: what stood under it comes up.
+	await page.keyboard.press('Escape');
+	await menu.click();
+	await page.getByRole('menuitem', { name: 'Delete row' }).click();
+	await expect(cell(page, 3, 1)).toHaveText('three');
+	await expect(cell(page, 4, 1)).toHaveCount(0);
+
+	// Kept: after a reload the rows stand as they were left.
+	await saved(page);
+	await page.reload();
+	await expect(cell(page, 1, 1)).toHaveText('one');
+	await expect(cell(page, 2, 1)).toHaveText('new');
+	await expect(cell(page, 3, 1)).toHaveText('three');
+
+	await trashFromPage(page, title);
+	await deleteForGood(page, title);
+});

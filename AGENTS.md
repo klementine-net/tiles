@@ -38,7 +38,8 @@ you work on, then this.
   kind's file reader, table, sync rules, the agent's tools, a node test) imports
   `@klementine/svelte-sheet/core`, never the root. The engine brings the grid and its kinds of
   cells (checkbox, dropdown, small graph) and no other controls: the toolbar, the menu that
-  sets a cell's kind and the entry bar are this app's files in `src/lib/kinds/sheet/`. The
+  sets a cell's kind, the menu for rows and columns and the entry bar are this app's files in
+  `src/lib/kinds/sheet/`. The
   engine refuses with its own error class: every way into the kind (a tool, a file being
   opened, a table read) runs its work through `asArtifactErrors` (`errors.ts`), or an agent is
   told `internal`; its map names this app's code for each of the engine's, so a new code in

@@ -85,10 +85,13 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
   selected, Ctrl Alt = (⌘ ⌥ = on a Mac) puts as many in before them and Ctrl Alt − takes them
   out, each one undo step, and every formula keeps pointing at its cells. The engine reads the
   character the key gives, and takes + for = (on a keyboard where = needs Shift, Ctrl Alt + is
-  the same key). These keys are
-  the only way to do it here so far: there is no menu and no key in the tools. When there is no
-  room (the sheet's last rows hold something) the key does nothing and a toast says why
-  (`sheet_full`). A right-click selects what it landed on; the menu is still the browser's.
+  the same key). The tools have a menu for the same (`rows-tools.svelte`, „Rows and columns“):
+  a row above or below the selection, a column left or right of it, as many as the selection
+  has, and its rows or its columns taken out. The menu needs no whole row or column: one cell
+  stands for its row and its column. With whole rows selected it offers the rows' steps only,
+  with whole columns the columns'. When there is no
+  room (the sheet's last rows hold something) the key or the menu does nothing and a toast says
+  why (`sheet_full`). A right-click selects what it landed on; the menu is still the browser's.
   One entry field sits on the selected cell and holds the focus the
   whole time: text that arrives in it opens the cell, so typing works with input methods and
   dictation too, and a press on a tool leaves the keys with the grid. An entry still being
@@ -135,8 +138,8 @@ A sheet is a spreadsheet with formulas, kept cell by cell. `src/lib/kinds/sheet/
 - **Known edges:** a person's undo puts a cell back as it was, also over a change an agent made
   to that cell since (last write wins). Opening a cell and closing it unchanged writes nothing.
   Touch screens are untested. Working out 5000 formula cells takes about 40 ms.
-- **Not built:** a menu or a key in the tools for rows and columns (the keys are the only
-  way), moving a row or a column from the screen, rows and columns from an agent, a card's or a
+- **Not built:** a right-click menu on the cells (rows and columns are in the tools' menu and
+  on the keys), moving a row or a column from the screen, rows and columns from an agent, a card's or a
   chart's range that follows its cells (it names places: a row put in above it moves the table
   under it), dates, sorting and filtering, fill-down, formulas in the reader's language, kinds
   of cells for agents. Not tried: two people putting rows in at the same moment (the
