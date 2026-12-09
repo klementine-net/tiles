@@ -234,8 +234,10 @@ after 0.0.4. Whoever would rather open an issue finds a form on GitHub
   (`src/routes/_lib/components/report-dialog.svelte`, around every page). Three things open
   it: its row in ⌘K, on any screen; its key in Settings, General, where it lies over Settings;
   and the same key on the page that says something failed, where the report also carries that
-  page's reference. Under its name a line says where a report goes. Then: what happened, in
-  the person's words (the one field that is needed; the caret is in it); an email address,
+  page's reference. Under its name a line says where a report goes, and above its keys a line
+  says what is done with it (the site's privacy page says nothing about reports: what happens
+  to one is said where it is written, here and under the form on klementine.net/support).
+  Then: what happened, in the person's words (the one field that is needed; the caret is in it); an email address,
   for whoever wants an answer; the report, whole, with its Copy key (a long one scrolls in its
   own room, so the key to send stays near); and Cancel and „Send report“. The report is made
   anew at each opening, so it names the kind of screen it was asked on. Escape, a press

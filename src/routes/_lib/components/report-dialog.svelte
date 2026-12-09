@@ -21,7 +21,7 @@
 	/**
 	 * „Report a problem“, as a dialog over whatever is open: what happened, in the person's
 	 * words; an address to answer, if they want an answer; the report the app made, shown whole
-	 * before anything leaves; and „Send report“. Its state and its sending are `problem`'s
+	 * before anything leaves; what the makers do with it; and „Send report“. Its state and its sending are `problem`'s
 	 * (`report.svelte.ts`), which also opens it (`problem.ask()`); this draws them. Mount it
 	 * once, around every page.
 	 *
@@ -128,6 +128,8 @@
 						{/if}
 					</div>
 				{/if}
+				<!-- what is done with it: said beside the key that sends it, as the site's form says it -->
+				<p class="text-caption text-cream-ink-2">{m.report_kept()}</p>
 				<DialogFooter>
 					<DialogClose>
 						{#snippet child({ props })}

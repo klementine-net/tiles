@@ -617,6 +617,7 @@
 	"report_email": "Deine E-Mail-Adresse, wenn du eine Antwort möchtest",
 	"report_send": "Meldung senden",
 	"report_note": "Sie geht als E-Mail an die Macher von Tiles, über klementine.net. Sonst wird nichts gesendet.",
+	"report_kept": "Die Macher von Tiles nutzen sie nur, um dem Problem nachzugehen und dir zu antworten, und löschen sie, wenn die Sache erledigt ist.",
 	"report_sent": "Danke, deine Meldung ist unterwegs.",
 	"report_sent_answer": "Wir antworten dir per E-Mail.",
 	"trash_more": "Das sind die {count}, die zuletzt hier gelandet sind. Ältere sind auch noch da: Sie gehen von selbst oder mit „Papierkorb leeren“.",

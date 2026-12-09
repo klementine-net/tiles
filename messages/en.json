@@ -617,6 +617,7 @@
 	"report_email": "Your email, if you want an answer",
 	"report_send": "Send report",
 	"report_note": "It goes to the makers of Tiles as an email, through klementine.net. Nothing else is sent.",
+	"report_kept": "The makers of Tiles use it only to look into the problem and to answer you, and delete it once that’s settled.",
 	"report_sent": "Thanks, your report is on its way.",
 	"report_sent_answer": "We’ll answer you by email.",
 	"trash_more": "These are the {count} moved here last. Older ones are here too: they go by themselves, or with Empty trash.",
