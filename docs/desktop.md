@@ -308,10 +308,12 @@ browser's download does.
   alone. `/Applications` has no link on its way.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Neither has been met:
-  nobody has opened a downloaded installer on a Mac or on Windows. The Mac's app carries no
-  signature at all, not an ad-hoc one either (`bundle.macOS.signingIdentity` is not set), and
-  Tauri's documentation says that a Mac with Apple silicon wants a signature on every app
-  from the internet, so a downloaded app may be refused there outright. Signing needs a paid
+  nobody has opened a downloaded installer on a Mac or on Windows. The build signs nothing
+  (`bundle.macOS.signingIdentity` is not set), and the Mac's app as a whole carries no
+  signature: the draft's file for Apple silicon has no `_CodeSignature` folder in it. What
+  its two programs carry by themselves was not read. Tauri's documentation says that a Mac
+  with Apple silicon wants a signature on every app from the internet, so a downloaded app
+  may be refused there outright; that has not been tried. Signing needs a paid
   developer account for each system. The app does not update itself: it says when a newer
   version is out (New versions, below), and the new version is a new download.
 
