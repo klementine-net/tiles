@@ -108,7 +108,8 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 ## ⌘K and search
 
 - **⌘K** (`quick-find.svelte`): empty, the tiles changed last, starting a tile of each kind
-  or a folder, and the places (Home, All tiles, the Trash, Settings); typed into, tiles by their title and by the words inside
+  or a folder, and the places (Home, All tiles, the Trash, Settings, the shortcuts, „Report a
+  problem“); typed into, tiles by their title and by the words inside
   them (with the words around the match), folders by name, the actions whose words match, and
   starting a tile with what was typed as its title. On a folder's page a new tile is filed
   there. First in the list, under its name, stands what can be done with the thing the screen
@@ -229,13 +230,20 @@ shows it whole, and sends it when the person presses „Send report“. This is 
 after 0.0.4. Whoever would rather open an issue finds a form on GitHub
 (`.github/ISSUE_TEMPLATE/bug.yml`); issues are public.
 
-- **Where.** Settings, General, „Report a problem“, and the same key on the page that says
-  something failed, where the report also carries that page's reference. Under the key a form
-  appears: what happened, in the person's words (the one field that is needed); the report,
-  whole, with its Copy key (a long one scrolls in its own room, so the key to send stays
-  near); an email address, for whoever wants an answer; and „Send report“, with a line that
-  says where it goes. Once it is sent, one line of thanks stands in the form's place, and the
-  key above makes the next report, which begins empty.
+- **Where.** One dialog over whatever is open, „Report a problem“
+  (`src/routes/_lib/components/report-dialog.svelte`, around every page). Three things open
+  it: its row in ⌘K, on any screen; its key in Settings, General, where it lies over Settings;
+  and the same key on the page that says something failed, where the report also carries that
+  page's reference. Under its name a line says where a report goes. Then: what happened, in
+  the person's words (the one field that is needed; the caret is in it); an email address,
+  for whoever wants an answer; the report, whole, with its Copy key (a long one scrolls in its
+  own room, so the key to send stays near); and Cancel and „Send report“. The report is made
+  anew at each opening, so it names the kind of screen it was asked on. Escape, a press
+  beside the dialog and Cancel close it and keep what was written for the next opening; while
+  a report is on its way it stays open. Once it is sent, one line of thanks stands in the
+  form's place with „Close“, and the next report begins empty. Back in a browser's history
+  closes Settings under the dialog and leaves the dialog, as under any dialog that lies over
+  Settings: Settings is an entry in the history and a dialog is none.
 - **How it is sent** (`src/lib/server/report.ts`). The page asks this app's own server
   (`POST /api/report`), and the server asks the site (`POST https://klementine.net/api/support`).
   A page of the app never talks to another host, and what an agent wrote into a page tile
@@ -294,13 +302,20 @@ after 0.0.4. Whoever would rather open an issue finds a form on GitHub
   each answer of the site comes to, that every code has its words in both languages, and that
   the app, the start page, the shell and the README name the same page. `tests/gate.test.ts`
   holds that a send from another site's page, or from a frame without an origin, is refused.
-  `e2e/frame.e2e.ts` presses the key in Settings on the development server (which answers
-  `off`), then with a desktop app's answer handed in, and presses „Send report“ with every
-  send answered inside the test: with nothing written, not sent (reading the report and the
-  page's address from the clipboard), too many at once, an answer nobody knows, an address
-  that is none, and sent; it also asks the server's route what it refuses before it sends
-  anything on. An agent looked at pictures of the form in Settings at a wide window (shown, a
-  field to put right, not sent, sent) and, in German with a long log, at a phone's width.
+  `e2e/frame.e2e.ts` opens the dialog from Settings on the development server (which answers
+  `off`), holds that a press and typing in it leave Settings open and that one Escape closes
+  it alone with what was written kept, opens it again with a desktop app's answer handed in,
+  and presses „Send report“ with every send answered inside the test: with nothing written,
+  not sent (reading the report and the page's address from the clipboard), too many at once,
+  an answer nobody knows, an address that is none, and sent; „Close“ then leaves Settings
+  open, and from ⌘K on another screen the next report begins empty and names that screen. It
+  reaches the page that says something failed by answering a page change's data with a
+  failure, and holds that the key there opens the dialog and the report carries the page's
+  reference. It also asks the server's route what it refuses before it sends anything on. An agent looked at
+  pictures of the dialog at a wide window (shown over Settings, a field to put right, not
+  sent, sent) and, in German with a long log, at a phone's width, where its two keys stack;
+  and held a send back in headless Chrome, where the dialog stayed open under Escape until
+  the answer came.
   `e2e/start-page.e2e.ts` opens the start page as a file in headless Chrome, with a stand-in
   for the shell: each key calls its command and hands nothing in, a refusal shows the address
   or the path, a stop with something to do has no keys, and a plain browser gets the address
@@ -318,8 +333,10 @@ after 0.0.4. Whoever would rather open an issue finds a form on GitHub
   build on three systems was of the shell that opened the form on GitHub), and its two keys
   were pressed in no window of the app, on any system: that the browser and the file manager
   then open was not tried, and neither was a browser started from an AppImage, which inherits
-  the settings its start script makes for GTK. The key on the page that says something failed
-  was not rendered (no test reaches that page), and no installed app has shown the form.
+  the settings its start script makes for GTK. No installed app has shown the dialog. In the
+  desktop window's page in headless Chrome (each tab a frame, as in the shell) the window's
+  Settings key and its Search key opened it inside the tab in front; in the shell's own window
+  it was not opened.
 
 ## Errors
 

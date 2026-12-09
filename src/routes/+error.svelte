@@ -15,8 +15,7 @@
 		EmptyTitle
 	} from '#lib/registry/ui/empty/index.js';
 	import Bar from '#lib/components/bar.svelte';
-	import ReportBlock from './_lib/components/report-block.svelte';
-	import { ProblemReport } from './_lib/report.svelte.js';
+	import { problem } from './_lib/report.svelte.js';
 
 	// Inside the window (the root layout still stands): an address that is nothing here, with the
 	// way back, or a failure on the way, with the reload. MECE on the status: 404, else.
@@ -30,8 +29,6 @@
 				: m.error_page_description()
 	);
 	const title = $derived(notFound ? m.error_not_found_title() : m.error_title());
-	// A failure can be reported from here, with its reference (docs/frame.md, Reporting a problem).
-	const report = new ProblemReport();
 </script>
 
 <svelte:head><title>{title} · {m.brand()}</title></svelte:head>
@@ -69,16 +66,13 @@
 				<Button variant="secondary" size="sm" onclick={() => location.reload()}
 					>{m.error_reload()}</Button
 				>
-				<Button
-					variant="quiet"
-					size="sm"
-					aria-busy={report.making || undefined}
-					onclick={() => report.make(page.error?.id)}>{m.report_problem()}</Button
+				<!-- a failure can be reported from here; the report then carries its reference
+				     (docs/frame.md, Reporting a problem) -->
+				<Button variant="quiet" size="sm" aria-haspopup="dialog" onclick={() => problem.ask()}
+					>{m.report_problem()}</Button
 				>
 			</EmptyContent>
 		</Empty>
-		<!-- the report, whole, before anything is sent (nothing until it was asked for) -->
-		<ReportBlock {report} />
 	{/if}
 </div>
 {#if page.data.viewer?.kind !== 'signed-out'}

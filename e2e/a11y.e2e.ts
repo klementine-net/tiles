@@ -120,6 +120,14 @@ for (const theme of ['light', 'dark'] as const) {
 			await settings.getByRole('button', { name: section, exact: true }).click();
 			expect(await findings(page), `Settings, ${section}`).toEqual([]);
 		}
+		// „Report a problem“, the dialog over Settings (nothing is sent: it is only opened).
+		await settings.getByRole('button', { name: 'General', exact: true }).click();
+		await settings.getByRole('button', { name: 'Report a problem' }).click();
+		const report = page.getByRole('dialog', { name: 'Report a problem' });
+		await expect(report.locator('code').first()).toBeVisible();
+		expect(await findings(page), 'Report a problem').toEqual([]);
+		await page.keyboard.press('Escape');
+		await expect(report).toBeHidden();
 		await page.keyboard.press('Escape');
 		await expect(settings).toBeHidden();
 

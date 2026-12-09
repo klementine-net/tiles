@@ -267,7 +267,9 @@ you work on, then this.
   `tests/report.test.ts` holds letter for letter: change it only together with the site's
   tests, and the site only ever accepts more. Every answer this app does not know is one case,
   „not sent“. No test sends a report: one that presses Send answers it itself, and the server's
-  route is only asked what it refuses before it sends anything on.
+  route is only asked what it refuses before it sends anything on. There is one dialog for it
+  (`src/routes/_lib/components/report-dialog.svelte`, around every page): whatever offers a
+  report opens it with `problem.ask()` (`report.svelte.ts`), never with a form of its own.
 - Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with
   `pnpm exec wrangler deploy --dry-run` (CI runs all of them). `pnpm test:database` runs a
   card's query against a real Postgres (Docker; CI too): a change to `src/lib/queries/` runs it,

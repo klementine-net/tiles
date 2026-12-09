@@ -11,6 +11,7 @@
 	import GearSix from 'phosphor-svelte/lib/GearSix';
 	import House from 'phosphor-svelte/lib/House';
 	import Keyboard from 'phosphor-svelte/lib/Keyboard';
+	import Lifebuoy from 'phosphor-svelte/lib/Lifebuoy';
 	import SquaresFour from 'phosphor-svelte/lib/SquaresFour';
 	import Trash from 'phosphor-svelte/lib/Trash';
 	import UploadSimple from 'phosphor-svelte/lib/UploadSimple';
@@ -42,13 +43,15 @@
 	import type { RegisterableHotkey } from '@tanstack/svelte-hotkeys';
 	import { ariaKeys, keyCaps } from '#lib/shell/key-caps.js';
 	import { overlays } from '../overlays.svelte.js';
+	import { problem } from '../report.svelte.js';
 	import { openSettings } from '../settings.js';
 	import { chooseFile, importErrorText, importTile } from '../import-tile.js';
 	import { startTile } from '../start-tile.js';
 
 	/**
 	 * Quick find (⌘K): one field to reach anything. Empty, it offers the tiles changed last,
-	 * starting a new one, and the places (Home, Trash, Settings, the shortcuts). Typed into, it
+	 * starting a new one, and the places (Home, Trash, Settings, the shortcuts, a report of a
+	 * problem). Typed into, it
 	 * finds tiles by their title and by the words inside them (search.find), projects by name,
 	 * the actions whose words match, and starts a tile with what was typed as its title (or,
 	 * with „Import a file“, from a file). Opened
@@ -302,6 +305,12 @@
 			icon: Keyboard,
 			keys: '?',
 			run: () => handOff(() => (overlays.shortcuts = true))
+		},
+		{
+			id: 'go-report',
+			label: m.report_problem(),
+			icon: Lifebuoy,
+			run: () => handOff(() => problem.ask())
 		}
 	]);
 	const newProject: Action = {

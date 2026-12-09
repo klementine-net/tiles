@@ -10,6 +10,7 @@
 	import { startWelcome } from '../welcome.js';
 	import DesktopWindow from '../../desktop/_lib/desktop-window.svelte';
 	import AppWindow from './app-window.svelte';
+	import ReportDialog from './report-dialog.svelte';
 
 	/**
 	 * The app around every page of it: the live data, the account, the keys, and the window
@@ -75,3 +76,6 @@
 		>{@render children()}</AppWindow
 	>
 {/if}
+<!-- „Report a problem“ opens over whichever of the three it was asked from (⌘K, Settings, the
+     page that says something failed, which a signed-out person can meet too). -->
+<ReportDialog />

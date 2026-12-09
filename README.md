@@ -78,10 +78,11 @@ itself; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
 ## Report a problem
 
 A problem is reported at [klementine.net/support](https://klementine.net/support): it reaches
-the makers of Tiles as an email, and nobody else. In versions after 0.0.4, Settings, General,
-„Report a problem“ puts a report together (the version, the system, the app's last log
-lines), shows it whole, and sends it with what you write about the problem when you press
-„Send report“. Nothing of it leaves before that. Whoever would rather open an issue finds the
+the makers of Tiles as an email, and nobody else. In versions after 0.0.4, „Report a problem“
+(in ⌘K on any screen, and in Settings, General) opens a dialog in the app: you write what
+happened, it shows the report it put together (the version, the system, the app's last log
+lines) whole, and sends both when you press „Send report“. Nothing of it leaves before that.
+Whoever would rather open an issue finds the
 form [on GitHub](https://github.com/klementine-net/tiles/issues/new?template=bug.yml);
 issues are public. [docs/frame.md](docs/frame.md)
 

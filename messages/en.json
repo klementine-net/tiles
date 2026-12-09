@@ -609,7 +609,7 @@
 	"update_current": "This is the newest version.",
 	"update_mark": "New version",
 	"report_problem": "Report a problem",
-	"settings_report_body": "Tiles sends a report only when you send one yourself. It puts together what a report needs and shows it to you first.",
+	"settings_report_body": "Tell the makers of Tiles what went wrong. Nothing is sent before you send it, and you see all of it first.",
 	"report_read": "The report. It is sent as it stands here, so read it first.",
 	"report_where": "Copy the report above, open this page in your browser and paste it there.",
 	"report_what": "What happened",

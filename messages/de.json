@@ -609,7 +609,7 @@
 	"update_current": "Das ist die neueste Version.",
 	"update_mark": "Neue Version",
 	"report_problem": "Problem melden",
-	"settings_report_body": "Tiles sendet eine Meldung nur, wenn du selbst eine sendest. Es stellt zusammen, was eine Meldung braucht, und zeigt sie dir vorher.",
+	"settings_report_body": "Sag den Machern von Tiles, was nicht funktioniert hat. Nichts wird gesendet, bevor du es sendest, und du siehst vorher alles.",
 	"report_read": "Die Meldung. Sie wird so gesendet, wie sie hier steht: Lies sie vorher.",
 	"report_where": "Kopiere die Meldung oben, öffne diese Seite in deinem Browser und füge sie dort ein.",
 	"report_what": "Was ist passiert",

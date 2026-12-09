@@ -356,7 +356,7 @@ test('a copy nobody downloaded does not look for new versions', async ({ page })
 	await page.keyboard.press('Escape');
 });
 
-test('a problem is reported from Settings: the report is shown whole, and sent only on Send', async ({
+test('a problem is reported in a dialog, from Settings and from ⌘K: the report is shown whole, and sent only on Send', async ({
 	page,
 	context
 }) => {
@@ -385,20 +385,33 @@ test('a problem is reported from Settings: the report is shown whole, and sent o
 	await rail(page).getByRole('button', { name: 'Settings' }).click();
 	const settings = page.getByRole('dialog', { name: 'Settings' });
 	const key = settings.getByRole('button', { name: 'Report a problem' });
-	await expect(settings.getByTestId('report')).toHaveCount(0);
+	const report = page.getByRole('dialog', { name: 'Report a problem' });
+	await expect(report).toHaveCount(0);
 
-	// The development server is no desktop app's: it hands out no line of its log, and says so.
+	// The key opens the dialog over Settings, the caret in „What happened“. The development
+	// server is no desktop app's: it hands out no line of its log, and the report says so.
 	const answered = page.waitForResponse('**/api/report');
 	await key.click();
 	expect(await (await answered).json()).toEqual({ state: 'off' });
-	const report = settings.getByTestId('report');
+	const what = report.getByLabel('What happened');
+	await expect(what).toBeFocused();
 	await expect(report).toContainText(/Tiles \d+\.\d+\.\d+ \(\w+\), not the desktop app/);
 	await expect(report).toContainText('No log lines');
 	await expect(report).toContainText('Screen: /');
 
+	// It is a layer of its own: a press and typing in it leave Settings open under it, and one
+	// Escape closes it alone. What was written is there at the next opening.
+	await what.fill('Kept for later.');
+	await report.locator('code').first().click();
+	await page.keyboard.press('Escape');
+	await expect(report).toBeHidden();
+	await expect(settings).toBeVisible();
+
 	// A desktop app's server: its part is handed in, and the report carries it.
 	desktop = true;
 	await key.click();
+	await expect(what).toHaveValue('Kept for later.');
+	await what.fill('');
 	await expect(report).toContainText(/Tiles \d+\.\d+\.\d+ \(\w+\), the desktop app/);
 	await expect(report).toContainText('System: linux x64 6.8.0, Node v24.13.0');
 	await expect(report).toContainText('[start] open http://localhost:47610');
@@ -406,7 +419,6 @@ test('a problem is reported from Settings: the report is shown whole, and sent o
 
 	// Showing it sent nothing. Neither does Send with nothing written: the field says so.
 	const send = report.getByRole('button', { name: 'Send report' });
-	const what = report.getByLabel('What happened');
 	await send.click();
 	await expect(report.getByText('Say what happened first.')).toBeVisible();
 	await expect(what).toBeFocused();
@@ -455,13 +467,15 @@ test('a problem is reported from Settings: the report is shown whole, and sent o
 	await expect(email).toBeFocused();
 	await expect(what).toHaveValue('The board stayed empty.');
 
-	// Sent: what was shown, what was written and the address, as JSON; then one line of thanks.
+	// Sent: what was shown, what was written and the address, as JSON; then one line of thanks
+	// in the form's place.
 	await email.fill('someone@example.com');
 	answer = { status: 200, json: { sent: true } };
 	await send.click();
-	await expect(settings.getByRole('status')).toHaveText(
+	await expect(report.getByRole('status')).toHaveText(
 		'Thanks, your report is on its way. We’ll answer you by email.'
 	);
+	await expect(send).toHaveCount(0);
 	expect(sends).toHaveLength(5);
 	expect(sends[4].type).toContain('application/json');
 	expect(sends[4].body).toEqual({
@@ -472,11 +486,65 @@ test('a problem is reported from Settings: the report is shown whole, and sent o
 	// without an address none is sent along
 	expect(Object.keys(sends[0].body).sort()).toEqual(['report', 'what']);
 
-	// The key makes the next report, which begins empty.
-	await key.click();
+	// „Close“ leaves the dialog and not Settings.
+	await report.getByRole('button', { name: 'Close' }).click();
+	await expect(report).toBeHidden();
+	await expect(settings).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+
+	// From ⌘K, on any screen: the next report begins empty and names the screen it was asked on.
+	desktop = false;
+	await page.goto('/tiles');
+	await expect(page.getByRole('heading', { level: 1, name: 'All tiles' })).toBeVisible();
+	await expect(rail(page).getByRole('link', { name: 'All tiles' })).toBeVisible();
+	const find = await openFind(page);
+	await find.getByPlaceholder('Find a tile, a folder or an action').fill('report');
+	await find.getByRole('option', { name: 'Report a problem' }).click();
+	await expect(report).toContainText('Screen: /(member)/tiles');
 	await expect(what).toHaveValue('');
 	await expect(email).toHaveValue('');
-	await page.keyboard.press('Escape');
+	await report.getByRole('button', { name: 'Cancel' }).click();
+	await expect(report).toBeHidden();
+	expect(sends).toHaveLength(5);
+});
+
+test('the page that says something failed offers the report, which carries its reference', async ({
+	page
+}) => {
+	// Nothing leaves this test: the dialog is opened and closed, and a send would be answered here.
+	let sends = 0;
+	await page.route('**/api/report', (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		sends += 1;
+		return route.fulfill({ status: 200, json: { sent: true } });
+	});
+	await home(page);
+	// A page change whose data the server answers with a failure, as after a load that threw.
+	await page.route('**/tiles/__data.json*', (route) =>
+		route.fulfill({
+			json: {
+				type: 'data',
+				nodes: [
+					{ type: 'skip' },
+					{ type: 'error', status: 500, error: { message: 'Internal Error', id: 'abc12345' } },
+					null
+				]
+			}
+		})
+	);
+	await rail(page).getByRole('link', { name: 'All tiles' }).click();
+	const failed = page.getByRole('alert').filter({ hasText: 'Something went wrong' });
+	await expect(failed).toContainText('Reference: abc12345');
+
+	await failed.getByRole('button', { name: 'Report a problem' }).click();
+	const report = page.getByRole('dialog', { name: 'Report a problem' });
+	await expect(report.getByLabel('What happened')).toBeFocused();
+	await expect(report).toContainText('Screen: /(member)/tiles');
+	await expect(report).toContainText('Reference: abc12345');
+	await report.getByRole('button', { name: 'Cancel' }).click();
+	await expect(report).toBeHidden();
+	expect(sends).toBe(0);
 });
 
 test('the server reads a report only as JSON and with something written, before it sends', async ({

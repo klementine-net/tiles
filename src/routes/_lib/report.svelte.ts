@@ -21,13 +21,16 @@ export type ReportStatus =
 	| { is: 'sent'; answered: boolean };
 
 /**
- * A report of a problem, made when the person asks for one (Settings › General, the error
- * page): what this window knows and, from the desktop app's own server, its system and the last
- * lines of its log (`GET /api/report`). `text` is shown whole (`report-block.svelte`), and
- * nothing leaves before the person presses Send: then `text`, what they wrote and, if they gave
- * one, their address go to this app's server, which sends them on (`POST /api/report`).
+ * A report of a problem and its dialog (`report-dialog.svelte`), opened when the person asks for
+ * one (⌘K on any screen, Settings › General, the error page). The report is made on each
+ * opening: what this window knows and, from the desktop app's own server, its system and the
+ * last lines of its log (`GET /api/report`). `text` is shown whole, and nothing leaves before
+ * the person presses Send: then `text`, what they wrote and, if they gave one, their address go
+ * to this app's server, which sends them on (`POST /api/report`).
  */
 export class ProblemReport {
+	/** Whether its dialog is open. */
+	open = $state(false);
 	/** The report, once made; null before. */
 	text = $state<string | null>(null);
 	making = $state(false);
@@ -36,14 +39,30 @@ export class ProblemReport {
 	email = $state('');
 	status = $state<ReportStatus>({ is: 'idle' });
 
-	/** Makes the report anew. `reference` is the error page's, when it is made there. */
-	async make(reference?: string) {
+	/**
+	 * Opens the dialog and makes the report behind it. Call it from the press that asks for a
+	 * report: the dialog then opens within that press, so Back and Escape close it alone and
+	 * not the layer it was opened over.
+	 */
+	ask() {
+		this.open = true;
+		void this.make();
+	}
+
+	/** Closes the dialog. Not while a report is on its way: its answer would have no place. */
+	close() {
+		if (this.status.is !== 'sending') this.open = false;
+	}
+
+	/** Makes the report anew. On the page that says something failed it carries its reference. */
+	async make() {
 		if (this.making || this.status.is === 'sending') return;
 		this.making = true;
-		// Three cases: the server's two answers, or none (it did not answer, or not as it should).
+		// Three cases: the server's two answers, or none (it did not answer in time, or not as it
+		// should).
 		let server: ReportAnswer | null = null;
 		try {
-			const response = await fetch('/api/report');
+			const response = await fetch('/api/report', { signal: AbortSignal.timeout(5_000) });
 			if (response.ok) server = reportAnswer(await response.json());
 		} catch {
 			// The server did not answer: the report says so.
@@ -54,7 +73,7 @@ export class ProblemReport {
 			server,
 			window: navigator.userAgent,
 			screen: page.route.id,
-			reference,
+			reference: page.error?.id,
 			failures: windowFailures()
 		});
 		// A report that went is done: the next one begins empty. One not sent keeps its words.
@@ -97,6 +116,9 @@ export class ProblemReport {
 		this.status = statusOf(code);
 	}
 }
+
+/** The window's one report: whatever asks for one opens the same dialog (`problem.ask()`). */
+export const problem = new ProblemReport();
 
 /**
  * What a refusal means for the person, by its code (never by its words): a field to put right,
