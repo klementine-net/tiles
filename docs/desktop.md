@@ -297,9 +297,9 @@ browser's download does.
   did not come up there. The packages of 0.0.1 to 0.0.3 were not started.
 - **Started inside a build:** a build started by hand (no tag, so no release) installed and
   started what it had just made on the runner that made it: the `.deb` and the AppImage on
-  Linux, the installer on Windows and, while it was still built, the `.dmg` for an Intel Mac.
-  All four came up, by the same three things as above. The Apple silicon job of that build
-  did not begin: GitHub had no runner free for it.
+  Linux, the installer on Windows, the `.dmg` for Apple silicon and, while it was still
+  built, the one for an Intel Mac. All five came up, by the same three things as above. The
+  Apple silicon job began on its third start: twice GitHub had no runner free for it.
 - **A Mac's app in a folder reached through a link** does not find the files it carries: the
   window's framework refuses to say where the program is when its path has a link in it, the
   shell then looks where it was built, and the window says that Tiles couldn't start, without
@@ -307,7 +307,11 @@ browser's download does.
   which a Mac reaches through one (`/var`), and both `.dmg` failed there for that reason
   alone. `/Applications` has no link on its way.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
-  Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
+  Security the first time, and Windows shows SmartScreen's warning. Neither has been met:
+  nobody has opened a downloaded installer on a Mac or on Windows. The Mac's app carries no
+  signature at all, not an ad-hoc one either (`bundle.macOS.signingIdentity` is not set), and
+  Tauri's documentation says that a Mac with Apple silicon wants a signature on every app
+  from the internet, so a downloaded app may be refused there outright. Signing needs a paid
   developer account for each system. The app does not update itself: it says when a newer
   version is out (New versions, below), and the new version is a new download.
 
