@@ -4,7 +4,7 @@ import { tv } from '#lib/utils.js';
 /*
  * Sizes shared by Avatar and AvatarGroupCount. Each writes --avatar-size, which the group
  * reads for its overlap and cut-out, so a group can never disagree with its avatars.
- * Initials are 600 in the system's type: caption at 24, label at 32/36 (the header's „SL“),
+ * Initials are 600 in the system's type: caption at 24, label at 32/36 (the header's „AL“),
  * title at 48.
  */
 export const avatarSizeVariants = tv({
