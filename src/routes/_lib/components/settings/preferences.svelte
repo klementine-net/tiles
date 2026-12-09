@@ -219,10 +219,8 @@
 			onclick={() => report.make()}>{m.report_problem()}</Button
 		>
 	</Field>
-	{#if report.text !== null}
-		<!-- the report, whole, before anything is copied -->
-		<ReportBlock text={report.text} />
-	{/if}
+	<!-- the report, whole, before anything is sent (nothing until it was asked for) -->
+	<ReportBlock {report} />
 	{#if updates.offered}
 		<!-- only a copy somebody downloaded looks for new versions; the person may turn it off -->
 		<FieldSeparator />

@@ -77,10 +77,8 @@
 				>
 			</EmptyContent>
 		</Empty>
-		{#if report.text !== null}
-			<!-- the report, whole, before anything is copied -->
-			<ReportBlock text={report.text} />
-		{/if}
+		<!-- the report, whole, before anything is sent (nothing until it was asked for) -->
+		<ReportBlock {report} />
 	{/if}
 </div>
 {#if page.data.viewer?.kind !== 'signed-out'}

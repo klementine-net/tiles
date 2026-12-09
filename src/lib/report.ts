@@ -1,15 +1,35 @@
 /*
- * A report of a problem, as a person posts it (docs/frame.md, Reporting a problem). The app sends
- * nothing: it puts the report together, shows it whole, and the person copies it into the form on
- * GitHub. Plain code: the server, the page and a node test use it. The report is in English
- * whatever language the app speaks, because it is read by whoever answers the issue.
+ * A report of a problem, as a person sends it (docs/frame.md, Reporting a problem). The app sends
+ * nothing by itself: it puts the report together and shows it whole, and when the person presses
+ * Send, this app's own server sends it with what they wrote (src/lib/server/report.ts). Plain
+ * code: the server, the page and a node test use it. The report is in English whatever language
+ * the app speaks, because it is read by whoever looks into the problem.
  */
 
 /**
- * The form a problem is reported in. It is written here and nowhere else in the app's pages
- * (the desktop app's start page carries a copy: tests/report.test.ts holds the two together).
+ * The page a problem is reported on where the app cannot send one itself: after a start that
+ * failed, or when a send did not go through. It is written here and nowhere else in the app's
+ * pages (the desktop app's start page and its shell carry a copy: tests/report.test.ts holds the
+ * three together).
  */
-export const REPORT_PAGE = 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml';
+export const REPORT_PAGE = 'https://klementine.net/support';
+
+/** The page with this app and its version named, so the form there begins filled in. */
+export const reportPage = (version: string): string =>
+	`${REPORT_PAGE}?product=tiles&version=${encodeURIComponent(version)}`;
+
+/** Where this app's server sends a report (`sendReport`, src/lib/server/report.ts). */
+export const REPORT_ADDRESS = 'https://klementine.net/api/support';
+
+/**
+ * The longest report. What is shown is what is sent, so the report is made to fit here
+ * (`reportText`), not cut on the way. The address above takes more than this and never less.
+ */
+export const REPORT_MAX = 60_000;
+/** How long what the person writes about the problem may be. */
+export const WHAT_MAX = 4000;
+/** How much of a report the failures of the window may take, so the server's lines keep room. */
+const WINDOW_ROOM = 20_000;
 
 /**
  * What the server answers, one of two:
@@ -141,7 +161,26 @@ export type ReportParts = {
 	failures: readonly string[];
 };
 
-/** The report, whole: every line of it is shown to the person before anything is copied. */
+/** How many characters `lines` take in a report, each with the line break before it. */
+const sizeOf = (lines: readonly string[]) => lines.reduce((sum, line) => sum + line.length + 1, 0);
+
+/**
+ * The newest of `lines` that fit into `room` characters; when some do not, a first line says
+ * how many were left out, so nobody reads the rest as the whole.
+ */
+function newest(lines: readonly string[], room: number): string[] {
+	if (sizeOf(lines) <= room) return [...lines];
+	// The line that says so is counted too: it is never longer than this.
+	let left = room - '(999999 earlier lines left out)'.length - 1;
+	let from = lines.length;
+	while (from > 0 && lines[from - 1].length + 1 <= left) left -= lines[--from].length + 1;
+	return [`(${from} earlier ${from === 1 ? 'line' : 'lines'} left out)`, ...lines.slice(from)];
+}
+
+/**
+ * The report, whole and never longer than `REPORT_MAX`: every line of it is shown to the person
+ * before anything is sent, and what is sent is this text.
+ */
 export function reportText(parts: ReportParts): string {
 	const { server } = parts;
 	const runs =
@@ -150,17 +189,20 @@ export function reportText(parts: ReportParts): string {
 			: server.state === 'desktop'
 				? 'the desktop app'
 				: 'not the desktop app (a checkout or a host)';
-	const out = [`Tiles ${parts.version} (${parts.commit}), ${runs}`];
-	if (server?.state === 'desktop' && server.system) out.push(`System: ${server.system}`);
+	const out = [cut(`Tiles ${parts.version} (${parts.commit}), ${runs}`)];
+	if (server?.state === 'desktop' && server.system) out.push(cut(`System: ${server.system}`));
 	out.push(`Window: ${cut(parts.window)}`);
-	if (parts.screen) out.push(`Screen: ${parts.screen}`);
-	if (parts.reference) out.push(`Reference: ${parts.reference}`);
+	if (parts.screen) out.push(cut(`Screen: ${parts.screen}`));
+	if (parts.reference) out.push(cut(`Reference: ${parts.reference}`));
 
-	const page = logLines(parts.failures.join('\n'), null);
+	const page = newest(logLines(parts.failures.join('\n'), null), WINDOW_ROOM);
 	if (page.length) out.push('', 'Failures in this window:', ...page);
 
 	if (server?.state === 'desktop') {
-		out.push('', "The app's last lines:", ...(server.lines.length ? server.lines : ['(none)']));
+		out.push('', "The app's last lines:");
+		// What is left of the report's length is the log's: its oldest lines give way first.
+		const lines = newest(server.lines.map(cut), REPORT_MAX - sizeOf(out) + 1);
+		out.push(...(lines.length ? lines : ['(none)']));
 	} else {
 		// MECE with the branch above: no server, or one that hands out no line of its log.
 		out.push('', 'No log lines: only the desktop app hands them to its own window.');

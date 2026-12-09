@@ -356,11 +356,31 @@ test('a copy nobody downloaded does not look for new versions', async ({ page })
 	await page.keyboard.press('Escape');
 });
 
-test('a problem is reported from Settings: the report is shown whole, then it and the form are copied', async ({
+test('a problem is reported from Settings: the report is shown whole, and sent only on Send', async ({
 	page,
 	context
 }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	// Nothing leaves this test: every send is answered here and never reaches the server, which
+	// would send it on. A desktop app's answer to the report is handed in the same way.
+	const sends: { type: string | undefined; body: Record<string, unknown> }[] = [];
+	let answer: { status: number; json: unknown } = { status: 200, json: { sent: true } };
+	let desktop = false;
+	await page.route('**/api/report', (route) => {
+		const request = route.request();
+		if (request.method() === 'POST') {
+			sends.push({ type: request.headers()['content-type'], body: request.postDataJSON() });
+			return route.fulfill(answer);
+		}
+		if (!desktop) return route.fallback();
+		return route.fulfill({
+			json: {
+				state: 'desktop',
+				system: 'linux x64 6.8.0, Node v24.13.0',
+				lines: ['[start] open http://localhost:47610']
+			}
+		});
+	});
 	await home(page);
 	await rail(page).getByRole('button', { name: 'Settings' }).click();
 	const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -377,32 +397,108 @@ test('a problem is reported from Settings: the report is shown whole, then it an
 	await expect(report).toContainText('Screen: /');
 
 	// A desktop app's server: its part is handed in, and the report carries it.
-	await page.route('**/api/report', (route) =>
-		route.fulfill({
-			json: {
-				state: 'desktop',
-				system: 'linux x64 6.8.0, Node v24.13.0',
-				lines: ['[start] open http://localhost:47610']
-			}
-		})
-	);
+	desktop = true;
 	await key.click();
 	await expect(report).toContainText(/Tiles \d+\.\d+\.\d+ \(\w+\), the desktop app/);
 	await expect(report).toContainText('System: linux x64 6.8.0, Node v24.13.0');
 	await expect(report).toContainText('[start] open http://localhost:47610');
+	const shown = (await report.locator('code').first().innerText()).trim();
 
-	// Nothing is sent: the report is copied, and so is the form's address.
+	// Showing it sent nothing. Neither does Send with nothing written: the field says so.
+	const send = report.getByRole('button', { name: 'Send report' });
+	const what = report.getByLabel('What happened');
+	await send.click();
+	await expect(report.getByText('Say what happened first.')).toBeVisible();
+	await expect(what).toBeFocused();
+	expect(sends).toHaveLength(0);
+
+	// A send that does not go through says so and names the page outside the app, to copy.
+	await what.fill('The board stayed empty.');
+	answer = { status: 502, json: { code: 'report_not_sent', detail: 'x' } };
+	await send.click();
+	await expect(report.getByRole('alert')).toHaveText(
+		'The report wasn’t sent. Try again, or send it from the page below.'
+	);
+	expect(sends).toHaveLength(1);
 	const copy = report.getByRole('button', { name: 'Copy', exact: true });
 	await copy.first().click();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
 		/^Tiles .*, the desktop app\nSystem: linux x64 6\.8\.0, Node v24\.13\.0\nWindow: /
 	);
-	// The first key says „Copied“ for a moment: the one that still says „Copy“ is the form's.
+	// The first key says „Copied“ for a moment: the one that still says „Copy“ is the page's.
 	await copy.last().click();
-	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-		'https://github.com/klementine-net/tiles/issues/new?template=bug.yml'
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+		/^https:\/\/klementine\.net\/support\?product=tiles&version=\d+\.\d+\.\d+$/
 	);
+
+	// Too many at once: waiting is the way, so no other page is named. A code nobody knows is
+	// „not sent“ again.
+	answer = { status: 429, json: { code: 'report_busy', detail: 'x' } };
+	await send.click();
+	await expect(report.getByRole('alert')).toHaveText(/^Too many reports at once\./);
+	await expect(report.getByText(/klementine\.net\/support\?/)).toHaveCount(0);
+	answer = { status: 418, json: { code: 'report_something_new', detail: 'x' } };
+	await send.click();
+	await expect(report.getByRole('alert')).toHaveText(
+		'The report wasn’t sent. Try again, or send it from the page below.'
+	);
+	await expect(report.getByText(/klementine\.net\/support\?/)).toBeVisible();
+
+	// An address that is none is said at its field, and what was written stays.
+	const email = report.getByLabel('Your email, if you want an answer');
+	await email.fill('nobody');
+	answer = { status: 400, json: { code: 'email_invalid', detail: 'x' } };
+	await send.click();
+	await expect(
+		report.getByText('That doesn’t look like an email address. Check it.')
+	).toBeVisible();
+	await expect(email).toBeFocused();
+	await expect(what).toHaveValue('The board stayed empty.');
+
+	// Sent: what was shown, what was written and the address, as JSON; then one line of thanks.
+	await email.fill('someone@example.com');
+	answer = { status: 200, json: { sent: true } };
+	await send.click();
+	await expect(settings.getByRole('status')).toHaveText(
+		'Thanks, your report is on its way. We’ll answer you by email.'
+	);
+	expect(sends).toHaveLength(5);
+	expect(sends[4].type).toContain('application/json');
+	expect(sends[4].body).toEqual({
+		what: 'The board stayed empty.',
+		report: shown,
+		email: 'someone@example.com'
+	});
+	// without an address none is sent along
+	expect(Object.keys(sends[0].body).sort()).toEqual(['report', 'what']);
+
+	// The key makes the next report, which begins empty.
+	await key.click();
+	await expect(what).toHaveValue('');
+	await expect(email).toHaveValue('');
 	await page.keyboard.press('Escape');
+});
+
+test('the server reads a report only as JSON and with something written, before it sends', async ({
+	page
+}) => {
+	// Only requests it refuses before it sends anything on: a send that passed would be real.
+	await home(page);
+	const empty = await page.request.post('/api/report', { data: { what: '  ', report: 'x' } });
+	expect(empty.status()).toBe(400);
+	expect((await empty.json()).code).toBe('report_what_empty');
+	const form = await page.request.post('/api/report', { form: { what: 'x' } });
+	expect(form.status()).toBe(400);
+	expect((await form.json()).code).toBe('body_invalid');
+	const text = await page.request.post('/api/report', {
+		headers: { 'content-type': 'text/plain' },
+		data: '{"what":"x"}'
+	});
+	expect(text.status()).toBe(400);
+	expect((await text.json()).code).toBe('body_invalid');
+	const list = await page.request.post('/api/report', { data: [] });
+	expect(list.status()).toBe(400);
+	expect((await list.json()).code).toBe('body_invalid');
 });
 
 test('a newer version: marked on the rail, said in Settings with its link, and the looking turned off', async ({

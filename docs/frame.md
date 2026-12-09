@@ -222,65 +222,102 @@ What surrounds every kind: where artifacts are, and how a person starts and file
 
 ## Reporting a problem
 
-A problem is reported as an issue on GitHub, in a form (`.github/ISSUE_TEMPLATE/bug.yml`).
-The app sends nothing: it puts a report together, shows it whole, and the person copies it
-into the form. This is in the versions after 0.0.4; the form itself is there for every
-version.
+A problem is reported to the makers of Tiles, and reaches them as an email: from the app
+itself, or on the page klementine.net/support, which takes a report about any version and
+from an app that does not start. The app sends nothing by itself: it puts a report together,
+shows it whole, and sends it when the person presses „Send report“. This is in the versions
+after 0.0.4. Whoever would rather open an issue finds a form on GitHub
+(`.github/ISSUE_TEMPLATE/bug.yml`); issues are public.
 
 - **Where.** Settings, General, „Report a problem“, and the same key on the page that says
-  something failed, where the report also carries that page's reference. Under the key the
-  report appears with its Copy key, and under it the form's address with its own. The address
-  is copied, not opened: the desktop window opens no address but the app's own, and a page of
-  the app has no way to have the system open one.
+  something failed, where the report also carries that page's reference. Under the key a form
+  appears: what happened, in the person's words (the one field that is needed); the report,
+  whole, with its Copy key (a long one scrolls in its own room, so the key to send stays
+  near); an email address, for whoever wants an answer; and „Send report“, with a line that
+  says where it goes. Once it is sent, one line of thanks stands in the form's place, and the
+  key above makes the next report, which begins empty.
+- **How it is sent** (`src/lib/server/report.ts`). The page asks this app's own server
+  (`POST /api/report`), and the server asks the site (`POST https://klementine.net/api/support`).
+  A page of the app never talks to another host, and what an agent wrote into a page tile
+  cannot have this server send one: the gate refuses a change that does not come from the
+  app's own page (`server/gate.ts`), and the route reads only JSON. What goes is the report as
+  it was shown, what the person wrote, their address if they gave one, and `tiles` with the
+  version, which the server says itself. Only someone signed in sends, so a copy on a host
+  forwards for its own people and for nobody else. The site keeps nothing: it sends the
+  report on as an email and counts requests per IP address for a minute, so that nobody sends
+  in bulk.
+- **When it does not go through** (`src/routes/_lib/report.svelte.ts`). A field to put right
+  is said at the field: nothing written, too long, an address that is none. Too many at once
+  says to wait a minute. Everything else is one case, whether there was no network, no answer
+  in fifteen seconds, or an answer this version does not know: the form says that the report
+  was not sent, and names the page outside the app with its own Copy key, for the report to
+  be pasted there. The address is copied, not opened: the desktop window opens no address but
+  the app's own, and a page of the app has no way to have the system open one.
 - **What a report holds** (`src/lib/report.ts`; always in English): the version and commit,
   how the app runs, what the window says it is (the browser's name for itself), the kind of
   screen (a route's pattern, never an address with an id), and the failures this window logged
   itself. From a server the desktop app started it also holds the system (`linux x64 …`, the
   Node's version) and the last lines of that server's log: the lines about its start and the
-  failures nobody expected, at most 40 entries, the newest last.
+  failures nobody expected, at most 40 entries, the newest last. A report is at most 60,000
+  characters: of a longer one the oldest lines give way, and a line says how many. What is
+  shown is what is sent.
 - **What it leaves out.** Of the log only those two kinds of line are taken, so nothing the
   database or another program wrote comes along. An entry that could name a secret or a token
   is left out whole. Paths lose the account's name (`/Users/~/…`). Of a failure the first
   line of its message and eight lines of its stack are kept. A failure's message can still
-  quote what it failed on, which is why the report is shown before it is copied and why the
-  words above it say that issues are public.
+  quote what it failed on, which is why the report is shown before it is sent and why the
+  words above it say to read it first.
 - **Who is handed log lines.** Only the window of a server the desktop app started
-  (`server/report.ts`, `/api/report`): that copy runs on the person's own machine, for the
+  (`server/report.ts`, `GET /api/report`): that copy runs on the person's own machine, for the
   person alone. A host and a checkout answer `off`, so a failure's message never reaches a
   browser there; their report says so and carries what the window knows.
 - **A start that fails** has no server to ask. For a stop the person cannot settle (the
   database or this version did not start, the computer is not supported, or the reason is not
-  known) the desktop app's start page has two keys: „Report on GitHub“ opens the form in the
-  person's browser, and „Show the file“ picks the log out in the system's file manager
-  (`server.log` in the data folder), to be read and added by hand. That file is not filtered.
-  The address and the file are the shell's own; the page hands in nothing (docs/desktop.md).
-  Where the shell says that nothing opened, and in a plain browser, the page names the
-  address and the log's place instead. The form's second field shows what is pasted as plain
-  text and takes no file, so the log's words are pasted there, or the file is dropped into
-  the first field; the form says so.
+  known) the desktop app's start page has two keys: „Report the problem“ opens
+  klementine.net/support in the person's browser, with the app and its version named in the
+  address and nothing else, and „Show the file“ picks the log out in the system's file
+  manager (`server.log` in the data folder), to be read and pasted into that page's field for
+  a report. That file is not filtered. The address and the file are the shell's own; the page
+  hands in nothing (docs/desktop.md). Where the shell says that nothing opened, and in a
+  plain browser, the page names the address and the log's place instead.
+- **What stays as it is.** A copy somebody installed keeps sending what it sends today, so
+  the site's address only ever accepts more: no field is renamed or newly needed, no limit is
+  lowered, and a field it does not know is ignored. `tests/report.test.ts` holds the body this
+  app sends, letter for letter, and the site's own tests hold the same one. On this side,
+  every answer of the site that this version has no words for is „not sent“, so the site can
+  get new answers without this app being changed.
 - **Checked:** `tests/report.test.ts` puts a made-up log through the filter (a database's
   line, another program's JSON, account names on three systems, a secret, a token), holds
-  that only a server started with the desktop app's mark hands lines out, and that the app,
-  the start page and the README name the same form. `e2e/frame.e2e.ts` presses the key in
-  Settings on the development server (which answers `off`), then with a desktop app's answer
-  handed in, and reads both copies from the clipboard. The built app, started as one server
-  the way the desktop app starts it (its mark naming a stand-in program, its output in
-  `server.log`), answered with its system and its start lines; an agent looked at the row in
-  that server's Settings at a wide window and a phone's width. `e2e/start-page.e2e.ts` opens
-  the start page as a file in headless Chrome, with a stand-in for the shell: each key calls
-  its command and hands nothing in, a refusal shows the address or the path, a stop with
-  something to do has no keys, and a plain browser gets the address and the log's place; an
-  agent looked at pictures of it in both languages and at a narrow window. The shell with the
-  two commands was built on Linux, Windows and macOS (Apple silicon) by a build started by
-  hand, and each package it made started there; a start that works never shows the two keys.
-  GitHub's page of the form's file, read by a script without signing in, shows the form with
-  its two fields and names no fault in it.
-  **Not checked:** the two keys were pressed in no window of the app, on any system: that the
-  browser and the file manager then open was not tried, and neither was a browser started
-  from an AppImage, which inherits the settings its start script makes for GTK. The key on the
-  page that says something failed was not rendered (no test reaches that page), no installed
-  app has shown the key in Settings, and the form at its own address, which asks for a
-  sign-in, has been seen and filled in by no one.
+  that only a server started with the desktop app's mark hands lines out, that a report made
+  from the longest log a page takes fits its length and says what gave way, the body that is
+  sent (with a stand-in for the site), that a report the site would refuse never leaves, what
+  each answer of the site comes to, that every code has its words in both languages, and that
+  the app, the start page, the shell and the README name the same page. `tests/gate.test.ts`
+  holds that a send from another site's page, or from a frame without an origin, is refused.
+  `e2e/frame.e2e.ts` presses the key in Settings on the development server (which answers
+  `off`), then with a desktop app's answer handed in, and presses „Send report“ with every
+  send answered inside the test: with nothing written, not sent (reading the report and the
+  page's address from the clipboard), too many at once, an answer nobody knows, an address
+  that is none, and sent; it also asks the server's route what it refuses before it sends
+  anything on. An agent looked at pictures of the form in Settings at a wide window (shown, a
+  field to put right, not sent, sent) and, in German with a long log, at a phone's width.
+  `e2e/start-page.e2e.ts` opens the start page as a file in headless Chrome, with a stand-in
+  for the shell: each key calls its command and hands nothing in, a refusal shows the address
+  or the path, a stop with something to do has no keys, and a plain browser gets the address
+  and the log's place. The shell's own test holds the address it opens, the same one the
+  app's code writes. The site's side has its own tests, with a stand-in for its email
+  service, and its form was filled in in headless Chrome with the send answered there.
+  **Not checked:** no report has been sent: none from the app to the site, none from the
+  site's form, and no email has arrived anywhere. The site's route ran in Node's tests, not
+  in the runtime it is served from. A copy on a host has sent none either; on Cloudflare a
+  Worker that asks an address in its own zone reaches that zone's origin server and no other
+  Worker, unless `global_fetch_strictly_public` is set, and then the form says „not sent“ and
+  names the page. The shell that opens this page was compiled and tested on Linux only (the
+  build on three systems was of the shell that opened the form on GitHub), and its two keys
+  were pressed in no window of the app, on any system: that the browser and the file manager
+  then open was not tried, and neither was a browser started from an AppImage, which inherits
+  the settings its start script makes for GTK. The key on the page that says something failed
+  was not rendered (no test reaches that page), and no installed app has shown the form.
 
 ## Errors
 

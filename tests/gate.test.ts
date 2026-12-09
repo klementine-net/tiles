@@ -153,6 +153,15 @@ test('a change to the app comes from its own pages; reading and the token doors 
 	);
 	assert.equal(code({ method: 'DELETE', url: '/a/x', origin: other }, local), 'origin_not_allowed');
 	assert.equal(code({ method: 'GET', url: '/a/x', origin: other }, local), null);
+	// Sending a report is such a change: not another site's page, and not a page tile's frame,
+	// whose HTML an agent wrote and whose origin is none (`null`), has this server send one.
+	for (const origin of [other, 'null']) {
+		assert.equal(code({ method: 'POST', url: '/api/report', origin }, local), 'origin_not_allowed');
+	}
+	assert.equal(
+		code({ method: 'POST', url: '/api/report', origin: 'http://localhost:3000' }, local),
+		null
+	);
 	// An agent has no page: its token answers for it.
 	assert.equal(code({ method: 'POST', url: '/mcp', origin: other }, local), null);
 	assert.equal(code({ method: 'POST', url: '/api/push', origin: other }, local), null);

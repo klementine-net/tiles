@@ -3,20 +3,26 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ERROR_CODES } from '../src/lib/errors.ts';
 import {
 	failureOf,
 	logLines,
+	REPORT_ADDRESS,
+	REPORT_MAX,
 	REPORT_PAGE,
 	reportAnswer,
+	reportPage,
 	reportText,
+	WHAT_MAX,
 	withoutHome
 } from '../src/lib/report.ts';
-import { answerFor, reportSource, setReportSource } from '../src/lib/server/report.ts';
+import { answerFor, reportSource, sendReport, setReportSource } from '../src/lib/server/report.ts';
 import { endOf, LOG_NAME, reportOf } from '../server/report.ts';
 
 /*
  * A report of a problem (docs/frame.md, Reporting a problem): what of a log it may carry, who is
- * handed log lines at all, and that the places that name the form name the same one.
+ * handed log lines at all, what is sent when the person presses Send and what each answer to it
+ * comes to, and that the places that name the page outside the app name the same one.
  */
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -235,24 +241,218 @@ test('the report says what it was made from, in each of its three cases', () => 
 	);
 });
 
-test('every place that names the form names the same one, and the form is there', () => {
-	assert.equal(REPORT_PAGE, 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml');
+test('a report is never longer than it may be sent, and says what it left out', () => {
+	const line = (n: number) => `[start] line ${n} `.padEnd(400, 'x');
+	const many = (count: number) => Array.from({ length: count }, (_, n) => line(n));
+	const parts = {
+		version: '0.0.5',
+		commit: 'abc1234',
+		window: 'w'.repeat(900),
+		screen: '/(app)/t/[id]',
+		reference: '1a2b3c4d',
+		failures: [] as string[]
+	};
+	// As long as a log's end can be: every line at its cap, as many as a page takes.
+	const full = reportText({
+		...parts,
+		server: { state: 'desktop', system: 'linux x64', lines: many(360) },
+		failures: Array.from({ length: 40 }, (_, n) =>
+			failure(
+				n.toString(16).padStart(8, '0'),
+				'E'.repeat(900),
+				Array.from({ length: 12 }, () => `    at ${'f'.repeat(600)}`).join('\n')
+			)
+		)
+	});
+	assert.ok(full.length <= REPORT_MAX, `${full.length} characters`);
+	assert.ok(full.length > REPORT_MAX - 500, 'and it uses the room it has');
+	// the newest lines are the ones kept, and both parts say how many gave way
+	assert.ok(full.endsWith(line(359)));
+	assert.equal(full.match(/^\(\d+ earlier lines left out\)$/gm)?.length, 2);
+	const log = full.slice(full.indexOf("The app's last lines:"));
+	const left = Number(/^\((\d+) earlier lines left out\)$/m.exec(log)?.[1]);
+	assert.equal(log.split('\n').length - 2, 360 - left, 'the count is of the lines that are gone');
+	// one that fits is whole, with no such line
+	const short = reportText({
+		...parts,
+		server: { state: 'desktop', system: 'linux x64', lines: many(20) }
+	});
+	assert.ok(!short.includes('left out'));
+	assert.ok(short.includes(line(0)));
+});
+
+/** The site, as a stand-in: keeps what it was asked and answers as it was told to. */
+function site(answer: () => Response | Promise<Response> = () => Response.json({ sent: true })) {
+	const asked: { url: string; init: RequestInit }[] = [];
+	const fetcher = (async (url: string, init: RequestInit) => {
+		asked.push({ url, init });
+		return answer();
+	}) as typeof fetch;
+	return { asked, fetcher };
+}
+
+/**
+ * The body this app sends, letter for letter. The site's own tests hold the same one
+ * (`fromTiles` in its tests/support.test.ts): change neither without the other, and the site's
+ * only to accept more, because a copy somebody installed keeps sending this.
+ */
+const SENT = {
+	product: 'tiles',
+	version: '0.0.5',
+	what: 'The board stayed empty after I opened it.',
+	report:
+		'Tiles 0.0.5 (abc1234), the desktop app\nSystem: linux x64\n\nThe app’s last lines:\n[start] open'
+};
+
+test('what is sent is the report as shown, what was written, the app and its version', async () => {
+	const { asked, fetcher } = site();
+	const answer = await sendReport(
+		// what a page hands in; the app's name and version are never the page's to say
+		{ what: ` ${SENT.what}\n`, report: SENT.report, product: 'other', version: '9', website: 'x' },
+		'0.0.5',
+		fetcher
+	);
+	assert.deepEqual(answer, { sent: true });
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].url, 'https://klementine.net/api/support');
+	assert.equal(asked[0].url, REPORT_ADDRESS);
+	assert.equal(asked[0].init.method, 'POST');
+	assert.deepEqual(asked[0].init.headers, {
+		'content-type': 'application/json',
+		'user-agent': 'Tiles'
+	});
+	assert.equal(asked[0].init.body, JSON.stringify(SENT));
+	assert.ok(asked[0].init.signal instanceof AbortSignal, 'the wait has an end');
+
+	// an address to answer is a fifth field, and only when one was given
+	const withAddress = site();
+	await sendReport({ ...SENT, email: ' someone@example.com ' }, '0.0.5', withAddress.fetcher);
+	assert.equal(
+		withAddress.asked[0].init.body,
+		JSON.stringify({ ...SENT, email: 'someone@example.com' })
+	);
+	const without = site();
+	await sendReport({ ...SENT, email: '  ' }, '0.0.5', without.fetcher);
+	assert.equal(without.asked[0].init.body, JSON.stringify(SENT));
+});
+
+test('a report the site would refuse never leaves', async () => {
+	const { asked, fetcher } = site();
+	const code = async (input: unknown) => {
+		const answer = await sendReport(input, '0.0.5', fetcher);
+		return answer.sent ? 'sent' : `${answer.status} ${answer.code}`;
+	};
+	assert.equal(await code({ report: SENT.report }), '400 report_what_empty');
+	assert.equal(await code({ what: '   ', report: SENT.report }), '400 report_what_empty');
+	assert.equal(await code({ what: 7 }), '400 report_what_empty');
+	assert.equal(await code(null), '400 report_what_empty');
+	assert.equal(await code({ what: 'x'.repeat(WHAT_MAX + 1) }), '400 report_what_too_long');
+	assert.equal(
+		await code({ what: 'x', report: 'r'.repeat(REPORT_MAX + 1) }),
+		'413 report_too_long'
+	);
+	assert.equal(await code({ what: 'x', email: 'nobody' }), '400 email_invalid');
+	assert.equal(await code({ what: 'x', email: `${'a'.repeat(250)}@b.io` }), '400 email_invalid');
+	assert.equal(asked.length, 0);
+	// at their lengths both go
+	assert.equal(await code({ what: 'x'.repeat(WHAT_MAX), report: 'r'.repeat(REPORT_MAX) }), 'sent');
+	assert.equal(asked.length, 1);
+});
+
+test('each answer of the site comes to one of this app’s codes, and an unknown one to „not sent“', async () => {
+	const said = async (answer: () => Response | Promise<Response>) => {
+		const result = await sendReport(SENT, '0.0.5', site(answer).fetcher);
+		return result.sent ? 'sent' : `${result.status} ${result.code}`;
+	};
+	const problem = (status: number, code: string) => () =>
+		Response.json({ code, detail: 'words' }, { status });
+	// the codes this app has words of its own for
+	assert.equal(await said(problem(400, 'support_what_empty')), '400 report_what_empty');
+	assert.equal(await said(problem(400, 'support_what_too_long')), '400 report_what_too_long');
+	assert.equal(await said(problem(413, 'support_report_too_long')), '413 report_too_long');
+	assert.equal(await said(problem(400, 'email_invalid')), '400 email_invalid');
+	assert.equal(await said(problem(429, 'support_rate_limited')), '429 report_busy');
+	// every other answer is one case: the site's remaining codes, a code it gets later, a page
+	// that is not there (a site that was not updated yet), no JSON, no answer, none in time
+	for (const other of [
+		problem(502, 'support_not_sent'),
+		problem(503, 'support_unavailable'),
+		problem(400, 'support_product_invalid'),
+		problem(400, 'support_request_invalid'),
+		problem(405, 'method_not_allowed'),
+		problem(400, 'support_something_new'),
+		problem(429, 'something_of_the_network'),
+		() => new Response('Not found', { status: 404 }),
+		() => new Response('<html>sign in to this network</html>', { status: 200 }),
+		() => Response.json({ sent: false }),
+		() => Response.json(null, { status: 500 }),
+		() => Promise.reject(new TypeError('fetch failed')),
+		() => Promise.reject(new DOMException('took too long', 'TimeoutError'))
+	]) {
+		assert.equal(await said(other), '502 report_not_sent');
+	}
+	assert.equal(await said(() => Response.json({ sent: true })), 'sent');
+});
+
+test('every code a send can answer has its words, in both languages', () => {
+	const route = read('../src/routes/api/report/+server.ts');
+	const sender = read('../src/lib/server/report.ts');
+	const codes = [
+		'unauthenticated',
+		'body_invalid',
+		'report_what_empty',
+		'report_what_too_long',
+		'report_too_long',
+		'email_invalid',
+		'report_busy',
+		'report_not_sent'
+	] as const;
+	for (const code of codes) {
+		assert.ok(ERROR_CODES.includes(code), `${code} is one of the app's codes`);
+		assert.ok(`${route}${sender}`.includes(`'${code}'`), `${code} is answered somewhere`);
+		for (const language of ['en', 'de']) {
+			const words = JSON.parse(read(`../messages/${language}.json`)) as Record<string, string>;
+			assert.ok(words[`err_${code}`], `err_${code} in ${language}`);
+		}
+	}
+	// and no code is answered that is not in that list
+	const answered = new Set(
+		[...`${route}${sender}`.matchAll(/refused?\(\s*'([a-z_]+)'/g)].map((found) => found[1])
+	);
+	assert.deepEqual([...answered].sort(), [...codes].sort());
+	// only someone signed in sends, and only JSON is read
+	assert.ok(route.includes("locals.viewer.kind === 'signed-out'"));
+	assert.ok(route.includes(".startsWith('application/json')"));
+	assert.ok(route.includes('sendReport(body, __APP_VERSION__)'), 'the version is the server’s');
+});
+
+test('every place that names the page outside the app names the same one', () => {
+	assert.equal(REPORT_PAGE, 'https://klementine.net/support');
+	assert.equal(reportPage('0.0.5'), 'https://klementine.net/support?product=tiles&version=0.0.5');
+	// the form on GitHub stays, for whoever would rather open an issue (README)
 	const form = read('../.github/ISSUE_TEMPLATE/bug.yml');
 	assert.match(form, /^name: /m);
 	assert.match(form, /^description: /m);
 	// the desktop app's start page has no server to ask: its two keys ask the shell, which
-	// opens its own copy of the address and its own log; the page carries the address for
-	// where a key cannot open it, says how to report in both languages and names the log,
-	// and only for stops that are words it has
+	// opens its own copy of the address (with the app and its version named, as `reportPage`
+	// writes it) and its own log; the page carries the address for where a key cannot open it,
+	// says how to report in both languages and names the log, and only for stops that are
+	// words it has
 	const start = read('../src-tauri/fallback/index.html');
 	const shell = read('../src-tauri/src/lib.rs');
 	assert.ok(start.includes(`const REPORT_PAGE = '${REPORT_PAGE}';`));
 	assert.ok(shell.includes(`const REPORT_PAGE: &str = "${REPORT_PAGE}";`));
+	for (const version of ['0.0.5', '1.0.0-beta+7']) {
+		assert.ok(shell.includes(`"${reportPage(version)}"`), `the shell's own test: ${version}`);
+	}
+	assert.ok(shell.includes('.open_url(report_page(&version), None::<&str>)'));
 	for (const words of ['report:\n', "report_open: '", "report_show: '"])
 		assert.equal(start.split(`\t${words}`).length - 1, 2, `${words.trim()} in both languages`);
 	assert.ok(
-		start.includes(`the file ${LOG_NAME}.`) && start.includes(`die Datei ${LOG_NAME} hinzu.`)
+		start.includes(`what the file ${LOG_NAME} says.`) &&
+			start.includes(`was in der Datei ${LOG_NAME} steht.`)
 	);
+	assert.ok(!/github/i.test(start), 'the start page sends nobody to GitHub');
 	assert.ok(start.includes("['report-open', 'open_report_form', 'report-page']"));
 	assert.ok(start.includes("['report-show', 'show_log', 'report-log']"));
 	assert.ok(start.includes('await invoke(command)'), 'a key hands the shell nothing');

@@ -244,7 +244,7 @@ you work on, then this.
   browser, never by the server (`tests/start-package.test.ts` holds it). The
   shell gives the pages no Tauri permission and opens no address but the app's own: keep it
   so, because a page tile runs HTML an agent wrote. One address and one file leave through
-  the system instead (the report form in the person's browser, `server.log` in the file
+  the system instead (the report page in the person's browser, `server.log` in the file
   manager): both are the shell's own, on keys of the bundled start page that hand nothing in
   (`open_report_form`, `show_log`), and no page of the app has such a key. Closing the window
   hides it (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal`
@@ -259,6 +259,15 @@ you work on, then this.
   never add to it, and the address of the download is copied, never opened. To look at the window without
   a person, run it on a virtual display with the Wayland session taken out of its environment
   (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11`), or it opens on the real screen.
+- **A report of a problem** (`docs/frame.md`, Reporting a problem) leaves only when the person
+  presses Send, and only through this app's own server (`POST /api/report`, `sendReport` in
+  `src/lib/server/report.ts`), which says the app and its version itself: a page never talks
+  to another host. What is shown is what is sent (`reportText` makes it fit `REPORT_MAX`). The
+  other side is the site's `/api/support`, and a copy somebody installed keeps sending the body
+  `tests/report.test.ts` holds letter for letter: change it only together with the site's
+  tests, and the site only ever accepts more. Every answer this app does not know is one case,
+  „not sent“. No test sends a report: one that presses Send answers it itself, and the server's
+  route is only asked what it refuses before it sends anything on.
 - Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with
   `pnpm exec wrangler deploy --dry-run` (CI runs all of them). `pnpm test:database` runs a
   card's query against a real Postgres (Docker; CI too): a change to `src/lib/queries/` runs it,

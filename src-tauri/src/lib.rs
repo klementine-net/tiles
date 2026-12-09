@@ -474,19 +474,39 @@ async fn choose_data_folder(webview: tauri::Webview, title: String) -> bool {
     true
 }
 
-/// The form a problem is reported in (src/lib/report.ts names the same address).
-const REPORT_PAGE: &str = "https://github.com/klementine-net/tiles/issues/new?template=bug.yml";
+/// The page a problem is reported on when the app cannot send a report itself, as after a
+/// start that failed (src/lib/report.ts names the same address).
+const REPORT_PAGE: &str = "https://klementine.net/support";
 
-/// The start page's „Report on GitHub“: the report form, in the person's browser. The address
-/// is this file's own and the page hands in nothing, so no page can have another one opened.
-/// False if the system has nothing to open it with: the page then shows the address.
+/// The page with this app and its version named, so its form begins filled in (`reportPage` in
+/// src/lib/report.ts writes the same address). A version is digits, letters, dots and hyphens;
+/// anything else in one (a `+`) is written the way an address needs it. Nothing about the
+/// person or the failure is in it: the log is pasted into the form, never put into an address.
+fn report_page(version: &str) -> String {
+    let mut named = String::new();
+    for byte in version.bytes() {
+        match byte {
+            b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' | b'.' | b'-' => named.push(byte as char),
+            other => named.push_str(&format!("%{other:02X}")),
+        }
+    }
+    format!("{REPORT_PAGE}?product=tiles&version={named}")
+}
+
+/// The start page's „Report the problem“: the report page, in the person's browser. The
+/// address is this file's own and the page hands in nothing, so no page can have another one
+/// opened. False if the system has nothing to open it with: the page then shows the address.
 #[tauri::command]
 async fn open_report_form(webview: tauri::Webview) -> bool {
     use tauri_plugin_opener::OpenerExt;
     if !from_start_page(&webview) {
         return false;
     }
-    webview.opener().open_url(REPORT_PAGE, None::<&str>).is_ok()
+    let version = webview.app_handle().package_info().version.to_string();
+    webview
+        .opener()
+        .open_url(report_page(&version), None::<&str>)
+        .is_ok()
 }
 
 /// The start page's „Show the file“: this app's own log, picked out in the system's file
@@ -506,7 +526,7 @@ async fn show_log(webview: tauri::Webview) -> bool {
 /// Whether the window may go to an address: this app's own pages and nothing else. Another
 /// site's address is refused and nothing is opened for it, here or in the system's browser: a
 /// page tile runs HTML an agent wrote, and this callback cannot tell its frame from the window.
-/// (The one address the shell hands the system's browser is its own, `REPORT_PAGE`, on the
+/// (The one address the shell hands the system's browser is its own, `report_page`, on the
 /// bundled start page's key.)
 fn own_page(url: &Url) -> bool {
     let server = server_url();
@@ -682,4 +702,23 @@ pub fn run() {
         }
         _ => (),
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report_page;
+
+    /// The same address `reportPage` writes (src/lib/report.ts): tests/report.test.ts reads
+    /// these lines and compares.
+    #[test]
+    fn the_report_page_names_the_app_and_its_version() {
+        assert_eq!(
+            report_page("0.0.5"),
+            "https://klementine.net/support?product=tiles&version=0.0.5"
+        );
+        assert_eq!(
+            report_page("1.0.0-beta+7"),
+            "https://klementine.net/support?product=tiles&version=1.0.0-beta%2B7"
+        );
+    }
 }

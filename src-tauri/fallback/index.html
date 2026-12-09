@@ -283,8 +283,8 @@
 					again: 'Try again',
 					picker: 'Choose a folder for your tiles',
 					report:
-						'To report this, open the form on GitHub and add the file server.log. Issues there are public, so read the file first.',
-					report_open: 'Report on GitHub',
+						'To report this, open the report page and paste in what the file server.log says. It goes to the makers of Tiles and nobody else. Read it first.',
+					report_open: 'Report the problem',
 					report_show: 'Show the file'
 				},
 				de: {
@@ -333,8 +333,8 @@
 					again: 'Erneut versuchen',
 					picker: 'Wähle einen Ordner für deine Tiles',
 					report:
-						'Um das zu melden, öffne das Formular bei GitHub und füge die Datei server.log hinzu. Meldungen dort sind öffentlich, lies die Datei also vorher.',
-					report_open: 'Bei GitHub melden',
+						'Um das zu melden, öffne die Meldeseite und füge ein, was in der Datei server.log steht. Es geht an die Macher von Tiles und an niemanden sonst. Lies es vorher.',
+					report_open: 'Problem melden',
 					report_show: 'Datei zeigen'
 				}
 			};
@@ -365,9 +365,10 @@
 			// say what to do instead (a folder, the disk, the other Tiles, the port, the network,
 			// Node), and need no report.
 			const REPORTED = ['platform', 'database_failed', 'setup_failed', 'unknown'];
-			// The form a problem is reported in (src/lib/report.ts names the same address, and so
-			// does the shell, which opens its own). Shown here only where the key cannot open it.
-			const REPORT_PAGE = 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml';
+			// The page a problem is reported on (src/lib/report.ts names the same address, and so
+			// does the shell, which opens its own with the app's version named). Shown here only
+			// where the key cannot open it.
+			const REPORT_PAGE = 'https://klementine.net/support';
 
 			// The steps of a start, in order, and the server's lines that begin and end each
 			// (server/start.ts, backend.ts, program.ts). A step shows once it has begun; one the

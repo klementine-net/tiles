@@ -28,7 +28,8 @@ code for what stopped it into its log (`[start] stopped: <code>`, `server/start-
 the page has words for every code; the log itself stays in the data folder (`server.log`). A
 stop the person cannot settle (the database or this version did not start, the computer is not
 supported, the reason is not known) also says how to report it, with two smaller keys: „Report
-on GitHub“ opens the report form in the person's browser, and „Show the file“ picks
+the problem“ opens the report page in the person's browser (klementine.net/support, with the
+app and its version named in the address and nothing else), and „Show the file“ picks
 `server.log` out in the system's file manager (on a Linux whose file manager cannot pick a file
 out, its folder is opened). Where the shell could start nothing to open the address, or nothing
 showed the file, the page shows the address or the path instead; a browser or a file manager

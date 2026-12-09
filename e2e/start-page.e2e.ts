@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const START = new URL('../src-tauri/fallback/index.html', import.meta.url).href;
-const FORM = 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml';
+const FORM = 'https://klementine.net/support';
 const LOG = '/a/place/server.log';
 
 type Asked = { asked: unknown[][] };
@@ -53,12 +53,12 @@ test('a stop nobody can settle has two keys, and each asks the shell with nothin
 	await stopped(page, 'database_failed');
 	await expect(page.getByRole('heading', { name: 'The database didn’t start' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-	await expect(page.getByText('add the file server.log')).toBeVisible();
+	await expect(page.getByText('paste in what the file server.log says')).toBeVisible();
 	// keys, not an address and a path to carry somewhere by hand
 	await expect(page.getByText(FORM)).toBeHidden();
 	await expect(page.getByText(LOG)).toBeHidden();
 
-	await page.getByRole('button', { name: 'Report on GitHub' }).click();
+	await page.getByRole('button', { name: 'Report the problem' }).click();
 	await expect.poll(() => asked(page)).toEqual([['open_report_form']]);
 	await page.getByRole('button', { name: 'Show the file' }).click();
 	await expect.poll(() => asked(page)).toEqual([['open_report_form'], ['show_log']]);
@@ -72,15 +72,15 @@ test('where the system opened nothing, the address and the path stand there inst
 }) => {
 	await withShell(page, false);
 	await stopped(page, 'unknown');
-	await page.getByRole('button', { name: 'Report on GitHub' }).click();
+	await page.getByRole('button', { name: 'Report the problem' }).click();
 	await expect(page.getByText(FORM)).toBeVisible();
 	await expect(page.getByText(LOG)).toBeHidden();
 	await page.getByRole('button', { name: 'Show the file' }).click();
 	await expect(page.getByText(LOG)).toBeVisible();
 	// the keys are still there to press again, and another stop begins without the two lines
-	await expect(page.getByRole('button', { name: 'Report on GitHub' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Report the problem' })).toBeEnabled();
 	await stopped(page, 'setup_failed');
-	await expect(page.getByRole('button', { name: 'Report on GitHub' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Report the problem' })).toBeVisible();
 	await expect(page.getByText(FORM)).toBeHidden();
 	await expect(page.getByText(LOG)).toBeHidden();
 });
@@ -89,7 +89,7 @@ test('a stop with something to do offers no report', async ({ page }) => {
 	await withShell(page, true);
 	await stopped(page, 'disk_full');
 	await expect(page.getByRole('heading', { name: 'The disk is full' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Report on GitHub' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Report the problem' })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Show the file' })).toBeHidden();
 });
 
@@ -100,7 +100,7 @@ test('in a plain browser, with no shell to ask, it names the address and the log
 	await stopped(page, 'database_failed');
 	await expect(page.getByText(FORM)).toBeVisible();
 	await expect(page.getByText(LOG)).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Report on GitHub' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Report the problem' })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Try again' })).toBeHidden();
 });
 
@@ -110,8 +110,8 @@ test.describe('in German', () => {
 	test('the two keys say where they go', async ({ page }) => {
 		await withShell(page, true);
 		await stopped(page, 'database_failed');
-		await expect(page.getByText('füge die Datei server.log hinzu')).toBeVisible();
-		await page.getByRole('button', { name: 'Bei GitHub melden' }).click();
+		await expect(page.getByText('was in der Datei server.log steht')).toBeVisible();
+		await page.getByRole('button', { name: 'Problem melden' }).click();
 		await page.getByRole('button', { name: 'Datei zeigen' }).click();
 		await expect.poll(() => asked(page)).toEqual([['open_report_form'], ['show_log']]);
 	});

@@ -121,6 +121,12 @@ export const ERROR_CODES = [
 	'share_too_large',
 	'share_refused',
 	'share_gone',
+	// a problem, reported (a report is sent only when the person presses Send)
+	'report_what_empty',
+	'report_what_too_long',
+	'report_too_long',
+	'report_busy',
+	'report_not_sent',
 	// sign-in
 	'login_failed',
 	// anything else
