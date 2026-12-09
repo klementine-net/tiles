@@ -234,11 +234,24 @@ run started by hand keeps them on the run.
     and started there. Its server pushed its functions from inside the package and answered
     on its port, and the same script opened all seven tiles in Chrome without a window; none
     showed an error. The script did not look at the app's own window, and wrote nothing.
-- **Built, not run:** the workflow made the installers of all three releases (0.0.1, 0.0.2 and
-  0.0.3: the `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners
-  without an error in a build. For 0.0.3 the Apple silicon job was cancelled before it began,
-  because GitHub had no runner free for it, and built on a second start. Nobody has started
-  the macOS and Windows installers or the AppImage yet.
+  - **0.0.4 on data of 0.0.3:** no package of 0.0.4 was built or started on that machine. What
+    was run is the checkout's build of the release's commit, as one server: on a copy of the
+    data folder an installed 0.0.3 runs on (seven tiles) it pushed its functions, and the
+    script opened every tile in Chrome without a window; none showed an error, and the script
+    wrote nothing. Between the two versions nothing changed in how the data is kept. On an
+    empty data folder the browser tests ran against the same code as it was before the version
+    was set and one comment in the theme changed: 88 passed, 6 were skipped (sharing is off)
+    and 1 failed, the one that asks for the development server's person by name; it passed on
+    the development server. The one about a document's pictures misses in some runs, with
+    0.0.4's changes and without them (4 of 12 runs, and 2 of 6 on the commit before the new
+    look): after Ctrl+A its Backspaces can start before the caret has left the selection, and
+    then they delete the whole document.
+- **Built, not run:** the workflow made the installers of all four releases (0.0.1 to 0.0.4:
+  the `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without
+  an error in a build. For 0.0.3 the Apple silicon job was cancelled before it began, because
+  GitHub had no runner free for it, and built on a second start. Nobody has started the macOS
+  and Windows installers or the AppImage yet, and no `.deb` the workflow made either: the
+  ones installed for 0.0.2 and 0.0.3 were built on the machine they ran on.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
   developer account for each system. The app does not update itself: it says when a newer
