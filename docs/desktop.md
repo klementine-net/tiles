@@ -192,12 +192,18 @@ Each installer is then installed and started on a runner of its system, on a new
 runner that built it, and the job fails when a package does not come up.
 `.github/workflows/start.yml`, started by hand with a release's tag, does it with the files of
 a release that exists, a draft too, on runners that built nothing and so have only what the
-installer brings or asks for. A start has to show two things:
+installer brings or asks for. A start has to show three things:
 
 - **Its server is up:** the app's address answers with the app's page.
 - **Its own window ran the app:** the app knows its person. On a new data folder it knows
   nobody until a page of it has run in a browser, which makes the person's account, and the
   script loads no page: the only browser there is the package's window.
+- **The server is the package's own:** the Node the package carries runs under the app. An
+  app that finds none of its own files starts the server of the checkout it was built from,
+  where one lies at the same place, and on a runner one does.
+
+A server that says its start stopped ends the wait at once, and a start that failed prints the
+server's lines, the app's own, and the names of what the package holds.
 
 The `.deb` is installed with apt, so what it says it needs comes with it. The AppImage unpacks
 itself instead of mounting itself, so what is inside it is started and the mount is not. The

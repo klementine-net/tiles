@@ -7,12 +7,15 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DATABASE_PATH as gatePath } from '../server/gate.ts';
+import { STOPPED } from '../server/start-error.ts';
 import {
 	BASE,
 	CARRIED_NODE,
 	DATABASE_PATH,
 	MARK,
 	PERSON_QUERY,
+	STOPPED_LINE,
+	carriedRuns,
 	kindOf,
 	packagesIn,
 	stopFamily,
@@ -82,6 +85,7 @@ test('what the check asks is what the app and its shell say', () => {
 	assert.ok(shell.includes(`"${new URL(BASE).host}"`), "the shell's server is at the same address");
 	assert.ok(shell.includes(`"${CARRIED_NODE}"`), 'the shell names the carried Node the same');
 	assert.equal(DATABASE_PATH, gatePath);
+	assert.equal(STOPPED_LINE, `[start] ${STOPPED} `);
 	const [module, name] = PERSON_QUERY.split(':');
 	assert.ok(read(`convex/${module}.ts`).includes(`export const ${name} = query(`));
 });
@@ -177,6 +181,14 @@ test('every way a start fails has its own word', async () => {
 		assert.equal(await outcome(), 'no_server');
 		// The app is gone: nothing else is asked.
 		assert.equal(await outcome(false), 'ended');
+		// The server said that its start stopped: the wait ends there, with its word for why.
+		const stopped = await watch({
+			base: app.base,
+			alive: () => true,
+			stopped: () => 'port_taken',
+			...quick
+		});
+		assert.deepEqual([stopped.outcome, stopped.why], ['stopped', 'port_taken']);
 	} finally {
 		await app.close();
 	}
@@ -234,5 +246,19 @@ test(
 		assert.ok(running(child), 'the app is gone and what it started is not');
 		await stopFamily(parent, [parent, child]);
 		assert.ok(await gone(child));
+	}
+);
+
+test(
+	"a server that the carried Node does not run is not the package's own",
+	{ skip: process.platform === 'win32' },
+	async () => {
+		// What this test starts is run by the Node that runs the tests, as a checkout's server is.
+		const { parent, child } = await parentAndChild();
+		try {
+			assert.equal(carriedRuns(parent), false);
+		} finally {
+			await stopFamily(parent, [parent, child]);
+		}
 	}
 );

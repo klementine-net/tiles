@@ -10,13 +10,17 @@
  * packages in it; what is not a package for this system is passed over. `TILES_PACKAGES` in
  * the environment, a JSON list of paths, names more of them: the build hands over what it made
  * that way, the same in every system's shell. Each package is started on a new data folder of
- * its own and has to show two things:
+ * its own and has to show three things:
  *
  *   1. Its server is up: the app's address answers with the app's page.
  *   2. Its own window ran the app: the app knows its person. On a new data folder nobody is
  *      known until a page of the app has run in a browser, which makes the person's account
  *      (src/routes/_lib/components/app-root.svelte). This script loads no page, so the only
  *      browser there is the package's window.
+ *   3. The server is the package's own: the Node the package carries runs under the app. An
+ *      app that finds none of its own files starts the server of the checkout it was built
+ *      from, where there is one at the same place (src-tauri/src/lib.rs, `server_place`), and
+ *      on the runner that built it there is.
  *
  * Then everything it started is stopped. `--out` names the folder that keeps what a start
  * left: the app's own lines, the server's, and a picture of the screen where the system gives
@@ -38,6 +42,7 @@ import {
 	openSync,
 	readFileSync,
 	readdirSync,
+	readlinkSync,
 	realpathSync,
 	statSync,
 	writeFileSync
@@ -57,6 +62,8 @@ export const DATABASE_PATH = '/convex';
 export const PERSON_QUERY = 'account:me';
 /** The Node a package carries beside its program (src-tauri/src/lib.rs, `server_place`). */
 export const CARRIED_NODE = 'tiles-node';
+/** How the server's log begins the line that says why its start stopped (server/start-error.ts). */
+export const STOPPED_LINE = '[start] stopped: ';
 
 /** How long a first start may take: it fetches the database program and pushes the functions. */
 const SERVER_PATIENCE = 8 * 60_000;
@@ -135,7 +142,8 @@ function programIn(folder, names) {
 
 /*
  * Installing: each kind the way a person does it, as far as a script can. Each answers with
- * the program to start and what it needs in its environment.
+ * the program to start, what it needs in its environment, and the folder the package's files
+ * lie in where there is one to look into (`holds`, for the lines about a start that failed).
  */
 const INSTALL = {
 	// apt, so that what the package says it needs is installed with it. A runner's lists are
@@ -148,13 +156,15 @@ const INSTALL = {
 		const programs = files
 			.filter((path) => /^\/usr\/bin\/[^/]+$/.test(path))
 			.map((p) => basename(p));
-		return { program: programIn('/usr/bin', programs), env: {} };
+		const server = files.find((path) => path.endsWith('/app/server/start.ts'));
+		const holds = server ? resolve(server, '..', '..', '..') : null;
+		return { program: programIn('/usr/bin', programs), env: {}, holds };
 	},
 	// Nothing to install. It unpacks itself instead of mounting itself, which needs a library
 	// (FUSE 2) a runner does not have: what is inside is started, not the mount.
 	appimage(file) {
 		chmodSync(file, 0o755);
-		return { program: file, env: { APPIMAGE_EXTRACT_AND_RUN: '1' } };
+		return { program: file, env: { APPIMAGE_EXTRACT_AND_RUN: '1' }, holds: null };
 	},
 	// The app is copied out of the image, as dragging it to Applications does.
 	dmg(file) {
@@ -172,7 +182,11 @@ const INSTALL = {
 			run('hdiutil', ['detach', volume, '-force'], { quiet: true });
 		}
 		const folder = join(app, 'Contents', 'MacOS');
-		return { program: programIn(folder, readdirSync(folder)), env: {} };
+		return {
+			program: programIn(folder, readdirSync(folder)),
+			env: {},
+			holds: join(app, 'Contents')
+		};
 	},
 	// The installer, without its questions (`/S`). Where it put the app is found by the Node
 	// the app carries, in the places an installer for one person or for all uses.
@@ -193,7 +207,7 @@ const INSTALL = {
 					const folder = join(root, name);
 					if (!existsSync(join(folder, carried))) continue;
 					const programs = readdirSync(folder).filter((entry) => /\.exe$/i.test(entry));
-					return { program: programIn(folder, programs), env: {} };
+					return { program: programIn(folder, programs), env: {}, holds: folder };
 				}
 			}
 			await sleep(1000);
@@ -252,6 +266,7 @@ async function person(base) {
  *
  *   up           the server answered and the window ran the app
  *   ended        the app ended before both were seen
+ *   stopped      the server said that its start stopped (`stopped` gives its word for why)
  *   no_server    the app's page never answered
  *   no_database  the page answered, the question to the database never did
  *   no_window    both answered, and nobody was known to the end: no page ran
@@ -261,6 +276,7 @@ async function person(base) {
 export async function watch({
 	base = BASE,
 	alive,
+	stopped = () => null,
 	serverPatience = SERVER_PATIENCE,
 	windowPatience = WINDOW_PATIENCE,
 	pause = 1000
@@ -270,6 +286,8 @@ export async function watch({
 	let answered = false;
 	for (;;) {
 		if (!alive()) return { outcome: 'ended', serverAfter, windowAfter: null };
+		const why = stopped();
+		if (why !== null) return { outcome: 'stopped', why, serverAfter, windowAfter: null };
 		const now = Date.now() - began;
 		if (serverAfter === null) {
 			if (await pageUp(base)) serverAfter = Date.now() - began;
@@ -293,6 +311,7 @@ export async function watch({
 const SAID = {
 	up: 'It came up.',
 	ended: 'The app ended before it was up.',
+	stopped: "The app's server said that its start stopped.",
 	no_server: "The app's page never answered.",
 	no_database: "The app's page answered, but its database never did.",
 	no_window: "The server came up, but the app's own window never ran the app's page."
@@ -320,6 +339,52 @@ function family(pid) {
 		}
 	}
 	return found;
+}
+
+/** Whether the Node a package carries runs among what the app started. */
+export function carriedRuns(pid) {
+	if (process.platform === 'win32') {
+		const asked = spawnSync(
+			'powershell',
+			[
+				'-NoProfile',
+				'-Command',
+				`(Get-CimInstance Win32_Process -Filter "ParentProcessId=${Number(pid)}").Name`
+			],
+			{ encoding: 'utf8', timeout: 60_000 }
+		);
+		const names = (asked.stdout ?? '').split(/\r?\n/).map((name) => name.trim().toLowerCase());
+		return names.includes(`${CARRIED_NODE}.exe`);
+	}
+	const pids = family(pid);
+	if (process.platform === 'linux') {
+		return pids.some((each) => {
+			try {
+				return basename(readlinkSync(`/proc/${each}/exe`)) === CARRIED_NODE;
+			} catch {
+				return false;
+			}
+		});
+	}
+	return run('ps', ['-A', '-o', 'pid=', '-o', 'comm='])
+		.split('\n')
+		.map((row) => /^\s*(\d+)\s+(.*)$/.exec(row))
+		.some(
+			(row) => row && pids.includes(Number(row[1])) && basename(row[2].trim()) === CARRIED_NODE
+		);
+}
+
+/** The names in a folder, three folders deep, without what the app's packages hold. */
+function namesIn(folder, depth = 3, under = '') {
+	const names = [];
+	for (const entry of readdirSync(folder, { withFileTypes: true })) {
+		const name = `${under}${entry.name}${entry.isDirectory() ? '/' : ''}`;
+		names.push(name);
+		if (entry.isDirectory() && depth > 1 && entry.name !== 'node_modules') {
+			names.push(...namesIn(join(folder, entry.name), depth - 1, name));
+		}
+	}
+	return names;
 }
 
 /**
@@ -429,13 +494,28 @@ async function startOne(file, out) {
 				}, 2000);
 
 	try {
-		const seen = await watch({ alive: () => ended === null });
+		const stopped = () => {
+			const line = tail(join(data, 'server.log'), 400).find((l) => l.startsWith(STOPPED_LINE));
+			return line ? line.slice(STOPPED_LINE.length).trim() : null;
+		};
+		const seen = await watch({ alive: () => ended === null, stopped });
 		const seconds = (ms) => `${Math.round(ms / 1000)} s`;
 		if (seen.serverAfter !== null) say(`Its server answered after ${seconds(seen.serverAfter)}.`);
 		if (seen.windowAfter !== null)
 			say(`Its window ran the app after ${seconds(seen.windowAfter)}.`);
-		report.ok = seen.outcome === 'up';
-		if (!report.ok) say(`${SAID[seen.outcome]}${ended === null ? '' : ` (${ended})`}`);
+		// Asked whatever the outcome: a server that stopped may not have been the package's either.
+		const own = app.pid && ended === null ? carriedRuns(app.pid) : null;
+		if (own === true) say("The server is the package's own: the Node it carries runs it.");
+		if (own === false) {
+			say(
+				"The Node the package carries does not run under the app: the server is not the package's own. The app found none of its own files and started the checkout's."
+			);
+		}
+		report.ok = seen.outcome === 'up' && own === true;
+		if (seen.outcome !== 'up') {
+			const more = seen.why ?? (ended === null ? null : ended);
+			say(`${SAID[seen.outcome]}${more === null ? '' : ` (${more})`}`);
+		}
 		// A moment for the window to draw what it loaded, before the picture.
 		if (report.ok) await sleep(4000);
 		const shot = join(out, `${name}.png`);
@@ -453,6 +533,10 @@ async function startOne(file, out) {
 			for (const line of server.slice(-30)) console.log(`    ${line}`);
 			console.log("  The app's own last lines:");
 			for (const line of tail(lines, 30)) console.log(`    ${line}`);
+			if (installed.holds && existsSync(installed.holds)) {
+				console.log(`  What the package holds in ${installed.holds}:`);
+				for (const entry of namesIn(installed.holds).slice(0, 150)) console.log(`    ${entry}`);
+			}
 		}
 		for (let i = 0; i < 80 && (await listening(BASE)); i++) await sleep(250);
 	}
