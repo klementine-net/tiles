@@ -306,10 +306,12 @@ after 0.0.4. Whoever would rather open an issue finds a form on GitHub
   or the path, a stop with something to do has no keys, and a plain browser gets the address
   and the log's place. The shell's own test holds the address it opens, the same one the
   app's code writes. The site's side has its own tests, with a stand-in for its email
-  service, and its form was filled in in headless Chrome with the send answered there.
+  service, and its form was filled in in headless Chrome with the send answered there. The
+  live address was asked only what it refuses before it sends anything (a body that is not
+  JSON by its type, nothing written, no app named, an address that is none) and answered each
+  with its code.
   **Not checked:** no report has been sent: none from the app to the site, none from the
-  site's form, and no email has arrived anywhere. The site's route ran in Node's tests, not
-  in the runtime it is served from. A copy on a host has sent none either; on Cloudflare a
+  site's form, and no email has arrived anywhere. A copy on a host has sent none either; on Cloudflare a
   Worker that asks an address in its own zone reaches that zone's origin server and no other
   Worker, unless `global_fetch_strictly_public` is set, and then the form says „not sent“ and
   names the page. The shell that opens this page was compiled and tested on Linux only (the
