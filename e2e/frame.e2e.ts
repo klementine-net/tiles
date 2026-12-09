@@ -457,7 +457,7 @@ test('a problem is reported in a dialog, from Settings and from ⌘K: the report
 	await expect(report.getByText(/klementine\.net\/support\?/)).toBeVisible();
 
 	// An address that is none is said at its field, and what was written stays.
-	const email = report.getByLabel('Your email, if you want an answer');
+	const email = report.getByLabel('Your email (optional)');
 	await email.fill('nobody');
 	answer = { status: 400, json: { code: 'email_invalid', detail: 'x' } };
 	await send.click();

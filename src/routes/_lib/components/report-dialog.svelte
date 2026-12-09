@@ -96,12 +96,12 @@
 						autocomplete="email"
 						maxlength={254}
 						aria-invalid={status.is === 'fix' && status.field === 'email' ? true : undefined}
-						aria-describedby={status.is === 'fix' && status.field === 'email'
-							? `${id}-email-msg`
-							: undefined}
+						aria-describedby="{id}-email-msg"
 					/>
 					{#if status.is === 'fix' && status.field === 'email'}
 						<FieldError id="{id}-email-msg">{status.words}</FieldError>
+					{:else}
+						<FieldDescription id="{id}-email-msg">{m.report_email_hint()}</FieldDescription>
 					{/if}
 				</Field>
 				<div class="flex flex-col gap-1.5">
