@@ -245,7 +245,10 @@ you work on, then this.
   (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep
   working inside a frame of this app (`frame-ancestors 'self'`). A tab's right-click menu is
   the tile menu with „Pin tab“ (docs/desktop.md); a page asks the window to pin a tab only
-  through the bridge, which takes a path of this app and nothing else. To look at the window without
+  through the bridge, which takes a path of this app and nothing else. An installed app says
+  when a newer version is out and installs nothing (docs/desktop.md, New versions): its one
+  question to GitHub (`src/lib/server/update.ts`) names the client and says nothing else, so
+  never add to it, and the address of the download is copied, never opened. To look at the window without
   a person, run it on a virtual display with the Wayland session taken out of its environment
   (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11`), or it opens on the real screen.
 - Checks: `pnpm lint`, `pnpm test`, `pnpm check`, `pnpm build`, `pnpm build:worker` with

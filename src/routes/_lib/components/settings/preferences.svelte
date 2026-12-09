@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useConvexClient } from 'convex-svelte';
 	import { api } from '#convex/_generated/api.js';
+	import { Copier } from '#lib/clipboard.svelte.js';
 	import { LIMITS } from '#lib/errors.js';
 	import { codeOf, errorText } from '#lib/i18n.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -9,8 +10,10 @@
 	import { Input } from '#lib/registry/ui/input/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import { THEMES, type Theme } from '#lib/shell/appearance.js';
+	import { RELEASES_PAGE } from '#lib/update.js';
 	import { appearance } from '../../appearance.svelte.js';
 	import { reloadInto } from '../../settings.js';
+	import { updates } from '../../updates.svelte.js';
 	import {
 		Field,
 		FieldContent,
@@ -24,7 +27,9 @@
 	 * for the person's name (kept on Enter or when the field is left; Escape drops the change),
 	 * the appearance (as the rail's key, with System), the language (Paraglide's cookie; the
 	 * reload comes back to this section), Sign out once there is sign-in, and which version this
-	 * is. `name` is the name the database knows the person by; undefined while it loads.
+	 * is. A copy somebody downloaded also says there when a newer version is out, with the link
+	 * to its download, and has a last row that turns the looking off (`updates.svelte.ts`).
+	 * `name` is the name the database knows the person by; undefined while it loads.
 	 */
 	let { signedIn, name }: { signedIn: boolean; name: string | undefined } = $props();
 	const client = useConvexClient();
@@ -57,6 +62,9 @@
 			saving = false;
 		}
 	}
+	// The link to a newer version's download: copied, because the desktop window opens no
+	// address but the app's own.
+	const link = new Copier();
 	const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', de: 'Deutsch' };
 	const THEME_NAMES: Readonly<Record<Theme, () => string>> = {
 		system: m.theme_system,
@@ -167,8 +175,54 @@
 			<FieldTitle id="about-title">{m.settings_about()}</FieldTitle>
 			<FieldDescription>{m.settings_about_body()}</FieldDescription>
 		</FieldContent>
-		<p class="text-label whitespace-nowrap text-cream-ink-2">
-			{m.settings_version({ version: __APP_VERSION__, commit: __APP_COMMIT__ })}
-		</p>
+		<div class="flex w-60 flex-col items-end gap-1.5 text-right">
+			<p class="text-label whitespace-nowrap text-cream-ink-2">
+				{m.settings_version({ version: __APP_VERSION__, commit: __APP_COMMIT__ })}
+			</p>
+			{#if updates.latest}
+				<!-- a newer version is out: which one, and the link to its download -->
+				<p class="text-label text-cream-ink" data-testid="update-newer">
+					{m.update_newer({ latest: updates.latest })}
+				</p>
+				{#if link.failed}
+					<!-- the clipboard refused: the address itself, one click selects all of it -->
+					<p class="w-full rounded-sm bg-cream-sunk p-2 text-caption wrap-anywhere select-all">
+						{RELEASES_PAGE}
+					</p>
+					<p role="alert" class="text-caption text-danger-ink">{m.copy_failed()}</p>
+				{/if}
+				<Button size="sm" variant="secondary" onclick={() => link.copy(RELEASES_PAGE)}>
+					{link.copied ? m.action_copied() : m.action_copy_link()}
+				</Button>
+			{:else if updates.current}
+				<!-- asked, and this is the newest -->
+				<p class="text-caption text-cream-ink-2">{m.update_current()}</p>
+			{/if}
+			<!-- not asked, or the ask failed: the version alone -->
+		</div>
 	</Field>
+	{#if updates.offered}
+		<!-- only a copy somebody downloaded looks for new versions; the person may turn it off -->
+		<FieldSeparator />
+		<Field orientation="horizontal" aria-labelledby="updates-title">
+			<FieldContent>
+				<FieldTitle id="updates-title">{m.settings_updates()}</FieldTitle>
+				<FieldDescription>{m.settings_updates_body()}</FieldDescription>
+			</FieldContent>
+			<div class="flex gap-1">
+				<Button
+					size="sm"
+					variant={updates.on ? 'secondary' : 'quiet'}
+					aria-pressed={updates.on}
+					onclick={() => updates.set(true)}>{m.settings_updates_on()}</Button
+				>
+				<Button
+					size="sm"
+					variant={updates.on ? 'quiet' : 'secondary'}
+					aria-pressed={!updates.on}
+					onclick={() => updates.set(false)}>{m.settings_updates_off()}</Button
+				>
+			</div>
+		</Field>
+	{/if}
 </section>

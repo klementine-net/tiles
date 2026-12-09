@@ -6,6 +6,7 @@
 	import { installFocusModality } from '#lib/focus-modality.js';
 	import type { Snippet } from 'svelte';
 	import type { Viewer } from '#lib/viewer.js';
+	import { updates } from '../updates.svelte.js';
 	import { startWelcome } from '../welcome.js';
 	import DesktopWindow from '../../desktop/_lib/desktop-window.svelte';
 	import AppWindow from './app-window.svelte';
@@ -55,6 +56,8 @@
 		// Focus rings for the keyboard only, also when a script moves focus.
 		installFocusModality();
 		if (viewer.kind === 'dev') void account.ensure(client);
+		// Whether a newer version is out (a copy somebody downloaded asks, while the person lets it).
+		if (viewer.kind !== 'signed-out') updates.load();
 	});
 </script>
 

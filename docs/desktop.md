@@ -241,4 +241,49 @@ run started by hand keeps them on the run.
   the macOS and Windows installers or the AppImage yet.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
-  developer account for each system. No updates: a new version is a new download.
+  developer account for each system. The app does not update itself: it says when a newer
+  version is out (New versions, below), and the new version is a new download.
+
+## New versions
+
+An installed app says when a newer version is out, and installs nothing. This is in the
+versions after 0.0.3: 0.0.3 and the ones before it do not look.
+
+- **What it asks.** The app's server asks GitHub for this project's latest release
+  (`api.github.com/repos/klementine-net/tiles/releases/latest`), at most once a day, and after
+  an ask that failed again an hour later. The request names the client („Tiles“) and what it
+  accepts, and the app adds nothing else: no version, no id, nothing about the person or their
+  tiles. Node's own fetch adds what it adds to every request (which languages and encodings it
+  takes, `sec-fetch-mode`, the connection's headers), and GitHub sees the address the request
+  comes from, as any site does. It is the one request the app makes that
+  nobody pressed a key for (`src/lib/server/update.ts`).
+- **Who asks.** Only a server the desktop app started, which is a copy somebody downloaded. A
+  checkout (`pnpm start`, `pnpm dev`) and a host answer `off` and ask nobody: a checkout is
+  kept up to date with `git pull`, a host by whoever runs it. And the server asks only when one
+  of its pages asks it (`/api/update`), which a page does when it loads and every six hours
+  after, while the person lets it.
+- **What the person sees.** With a newer version out, the rail's Settings key carries a small
+  dot, and Settings, General says under the running version which version is out, with a key
+  that copies the address of its download
+  (`github.com/klementine-net/tiles/releases/latest`). It is copied, not opened: the window
+  opens no address but the app's own. Where the clipboard refuses, the address stands there to
+  be selected. When the running version is the newest, General says so; when the question got
+  no answer, it says nothing.
+- **Turning it off.** The last row of Settings, General („Look for new versions“, On and Off)
+  is there only on a copy that looks. Off is kept on the device: no page asks the server then,
+  so the server asks nobody.
+- **Checked:** `tests/update.test.ts` holds the comparison of versions as numbers, the one ask
+  a day, the hour after a failure, what the app hands to the request, and that a server the
+  desktop app did not start asks nobody; GitHub's answer is handed in there. What Node puts on
+  the wire was read once on a server on the same machine. `e2e/frame.e2e.ts` hands the
+  server's answer to the page and checks the dot, the line, the copied address and that
+  nothing is asked after Off. The built app, started from a checkout as one server with
+  `TILES_APP` naming a stand-in program (the desktop app names itself there), asked GitHub once, answered `current` (0.0.3 was
+  the latest release and the version it ran) and answered the next asks from what it kept;
+  without `TILES_APP` it answered `off`. An installed app has not been run with this, and no
+  release newer than the running one exists to be told about: the dot and the line have only
+  been rendered by these tests.
+- **Not built:** installing the new version from inside the app. The shell's framework has an
+  updater that downloads a signed update and installs it (for a `.deb` it asks for the
+  administrator's password). It needs a signing key of the project's own, kept safe for as
+  long as installed copies are to be updated, and a release built with it.

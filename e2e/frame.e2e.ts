@@ -343,6 +343,66 @@ test('Settings: sections, appearance, and the keyboard shortcuts', async ({ page
 	await expect(settings).toBeHidden();
 });
 
+test('a copy nobody downloaded does not look for new versions', async ({ page }) => {
+	// The development server is no downloaded copy: it answers `off` and asks nobody.
+	const answered = page.waitForResponse('**/api/update');
+	await home(page);
+	expect(await (await answered).json()).toEqual({ state: 'off' });
+	await rail(page).getByRole('button', { name: 'Settings' }).click();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await expect(settings.getByText(/^Version /)).toBeVisible();
+	await expect(settings.getByText('Look for new versions')).toHaveCount(0);
+	await expect(rail(page).getByText('New version')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+});
+
+test('a newer version: marked on the rail, said in Settings with its link, and the looking turned off', async ({
+	page,
+	context
+}) => {
+	// The server's answer is handed in: no test asks GitHub.
+	let asks = 0;
+	await page.route('**/api/update', (route) => {
+		asks++;
+		return route.fulfill({ json: { state: 'newer', latest: '99.0.0' } });
+	});
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await home(page);
+	const key = rail(page).getByRole('button', { name: 'Settings' });
+	await expect(key.getByText('New version')).toBeAttached();
+
+	await key.click();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await expect(settings.getByText(/^Version 99\.0\.0 is out\./)).toBeVisible();
+	await settings.getByRole('button', { name: 'Copy link' }).click();
+	await expect(settings.getByRole('button', { name: 'Copied' })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		'https://github.com/klementine-net/tiles/releases/latest'
+	);
+
+	// Turned off: the line and the mark go, and after a reload no page asks the server.
+	await settings.getByRole('button', { name: 'Off', exact: true }).click();
+	await expect(settings.getByText(/is out/)).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+	await expect(key.getByText('New version')).toHaveCount(0);
+	const before = asks;
+	await page.reload();
+	await expect(rail(page).getByRole('link', { name: 'All tiles' })).toBeVisible();
+	expect(asks).toBe(before);
+
+	// It is still offered while it is off, and turned on again it asks at once.
+	await rail(page).getByRole('button', { name: 'Settings' }).click();
+	await expect(settings.getByRole('button', { name: 'Off', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await settings.getByRole('button', { name: 'On', exact: true }).click();
+	await expect(settings.getByText(/^Version 99\.0\.0 is out\./)).toBeVisible();
+	expect(asks).toBe(before + 1);
+	await page.keyboard.press('Escape');
+});
+
 test('⌘K closed in place gives the focus back to the key that opened it', async ({ page }) => {
 	await home(page);
 	const search = rail(page).getByRole('button', { name: 'Search' });

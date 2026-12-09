@@ -212,7 +212,9 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   it stays over the name the sign-in or the computer gives: `account.rename`, `nameChosen`),
   the appearance (System, Light, Dark; the rail's key flips the same setting), the language,
   Sign out and the version (`__APP_VERSION__` and `__APP_COMMIT__`,
-  set by vite.config.ts). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
+  set by vite.config.ts). An installed desktop app also says there when a newer version is
+  out, and has a last row that turns the looking off; the rail's Settings key then carries a
+  small dot ([desktop.md](desktop.md), New versions). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
   empty state open it (`src/routes/_lib/settings.ts`); the open section is
   `page.state.settings` (shallow routing), so Back closes it. A new language reloads the page
   and opens General again. On a phone it fills the screen, the sections in a row above.

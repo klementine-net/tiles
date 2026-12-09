@@ -33,6 +33,7 @@
 	import { railActs } from '../rail-acts.js';
 	import { rail } from '../rail.svelte.js';
 	import { openSettings } from '../settings.js';
+	import { updates } from '../updates.svelte.js';
 	import RailDrop from './rail-drop.svelte';
 	import RailTile from './rail-tile.svelte';
 	import RailTileList from './rail-tile-list.svelte';
@@ -195,6 +196,10 @@
 		onclick={settings}
 	>
 		<GearSix size={18} aria-hidden="true" />{m.nav_settings()}
+		{#if updates.latest}
+			<!-- a newer version is out: Settings › General says which, and where its download is -->
+			<span class="news"><span class="sr-only">{m.update_mark()}</span></span>
+		{/if}
 	</button>
 
 	<div class="lists">
@@ -487,6 +492,15 @@
 		margin-left: auto;
 		display: flex;
 		gap: 2px;
+	}
+	/* A newer version is out: a quiet dot at the row's end, in the row's own ink. */
+	.news {
+		margin-left: auto;
+		flex: none;
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: currentColor;
 	}
 	/* Pinned and Tiles: the part of the rail that grows, scrolling by itself. */
 	.lists {
