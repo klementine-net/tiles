@@ -115,6 +115,9 @@ export function packagesIn(paths, platform = process.platform) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/** The temporary folder by its real path: on a Mac the usual one is reached through a link. */
+const TMP = realpathSync(tmpdir());
+
 /** Runs a program to its end and gives what it wrote; throws with its last lines when it fails. */
 function run(program, args, { quiet = false } = {}) {
 	const result = spawnSync(program, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -166,17 +169,19 @@ const INSTALL = {
 		chmodSync(file, 0o755);
 		return { program: file, env: { APPIMAGE_EXTRACT_AND_RUN: '1' }, holds: null };
 	},
-	// The app is copied out of the image, as dragging it to Applications does.
+	// The app is copied out of the image into Applications, as dragging it there does. Not into
+	// a folder of this script's own: a Mac's temporary folder is reached through a link (/var),
+	// and the app does not find its own files where its path has one. The window's framework
+	// refuses to say where the program is then, and the window says that Tiles couldn't start.
 	dmg(file) {
-		const place = mkdtempSync(join(tmpdir(), 'tiles-dmg-'));
-		const volume = join(place, 'volume');
-		mkdirSync(volume);
+		const volume = mkdtempSync(join(TMP, 'tiles-dmg-'));
 		run('hdiutil', ['attach', file, '-nobrowse', '-readonly', '-mountpoint', volume]);
 		let app;
 		try {
 			const name = readdirSync(volume).find((entry) => entry.endsWith('.app'));
 			if (!name) throw new Error(`No app in ${basename(file)}.`);
-			app = join(place, name);
+			app = join('/Applications', name);
+			if (existsSync(app)) throw new Error(`${app} is there already. Nothing was replaced.`);
 			run('ditto', [join(volume, name), app]);
 		} finally {
 			run('hdiutil', ['detach', volume, '-force'], { quiet: true });
@@ -470,7 +475,7 @@ async function startOne(file, out) {
 
 	// A folder of its own for every package: the person a second start finds there would be the
 	// first start's.
-	const data = mkdtempSync(join(tmpdir(), 'tiles-start-'));
+	const data = mkdtempSync(join(TMP, 'tiles-start-'));
 	const lines = join(out, `${name}.app.txt`);
 	const log = openSync(lines, 'w');
 	const env = { ...process.env, ...installed.env, TILES_DATA_DIR: data };
@@ -503,12 +508,12 @@ async function startOne(file, out) {
 		if (seen.serverAfter !== null) say(`Its server answered after ${seconds(seen.serverAfter)}.`);
 		if (seen.windowAfter !== null)
 			say(`Its window ran the app after ${seconds(seen.windowAfter)}.`);
-		// Asked whatever the outcome: a server that stopped may not have been the package's either.
-		const own = app.pid && ended === null ? carriedRuns(app.pid) : null;
+		// Whose server it is can only be asked of one that runs: one that stopped is gone.
+		const own = seen.serverAfter !== null && ended === null ? carriedRuns(app.pid) : null;
 		if (own === true) say("The server is the package's own: the Node it carries runs it.");
 		if (own === false) {
 			say(
-				"The Node the package carries does not run under the app: the server is not the package's own. The app found none of its own files and started the checkout's."
+				"The server that answered is not the package's own: the Node the package carries does not run under the app. The app found none of its own files and started a checkout's."
 			);
 		}
 		report.ok = seen.outcome === 'up' && own === true;
@@ -524,13 +529,16 @@ async function startOne(file, out) {
 	} finally {
 		if (looking) clearInterval(looking);
 		if (app.pid) await stopFamily(app.pid, lastSeen);
-		const server = tail(join(data, 'server.log'), 400).filter((line) =>
-			line.startsWith('[start] ')
-		);
+		const said = tail(join(data, 'server.log'), 400);
+		const server = said.filter((line) => line.startsWith('[start] '));
 		writeFileSync(join(out, `${name}.server.txt`), `${server.join('\n')}\n`);
 		if (!report.ok) {
-			console.log('  What the server said about its start:');
-			for (const line of server.slice(-30)) console.log(`    ${line}`);
+			// Everything the server wrote last, not only its lines about the start: a server that
+			// never began says why in Node's words. Nothing that could be a secret is repeated.
+			console.log("  The server's last lines:");
+			for (const line of said.filter((l) => !/secret|key|token/i.test(l)).slice(-30)) {
+				console.log(`    ${line}`);
+			}
 			console.log("  The app's own last lines:");
 			for (const line of tail(lines, 30)) console.log(`    ${line}`);
 			if (installed.holds && existsSync(installed.holds)) {
@@ -592,7 +600,7 @@ async function main(args) {
 		console.error(`No package for this system (${process.platform}) among what was named.`);
 		return 1;
 	}
-	out = resolve(out ?? mkdtempSync(join(tmpdir(), 'tiles-started-')));
+	out = resolve(out ?? mkdtempSync(join(TMP, 'tiles-started-')));
 	mkdirSync(out, { recursive: true });
 
 	const reports = [];

@@ -207,8 +207,8 @@ server's lines, the app's own, and the names of what the package holds.
 
 The `.deb` is installed with apt, so what it says it needs comes with it. The AppImage unpacks
 itself instead of mounting itself, so what is inside it is started and the mount is not. The
-app is copied out of the `.dmg`, and the Windows installer runs without its questions. On
-Linux the window runs on a virtual display. What a start left is kept on the run: the server's
+app is copied out of the `.dmg` into `/Applications`, and the Windows installer runs without
+its questions. On Linux the window runs on a virtual display. What a start left is kept on the run: the server's
 lines about its start, the app's own, and a picture of the screen where the system gives the
 script one. What a start cannot show: nobody looks at the window, and the warning for an
 unsigned app does not come up, because a file a script fetched does not carry the mark a
