@@ -30,8 +30,9 @@ stop the person cannot settle (the database or this version did not start, the c
 supported, the reason is not known) also says how to report it, with two smaller keys: „Report
 on GitHub“ opens the report form in the person's browser, and „Show the file“ picks
 `server.log` out in the system's file manager (on a Linux whose file manager cannot pick a file
-out, its folder is opened). Where the system opens nothing, the page shows the address or the
-path instead. All of these keys are commands of the shell (`start_again`, `choose_data_folder`,
+out, its folder is opened). Where the shell could start nothing to open the address, or nothing
+showed the file, the page shows the address or the path instead; a browser or a file manager
+that starts and then fails is not noticed. All of these keys are commands of the shell (`start_again`, `choose_data_folder`,
 `open_report_form`, `show_log`) that only the bundled page may call
 (`capabilities/start-page.json` names no remote address, and each command checks the page
 again): the app's pages, where a page tile runs HTML an agent wrote, never reach them.
@@ -159,6 +160,11 @@ an agent was given stay valid.
   - The window says nothing after an Export, so the person has to know to look in Downloads.
   - A link to another site (it does nothing: opening the system browser from here needs a way
     that agent-written HTML cannot use).
+  - The start page's two keys for reporting a stop were pressed in no window, on any system:
+    that the browser and the file manager then open was not tried, and neither was a browser
+    started from the AppImage, which inherits the settings its start script makes for GTK.
+    The page's side (which command a key calls, what stands there after a refusal) runs in
+    headless Chrome with a stand-in for the shell (`e2e/start-page.e2e.ts`).
   - A real display (NVIDIA and Wayland) has shown the window with the system's title bar,
     which the row of tabs has since replaced.
   - Moving and resizing the window by its own row could not be tried on the virtual display.
@@ -308,7 +314,10 @@ browser's download does.
   started what it had just made on the runner that made it: the `.deb` and the AppImage on
   Linux, the installer on Windows, the `.dmg` for Apple silicon and, while it was still
   built, the one for an Intel Mac. All five came up, by the same three things as above. The
-  Apple silicon job began on its third start: twice GitHub had no runner free for it.
+  Apple silicon job began on its third start: twice GitHub had no runner free for it. A second
+  such build, the first without the Intel Mac and with the shell's commands for reporting a
+  stop, made and started the four packages of its three systems; its Apple silicon job waited
+  ten minutes for a runner (GitHub's note on the job: capacity for those runners is short).
 - **A Mac's app in a folder reached through a link** does not find the files it carries: the
   window's framework refuses to say where the program is when its path has a link in it, the
   shell then looks where it was built, and the window says that Tiles couldn't start, without

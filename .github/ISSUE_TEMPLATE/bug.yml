@@ -17,7 +17,7 @@ body:
     id: report
     attributes:
       label: The report
-      description: 'In Tiles: Settings, General, Report a problem, then Copy report. A version without that key (0.0.4 and the ones before it): write its number from Settings, General, and your system.'
+      description: 'In Tiles: Settings, General, Report a problem, then copy the report and paste it here. If Tiles did not start: paste what the file server.log says (the start page shows where it is), or drop the file into the field above. A version without these keys (0.0.4 and the ones before it): write its number from Settings, General, and your system.'
       render: text
     validations:
       required: true

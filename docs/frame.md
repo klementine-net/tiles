@@ -254,8 +254,10 @@ version.
   person's browser, and „Show the file“ picks the log out in the system's file manager
   (`server.log` in the data folder), to be read and added by hand. That file is not filtered.
   The address and the file are the shell's own; the page hands in nothing (docs/desktop.md).
-  Where the system opens nothing, and in a plain browser, the page names the address and the
-  log's place instead.
+  Where the shell says that nothing opened, and in a plain browser, the page names the
+  address and the log's place instead. The form's second field shows what is pasted as plain
+  text and takes no file, so the log's words are pasted there, or the file is dropped into
+  the first field; the form says so.
 - **Checked:** `tests/report.test.ts` puts a made-up log through the filter (a database's
   line, another program's JSON, account names on three systems, a secret, a token), holds
   that only a server started with the desktop app's mark hands lines out, and that the app,
@@ -269,12 +271,16 @@ version.
   its command and hands nothing in, a refusal shows the address or the path, a stop with
   something to do has no keys, and a plain browser gets the address and the log's place; an
   agent looked at pictures of it in both languages and at a narrow window. The shell with the
-  two commands compiles on Linux.
+  two commands was built on Linux, Windows and macOS (Apple silicon) by a build started by
+  hand, and each package it made started there; a start that works never shows the two keys.
+  GitHub's page of the form's file, read by a script without signing in, shows the form with
+  its two fields and names no fault in it.
   **Not checked:** the two keys were pressed in no window of the app, on any system: that the
   browser and the file manager then open was not tried, and neither was a browser started
   from an AppImage, which inherits the settings its start script makes for GTK. The key on the
   page that says something failed was not rendered (no test reaches that page), no installed
-  app has shown the key in Settings, and the form has not been filled in by anyone.
+  app has shown the key in Settings, and the form at its own address, which asks for a
+  sign-in, has been seen and filled in by no one.
 
 ## Errors
 
