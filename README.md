@@ -70,9 +70,9 @@ computer.
 
 The installers are not signed: macOS asks for the app to be opened from Privacy & Security the
 first time, and Windows shows SmartScreen's warning. Only the Linux `.deb` has been installed
-and run so far. A new version is a new download. The versions after 0.0.3 say in Settings when
-a newer one is out (they ask GitHub once a day, which Settings turns off) and install nothing
-by themselves; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
+and run so far. A new version is a new download. From 0.0.4 on the app says in Settings when a
+newer one is out (it asks GitHub once a day, which Settings turns off) and installs nothing by
+itself; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
 
 ## Run it
 

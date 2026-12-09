@@ -246,8 +246,8 @@ run started by hand keeps them on the run.
 
 ## New versions
 
-An installed app says when a newer version is out, and installs nothing. This is in the
-versions after 0.0.3: 0.0.3 and the ones before it do not look.
+An installed app says when a newer version is out, and installs nothing. This is in 0.0.4 and
+the versions after it: 0.0.3 and the ones before it do not look.
 
 - **What it asks.** The app's server asks GitHub for this project's latest release
   (`api.github.com/repos/klementine-net/tiles/releases/latest`), at most once a day, and after
