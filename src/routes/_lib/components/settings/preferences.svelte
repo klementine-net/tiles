@@ -86,7 +86,7 @@
 		<div class="flex w-60 flex-col gap-1.5">
 			{#if name === undefined}
 				<!-- loading: the field's geometry -->
-				<Skeleton class="h-10 w-full" aria-hidden="true" />
+				<Skeleton class="h-9 w-full" aria-hidden="true" />
 			{:else}
 				<Input
 					size="sm"

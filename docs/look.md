@@ -17,10 +17,10 @@ the components as `#lib/registry/ui/<part>`.
   it: after a change there, they install the part again from its registry.
 - **Flat:** a button is a fill with a fine line around it, a field the recess fill with a fine
   line inside it, and neither is lit or casts a shadow; only what floats over the page does (a
-  menu, a dialog, a toast, a field docked over a list). A button of the default size and a
-  field are 44px tall, so the two stand as one row. Text to take elsewhere (a command, a
-  prompt) lies on the same recess as a field, without the line: the deeper ground is for a
-  track alone.
+  menu, a dialog, a toast, a field docked over a list). A button and a field are 44px tall at
+  the default size and 36px at the small one, so the two stand as one row at either; the
+  smallest button is 28px. Text to take elsewhere (a command, a prompt) lies on the same recess
+  as a field, without the line: the deeper ground is for a track alone.
 
 `src/app.css` imports Tailwind, the theme, `@klementine/svelte-draw`'s stylesheet and the
 fonts, served from the app's own address (Instrument Sans and JetBrains Mono from `@fontsource`:

@@ -409,7 +409,7 @@
 			bind:ref={presentKey}
 			size="sm"
 			variant="primary"
-			class="h-9 flex-none max-sm:w-9 max-sm:px-0"
+			class="flex-none max-sm:w-9 max-sm:px-0"
 			aria-label={m.slides_present()}
 			disabled={!presentable}
 			onclick={onpresent}

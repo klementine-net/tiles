@@ -7,7 +7,7 @@
 	 * row with the caret at the end. The native select wears the same classes, so the two are
 	 * indistinguishable at rest.
 	 *   default 44px, body type: a form field, beside an Input;
-	 *   sm      40px, tab type: a compact choice in a toolbar or a settings row; 44px to touch.
+	 *   sm      36px, tab type: a compact choice in a toolbar or a settings row; 44px to touch.
 	 *           (NativeSelect's `sm` keeps body type at the touch density: a real <select> under
 	 *           16px makes iOS zoom on focus; the button trigger here opens no keyboard.)
 	 */
@@ -23,8 +23,8 @@
 			size: {
 				default: 'h-11 rounded-md pe-3.5 ps-4 [&_[data-slot=select-caret]]:size-4.5',
 				sm: [
-					'relative h-10 rounded-[calc(var(--spacing)*3)] pe-3 ps-3.5 text-tab',
-					"before:absolute before:inset-x-0 before:-inset-y-0.5 before:content-['']",
+					'relative h-9 rounded-sm pe-2.5 ps-3 text-tab',
+					"before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
 					'[&_[data-slot=select-caret]]:size-4 [&_[data-slot=select-icon]_svg]:size-4.5'
 				]
 			}

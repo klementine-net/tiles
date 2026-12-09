@@ -22,8 +22,8 @@
 	 * Sizes (the SelectTrigger's and NativeSelect's, so a row of them lines up):
 	 *   default 44px, radius md 14, body type: a form field, the default Button's height, so a
 	 *           field and a Button beside it are one row (48px until 2026-12-09);
-	 *   sm      40px, radius 12, 14px in: a compact form (a popover, a settings row), beside a
-	 *           Button `sm`. It keeps body type (16px) at the touch density, where a phone
+	 *   sm      36px, radius sm 10, 12px in: a compact form (a popover, a settings row), beside a
+	 *           Button `sm` (40px until 2026-12-09). It keeps body type (16px) at the touch density, where a phone
 	 *           keyboard may open (iOS Safari zooms into a smaller field on focus), and steps
 	 *           down to tab type only at the fine density, as NativeSelect `sm`.
 	 * Callers that only borrow the surface (SelectTrigger, NativeSelect, Textarea) call it bare and
@@ -55,7 +55,7 @@
 		variants: {
 			size: {
 				default: 'h-11 rounded-md px-4 text-body',
-				sm: 'h-10 rounded-[calc(var(--spacing)*3)] px-3.5 text-body fine:text-tab'
+				sm: 'h-9 rounded-sm px-3 text-body fine:text-tab'
 			}
 		},
 		defaultVariants: { size: 'default' }
@@ -71,7 +71,7 @@
 
 	/**
 	 * Input: a single-line field for forms (sheets, settings), 44px tall, the default Button's
-	 * height; `size="sm"` is 40px, beside a Button `sm` (a one-field form in a popover). Flat on
+	 * height; `size="sm"` is 36px, beside a Button `sm` (a one-field form in a popover). Flat on
 	 * whatever it sits on (a fill and a fine line); `aria-invalid="true"` rings it in ink.
 	 *
 	 * Validation: without an `aria-invalid` of yours, the browser's own (`required`, `type="email"`,
@@ -100,7 +100,7 @@
 		...restProps
 	}: Omit<HTMLInputAttributes, 'type' | 'files' | 'size'> & {
 		ref?: HTMLInputElement | null;
-		/** `default` (44px) or `sm` (40px, a compact form). The HTML `size` attribute is not passed. */
+		/** `default` (44px) or `sm` (36px, a compact form). The HTML `size` attribute is not passed. */
 		size?: InputSize;
 		/** Single-line text types only; checkbox, radio and file have their own components. */
 		type?: 'text' | 'email' | 'search' | 'tel' | 'url' | 'password' | 'number' | 'date' | 'time';

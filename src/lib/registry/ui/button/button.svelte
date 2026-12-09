@@ -54,11 +54,16 @@
 				 * Side padding follows the air above the label, not the height: about 1.6 times it (the
 				 * golden ratio, rounded to the 2px grid), so a label sits in one even ring of air at every
 				 * size. Line box in px at the touch density: 44 − 24 → 10 above → 16 at the sides;
-				 * 40 − 20 → 10 → 16; 28 − 16 → 6 → 10.
+				 * 36 − 20 → 8 → 14 (12.8, taken up to the Chip's and the Toggle's 14, so a small Button
+				 * beside them is one geometry); 28 − 16 → 6 → 10.
 				 */
 				default: 'h-11 px-4 text-body font-semibold',
-				/* Drawn 40px; the ::before stretches the hit area to 44px without moving the layout. */
-				sm: "h-10 gap-1.5 px-4 text-tab before:absolute before:inset-x-0 before:-inset-y-0.5 [&_svg:not([class*='size-'])]:size-4.5",
+				/*
+				 * Drawn 36px, the Chip's and the Toggle's height (40px until 2026-12-09: too close to the
+				 * 44px default to read as a size of its own; the steps are 44, 36, 28). The ::before
+				 * stretches the hit area to 44px without moving the layout.
+				 */
+				sm: "h-9 gap-1.5 px-3.5 text-tab before:absolute before:inset-x-0 before:-inset-y-1 [&_svg:not([class*='size-'])]:size-4.5",
 				/* Inline in a row, 28px (Try again beside a failed write, a row's link); the ::before reaches 44px. */
 				xs: "h-7 gap-1 px-2.5 text-label before:absolute before:inset-x-0 before:-inset-y-2 [&_svg:not([class*='size-'])]:size-4",
 				/** Icon only, round, 44px (the mic, a header action). Give it an aria-label. */
@@ -88,7 +93,7 @@
 
 	/**
 	 * Button: primary (the accent fill), secondary (the plain fill), destructive (the rose fill) or
-	 * quiet (text), in sizes default (44px, the icon button's height), sm (40px, a 44px hit area), xs (28px, inline in a row:
+	 * quiet (text), in sizes default (44px, the icon button's height), sm (36px, a 44px hit area), xs (28px, inline in a row:
 	 * Try again, a row's link; a 44px hit area), icon (a 44px circle) and icon-sm (a 32px circle
 	 * in the chrome; a 44px hit area). Always a pill, always flat: a fill and its fine line, no
 	 * highlight and no drop. Pressing gives a little (scale 0.97).
