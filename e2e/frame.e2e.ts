@@ -356,6 +356,55 @@ test('a copy nobody downloaded does not look for new versions', async ({ page })
 	await page.keyboard.press('Escape');
 });
 
+test('a problem is reported from Settings: the report is shown whole, then it and the form are copied', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await home(page);
+	await rail(page).getByRole('button', { name: 'Settings' }).click();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const key = settings.getByRole('button', { name: 'Report a problem' });
+	await expect(settings.getByTestId('report')).toHaveCount(0);
+
+	// The development server is no desktop app's: it hands out no line of its log, and says so.
+	const answered = page.waitForResponse('**/api/report');
+	await key.click();
+	expect(await (await answered).json()).toEqual({ state: 'off' });
+	const report = settings.getByTestId('report');
+	await expect(report).toContainText(/Tiles \d+\.\d+\.\d+ \(\w+\), not the desktop app/);
+	await expect(report).toContainText('No log lines');
+	await expect(report).toContainText('Screen: /');
+
+	// A desktop app's server: its part is handed in, and the report carries it.
+	await page.route('**/api/report', (route) =>
+		route.fulfill({
+			json: {
+				state: 'desktop',
+				system: 'linux x64 6.8.0, Node v24.13.0',
+				lines: ['[start] open http://localhost:47610']
+			}
+		})
+	);
+	await key.click();
+	await expect(report).toContainText(/Tiles \d+\.\d+\.\d+ \(\w+\), the desktop app/);
+	await expect(report).toContainText('System: linux x64 6.8.0, Node v24.13.0');
+	await expect(report).toContainText('[start] open http://localhost:47610');
+
+	// Nothing is sent: the report is copied, and so is the form's address.
+	const copy = report.getByRole('button', { name: 'Copy', exact: true });
+	await copy.first().click();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+		/^Tiles .*, the desktop app\nSystem: linux x64 6\.8\.0, Node v24\.13\.0\nWindow: /
+	);
+	// The first key says „Copied“ for a moment: the one that still says „Copy“ is the form's.
+	await copy.last().click();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+		'https://github.com/klementine-net/tiles/issues/new?template=bug.yml'
+	);
+	await page.keyboard.press('Escape');
+});
+
 test('a newer version: marked on the rail, said in Settings with its link, and the looking turned off', async ({
 	page,
 	context

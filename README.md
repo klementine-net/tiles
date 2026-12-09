@@ -75,6 +75,14 @@ the window, and no person has opened the macOS or the Windows installer yet. The
 newer one is out (it asks GitHub once a day, which Settings turns off) and installs nothing by
 itself; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
 
+## Report a problem
+
+Problems are reported as an
+[issue on GitHub](https://github.com/klementine-net/tiles/issues/new?template=bug.yml), which
+is public. In versions after 0.0.4, Settings, General, „Report a problem“ puts a report
+together (the version, the system, the app's last log lines) and shows it whole, to be copied
+into the form. Tiles sends nothing by itself. [docs/frame.md](docs/frame.md)
+
 ## Run it
 
 From source, with Node 24.13 or newer and pnpm 11:

@@ -1,0 +1,23 @@
+name: Report a problem
+description: Something in Tiles went wrong, or does not do what it says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Read the report before you paste it: it holds the version, your system and the app's last log lines.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: 'In Tiles: Settings, General, Report a problem, then Copy report. A version without that key (0.0.4 and the ones before it): write its number from Settings, General, and your system.'
+      render: text
+    validations:
+      required: true

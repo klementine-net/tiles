@@ -214,10 +214,56 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   Sign out and the version (`__APP_VERSION__` and `__APP_COMMIT__`,
   set by vite.config.ts). An installed desktop app also says there when a newer version is
   out, and has a last row that turns the looking off; the rail's Settings key then carries a
-  small dot ([desktop.md](desktop.md), New versions). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
+  small dot ([desktop.md](desktop.md), New versions). Before that row stands „Report a
+  problem“ (Reporting a problem, below). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
   empty state open it (`src/routes/_lib/settings.ts`); the open section is
   `page.state.settings` (shallow routing), so Back closes it. A new language reloads the page
   and opens General again. On a phone it fills the screen, the sections in a row above.
+
+## Reporting a problem
+
+A problem is reported as an issue on GitHub, in a form (`.github/ISSUE_TEMPLATE/bug.yml`).
+The app sends nothing: it puts a report together, shows it whole, and the person copies it
+into the form. This is in the versions after 0.0.4; the form itself is there for every
+version.
+
+- **Where.** Settings, General, „Report a problem“, and the same key on the page that says
+  something failed, where the report also carries that page's reference. Under the key the
+  report appears with its Copy key, and under it the form's address with its own. The address
+  is copied, not opened: the desktop window opens no address but the app's own.
+- **What a report holds** (`src/lib/report.ts`; always in English): the version and commit,
+  how the app runs, what the window says it is (the browser's name for itself), the kind of
+  screen (a route's pattern, never an address with an id), and the failures this window logged
+  itself. From a server the desktop app started it also holds the system (`linux x64 …`, the
+  Node's version) and the last lines of that server's log: the lines about its start and the
+  failures nobody expected, at most 40 entries, the newest last.
+- **What it leaves out.** Of the log only those two kinds of line are taken, so nothing the
+  database or another program wrote comes along. An entry that could name a secret or a token
+  is left out whole. Paths lose the account's name (`/Users/~/…`). Of a failure the first
+  line of its message and eight lines of its stack are kept. A failure's message can still
+  quote what it failed on, which is why the report is shown before it is copied and why the
+  words above it say that issues are public.
+- **Who is handed log lines.** Only the window of a server the desktop app started
+  (`server/report.ts`, `/api/report`): that copy runs on the person's own machine, for the
+  person alone. A host and a checkout answer `off`, so a failure's message never reaches a
+  browser there; their report says so and carries what the window knows.
+- **A start that fails** has no server to ask. For a stop the person cannot settle (the
+  database or this version did not start, the computer is not supported, or the reason is not
+  known) the desktop app's start page names the form's address and the place of the log
+  (`server.log` in the data folder), to be read and added by hand. That file is not filtered.
+- **Checked:** `tests/report.test.ts` puts a made-up log through the filter (a database's
+  line, another program's JSON, account names on three systems, a secret, a token), holds
+  that only a server started with the desktop app's mark hands lines out, and that the app,
+  the start page and the README name the same form. `e2e/frame.e2e.ts` presses the key in
+  Settings on the development server (which answers `off`), then with a desktop app's answer
+  handed in, and reads both copies from the clipboard. The built app, started as one server
+  the way the desktop app starts it (its mark naming a stand-in program, its output in
+  `server.log`), answered with its system and its start lines; an agent looked at the row in
+  that server's Settings at a wide window and a phone's width. The start page was rendered in
+  headless Chrome, in both languages, for a stop that gets the line and two that do not.
+  **Not checked:** the key on the page that says something failed was not rendered (no test
+  reaches that page), no installed app has shown the key or the start page's line, and the
+  form has not been filled in by anyone.
 
 ## Errors
 

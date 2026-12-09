@@ -12,8 +12,10 @@
 	import { THEMES, type Theme } from '#lib/shell/appearance.js';
 	import { RELEASES_PAGE } from '#lib/update.js';
 	import { appearance } from '../../appearance.svelte.js';
+	import { ProblemReport } from '../../report.svelte.js';
 	import { reloadInto } from '../../settings.js';
 	import { updates } from '../../updates.svelte.js';
+	import ReportBlock from '../report-block.svelte';
 	import {
 		Field,
 		FieldContent,
@@ -29,6 +31,8 @@
 	 * reload comes back to this section), Sign out once there is sign-in, and which version this
 	 * is. A copy somebody downloaded also says there when a newer version is out, with the link
 	 * to its download, and has a last row that turns the looking off (`updates.svelte.ts`).
+	 * Before that row, „Report a problem“ puts a report together and shows it whole, to be
+	 * copied into the form on GitHub; nothing is sent from here (`report.svelte.ts`).
 	 * `name` is the name the database knows the person by; undefined while it loads.
 	 */
 	let { signedIn, name }: { signedIn: boolean; name: string | undefined } = $props();
@@ -65,6 +69,7 @@
 	// The link to a newer version's download: copied, because the desktop window opens no
 	// address but the app's own.
 	const link = new Copier();
+	const report = new ProblemReport();
 	const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', de: 'Deutsch' };
 	const THEME_NAMES: Readonly<Record<Theme, () => string>> = {
 		system: m.theme_system,
@@ -201,6 +206,23 @@
 			<!-- not asked, or the ask failed: the version alone -->
 		</div>
 	</Field>
+	<FieldSeparator />
+	<Field orientation="horizontal" aria-labelledby="report-title">
+		<FieldContent>
+			<FieldTitle id="report-title">{m.report_problem()}</FieldTitle>
+			<FieldDescription>{m.settings_report_body()}</FieldDescription>
+		</FieldContent>
+		<Button
+			size="sm"
+			variant="secondary"
+			aria-busy={report.making || undefined}
+			onclick={() => report.make()}>{m.report_problem()}</Button
+		>
+	</Field>
+	{#if report.text !== null}
+		<!-- the report, whole, before anything is copied -->
+		<ReportBlock text={report.text} />
+	{/if}
 	{#if updates.offered}
 		<!-- only a copy somebody downloaded looks for new versions; the person may turn it off -->
 		<FieldSeparator />

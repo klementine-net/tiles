@@ -15,7 +15,7 @@
  *   ORIGIN            the app's public address, when the host's proxy does not say it
  *   SHARE_URL         the sharing service tiles are shared to by link (docs/sharing.md); unset
  *                     or `off`: no tile can be shared by link (sharing is off for now)
- *   TILES_APP         the desktop app's program, when it started this (window.ts)
+ *   TILES_APP         the desktop app's program, when it started this (window.ts, report.ts)
  *
  * Listening on this machine only, nobody signs in: whoever opens it is its one person.
  */
@@ -26,7 +26,9 @@ import { fileURLToPath } from 'node:url';
 import { startBackend, type RunningBackend } from './backend.ts';
 import { isLoopbackAddress, type Mode } from './gate.ts';
 import { databaseProgram } from './program.ts';
+import { reportOf } from './report.ts';
 import { LIMITS } from '../src/lib/errors.ts';
+import { setReportSource } from '../src/lib/server/report.ts';
 import { setShowWindow } from '../src/lib/server/window.ts';
 import { computerName } from './person.ts';
 import { serve } from './serve.ts';
@@ -111,6 +113,8 @@ async function main(): Promise<void> {
 	delete env.PUBLIC_CONVEX_URL;
 	// An agent can bring the desktop app's window forward, where there is one (tiles_show).
 	setShowWindow(windowOf(env));
+	// And a report of a problem made in that window carries the end of this server's log.
+	setReportSource(reportOf(env, dataDir));
 	let server;
 	try {
 		server = await serve({

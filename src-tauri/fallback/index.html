@@ -157,6 +157,20 @@
 				outline: 2px solid currentColor;
 				outline-offset: 2px;
 			}
+			/* Where to report it: quiet, under the key. An address or a path is taken whole. */
+			.report {
+				margin-top: 20px;
+				font-size: 13px;
+			}
+			.report span {
+				display: block;
+			}
+			.report .take {
+				margin-top: 4px;
+				overflow-wrap: anywhere;
+				-webkit-user-select: all;
+				user-select: all;
+			}
 			.act:disabled {
 				opacity: 0.5;
 				cursor: default;
@@ -208,6 +222,12 @@
 				<h1 id="title"></h1>
 				<p id="text"></p>
 				<button type="button" class="act" id="act" hidden></button>
+				<!-- where to report a stop the person cannot settle, and the file that says more -->
+				<p class="report" id="report" hidden>
+					<span id="report-words"></span>
+					<span class="take" id="report-page"></span>
+					<span class="take" id="report-log"></span>
+				</p>
 			</div>
 		</main>
 		<script>
@@ -239,7 +259,9 @@
 					unknown: ['Tiles couldn’t start', '', 'again'],
 					choose: 'Choose folder',
 					again: 'Try again',
-					picker: 'Choose a folder for your tiles'
+					picker: 'Choose a folder for your tiles',
+					report:
+						'To report this, open the address in your browser and add what the file says. Issues there are public, so read it first.'
 				},
 				de: {
 					folder: [
@@ -285,7 +307,9 @@
 					unknown: ['Tiles konnte nicht starten', '', 'again'],
 					choose: 'Ordner wählen',
 					again: 'Erneut versuchen',
-					picker: 'Wähle einen Ordner für deine Tiles'
+					picker: 'Wähle einen Ordner für deine Tiles',
+					report:
+						'Um das zu melden, öffne die Adresse in deinem Browser und füge hinzu, was in der Datei steht. Meldungen dort sind öffentlich, lies sie also vorher.'
 				}
 			};
 			// The server's code for what stopped it (server/start-error.ts) and the shell's own
@@ -310,6 +334,13 @@
 				setup_failed: 'setup_failed',
 				unknown: 'unknown'
 			};
+
+			// The stops a person cannot settle themselves: these say where to report them. The rest
+			// say what to do instead (a folder, the disk, the other Tiles, the port, the network,
+			// Node), and need no report.
+			const REPORTED = ['platform', 'database_failed', 'setup_failed', 'unknown'];
+			// The form a problem is reported in (src/lib/report.ts names the same address).
+			const REPORT_PAGE = 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml';
 
 			// The steps of a start, in order, and the server's lines that begin and end each
 			// (server/start.ts, backend.ts, program.ts). A step shows once it has begun; one the
@@ -463,6 +494,15 @@
 				act.disabled = false;
 				act.dataset.key = key || '';
 				act.textContent = key ? WORDS[lang][key] : '';
+				// Where to report it, for a stop the person cannot settle; the log's place where
+				// the shell said it (a plain browser has none).
+				const report = document.getElementById('report');
+				report.hidden = !REPORTED.includes(stop);
+				document.getElementById('report-words').textContent = WORDS[lang].report;
+				document.getElementById('report-page').textContent = REPORT_PAGE;
+				const place = document.getElementById('report-log');
+				place.textContent = log || '';
+				place.hidden = !log;
 			};
 		</script>
 	</body>
