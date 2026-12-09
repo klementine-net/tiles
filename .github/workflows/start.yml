@@ -1,0 +1,77 @@
+name: Start a release
+
+# Installs and starts the installers of a release that exists, a draft too, each on a runner of
+# its system (scripts/start-package.mjs; docs/desktop.md, Packages). Started by hand, with the
+# release's tag. A runner here has built nothing, so it has only what the installer brings or
+# asks for. The release build does the same with what it has just built (release.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'The tag of the release whose files are started (v0.0.4)'
+        required: true
+        type: string
+
+# Write, because GitHub shows a draft only to a token that may write. The step that downloads
+# is the only one that is given the token.
+permissions:
+  contents: write
+
+jobs:
+  start:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (x64)
+            runner: ubuntu-22.04
+            files: '*_amd64.deb *_amd64.AppImage'
+          - name: macOS (Apple silicon)
+            runner: macos-15
+            files: '*_aarch64.dmg'
+          - name: macOS (Intel)
+            runner: macos-15-intel
+            files: '*_x64.dmg'
+          - name: Windows (x64)
+            runner: windows-latest
+            files: '*_x64-setup.exe'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The script needs Node and nothing else: no packages are installed.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+
+      - name: A display for the window, and the picture of it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb imagemagick
+
+      - name: The release's files for this system
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          FILES: ${{ matrix.files }}
+        run: |
+          patterns=()
+          for file in $FILES; do patterns+=(--pattern "$file"); done
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --dir packages "${patterns[@]}"
+          ls -l packages
+
+      - name: Install and start them
+        run: node scripts/start-package.mjs --out started packages
+
+      - name: Keep what the start left
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: started-${{ matrix.runner }}
+          path: started
+          if-no-files-found: ignore

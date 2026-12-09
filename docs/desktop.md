@@ -187,6 +187,27 @@ The installers are made by `.github/workflows/release.yml` on GitHub's runners, 
 NSIS installer). A tag `v*` makes a draft release with them, which the maintainer publishes; a
 run started by hand keeps them on the run.
 
+Each installer is then installed and started on a runner of its system, on a new data folder
+(`scripts/start-package.mjs`). The release build does it with what it has just built, on the
+runner that built it, and the job fails when a package does not come up.
+`.github/workflows/start.yml`, started by hand with a release's tag, does it with the files of
+a release that exists, a draft too, on runners that built nothing and so have only what the
+installer brings or asks for. A start has to show two things:
+
+- **Its server is up:** the app's address answers with the app's page.
+- **Its own window ran the app:** the app knows its person. On a new data folder it knows
+  nobody until a page of it has run in a browser, which makes the person's account, and the
+  script loads no page: the only browser there is the package's window.
+
+The `.deb` is installed with apt, so what it says it needs comes with it. The AppImage unpacks
+itself instead of mounting itself, so what is inside it is started and the mount is not. The
+app is copied out of the `.dmg`, and the Windows installer runs without its questions. On
+Linux the window runs on a virtual display. What a start left is kept on the run: the server's
+lines about its start, the app's own, and a picture of the screen where the system gives the
+script one. What a start cannot show: nobody looks at the window, and the warning for an
+unsigned app does not come up, because a file a script fetched does not carry the mark a
+browser's download does.
+
 - **Proven:** the Linux `.deb`, built on Linux with `pnpm desktop:package`.
   - 0.0.1 (108 MB, 335 MB installed): unpacked, made read-only and started on a virtual
     display with its own data folder, it pushed the functions from inside the package, answered

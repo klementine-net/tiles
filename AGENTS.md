@@ -238,7 +238,10 @@ you work on, then this.
 - **Desktop app:** `pnpm desktop` (`src-tauri/`, Tauri 2; it needs cargo on the PATH);
   `pnpm desktop:package` makes the installers, which carry Node and the built app
   (`scripts/desktop-app.mjs`), so a package is built on the system it is for, as
-  `.github/workflows/release.yml` does on GitHub's runners (docs/desktop.md, Packages). The
+  `.github/workflows/release.yml` does on GitHub's runners (docs/desktop.md, Packages). There
+  each package is also installed and started (`scripts/start-package.mjs`), and its window
+  counts as run once the app knows its person: so the person's account is made by a page in a
+  browser, never by the server (`tests/start-package.test.ts` holds it). The
   shell gives the pages no Tauri permission and opens no address but the app's own: keep it
   so, because a page tile runs HTML an agent wrote. Closing the window hides it
   (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal` there, and
