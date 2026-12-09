@@ -157,16 +157,33 @@
 				outline: 2px solid currentColor;
 				outline-offset: 2px;
 			}
-			/* Where to report it: quiet, under the key. An address or a path is taken whole. */
+			/* How to report it: quiet, under the key. */
 			.report {
+				display: grid;
+				justify-items: center;
+				gap: 8px;
 				margin-top: 20px;
 				font-size: 13px;
 			}
-			.report span {
-				display: block;
+			.ways {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 8px;
 			}
+			/* Its two keys: smaller and fainter than the key that may settle the stop. */
+			.act.way {
+				margin-top: 0;
+				height: 30px;
+				padding: 0 12px;
+				background: color-mix(in oklab, currentColor 6%, transparent);
+				font-size: 13px;
+			}
+			.act.way:hover {
+				background: color-mix(in oklab, currentColor 12%, transparent);
+			}
+			/* The address or the path, where a key cannot open it: taken whole. */
 			.report .take {
-				margin-top: 4px;
 				overflow-wrap: anywhere;
 				-webkit-user-select: all;
 				user-select: all;
@@ -222,12 +239,17 @@
 				<h1 id="title"></h1>
 				<p id="text"></p>
 				<button type="button" class="act" id="act" hidden></button>
-				<!-- where to report a stop the person cannot settle, and the file that says more -->
-				<p class="report" id="report" hidden>
-					<span id="report-words"></span>
-					<span class="take" id="report-page"></span>
-					<span class="take" id="report-log"></span>
-				</p>
+				<!-- how to report a stop the person cannot settle: the form, and the file that says more -->
+				<div class="report" id="report" hidden>
+					<p id="report-words"></p>
+					<div class="ways" id="report-ways" hidden>
+						<button type="button" class="act way" id="report-open"></button>
+						<button type="button" class="act way" id="report-show"></button>
+					</div>
+					<!-- where a key cannot do it (a plain browser, a system that opened nothing) -->
+					<p class="take" id="report-page" hidden></p>
+					<p class="take" id="report-log" hidden></p>
+				</div>
 			</div>
 		</main>
 		<script>
@@ -261,7 +283,9 @@
 					again: 'Try again',
 					picker: 'Choose a folder for your tiles',
 					report:
-						'To report this, open the address in your browser and add what the file says. Issues there are public, so read it first.'
+						'To report this, open the form on GitHub and add the file server.log. Issues there are public, so read the file first.',
+					report_open: 'Report on GitHub',
+					report_show: 'Show the file'
 				},
 				de: {
 					folder: [
@@ -309,7 +333,9 @@
 					again: 'Erneut versuchen',
 					picker: 'Wähle einen Ordner für deine Tiles',
 					report:
-						'Um das zu melden, öffne die Adresse in deinem Browser und füge hinzu, was in der Datei steht. Meldungen dort sind öffentlich, lies sie also vorher.'
+						'Um das zu melden, öffne das Formular bei GitHub und füge die Datei server.log hinzu. Meldungen dort sind öffentlich, lies die Datei also vorher.',
+					report_open: 'Bei GitHub melden',
+					report_show: 'Datei zeigen'
 				}
 			};
 			// The server's code for what stopped it (server/start-error.ts) and the shell's own
@@ -335,11 +361,12 @@
 				unknown: 'unknown'
 			};
 
-			// The stops a person cannot settle themselves: these say where to report them. The rest
+			// The stops a person cannot settle themselves: these say how to report them. The rest
 			// say what to do instead (a folder, the disk, the other Tiles, the port, the network,
 			// Node), and need no report.
 			const REPORTED = ['platform', 'database_failed', 'setup_failed', 'unknown'];
-			// The form a problem is reported in (src/lib/report.ts names the same address).
+			// The form a problem is reported in (src/lib/report.ts names the same address, and so
+			// does the shell, which opens its own). Shown here only where the key cannot open it.
 			const REPORT_PAGE = 'https://github.com/klementine-net/tiles/issues/new?template=bug.yml';
 
 			// The steps of a start, in order, and the server's lines that begin and end each
@@ -440,7 +467,8 @@
 			};
 			show('');
 
-			// The shell's two commands for this page (src/lib.rs: start_again, choose_data_folder).
+			// The shell's commands for this page (src/lib.rs): start_again and choose_data_folder
+			// for the key that may settle a stop, open_report_form and show_log for reporting one.
 			const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
 			const act = document.getElementById('act');
 			act.addEventListener('click', async () => {
@@ -455,6 +483,24 @@
 				// Shown again on the shell's next word, even when it is the same failure.
 				shownStop = undefined;
 			});
+
+			// The two keys that report a stop: the form in the person's browser, the log in the
+			// file manager. The address and the file are the shell's own, so nothing is handed
+			// in. Where the shell says nothing opened, the address or the path is shown instead.
+			const WAYS = [
+				['report-open', 'open_report_form', 'report-page'],
+				['report-show', 'show_log', 'report-log']
+			];
+			for (const [key, command, line] of WAYS) {
+				const way = document.getElementById(key);
+				way.addEventListener('click', async () => {
+					way.disabled = true;
+					const opened = await invoke(command).catch(() => false);
+					way.disabled = false;
+					const instead = document.getElementById(line);
+					if (!opened && instead.textContent) instead.hidden = false;
+				});
+			}
 
 			let shownLines = null;
 			let shownStop = null;
@@ -494,15 +540,20 @@
 				act.disabled = false;
 				act.dataset.key = key || '';
 				act.textContent = key ? WORDS[lang][key] : '';
-				// Where to report it, for a stop the person cannot settle; the log's place where
-				// the shell said it (a plain browser has none).
+				// How to report it, for a stop the person cannot settle: the two keys where the
+				// shell can do it, else (a plain browser) the address and the log's place.
 				const report = document.getElementById('report');
 				report.hidden = !REPORTED.includes(stop);
 				document.getElementById('report-words').textContent = WORDS[lang].report;
-				document.getElementById('report-page').textContent = REPORT_PAGE;
+				document.getElementById('report-open').textContent = WORDS[lang].report_open;
+				document.getElementById('report-show').textContent = WORDS[lang].report_show;
+				document.getElementById('report-ways').hidden = !invoke;
+				const form = document.getElementById('report-page');
+				form.textContent = REPORT_PAGE;
+				form.hidden = !!invoke;
 				const place = document.getElementById('report-log');
 				place.textContent = log || '';
-				place.hidden = !log;
+				place.hidden = !!invoke || !log;
 			};
 		</script>
 	</body>

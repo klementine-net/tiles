@@ -230,7 +230,8 @@ version.
 - **Where.** Settings, General, „Report a problem“, and the same key on the page that says
   something failed, where the report also carries that page's reference. Under the key the
   report appears with its Copy key, and under it the form's address with its own. The address
-  is copied, not opened: the desktop window opens no address but the app's own.
+  is copied, not opened: the desktop window opens no address but the app's own, and a page of
+  the app has no way to have the system open one.
 - **What a report holds** (`src/lib/report.ts`; always in English): the version and commit,
   how the app runs, what the window says it is (the browser's name for itself), the kind of
   screen (a route's pattern, never an address with an id), and the failures this window logged
@@ -249,8 +250,12 @@ version.
   browser there; their report says so and carries what the window knows.
 - **A start that fails** has no server to ask. For a stop the person cannot settle (the
   database or this version did not start, the computer is not supported, or the reason is not
-  known) the desktop app's start page names the form's address and the place of the log
+  known) the desktop app's start page has two keys: „Report on GitHub“ opens the form in the
+  person's browser, and „Show the file“ picks the log out in the system's file manager
   (`server.log` in the data folder), to be read and added by hand. That file is not filtered.
+  The address and the file are the shell's own; the page hands in nothing (docs/desktop.md).
+  Where the system opens nothing, and in a plain browser, the page names the address and the
+  log's place instead.
 - **Checked:** `tests/report.test.ts` puts a made-up log through the filter (a database's
   line, another program's JSON, account names on three systems, a secret, a token), holds
   that only a server started with the desktop app's mark hands lines out, and that the app,
@@ -259,11 +264,17 @@ version.
   handed in, and reads both copies from the clipboard. The built app, started as one server
   the way the desktop app starts it (its mark naming a stand-in program, its output in
   `server.log`), answered with its system and its start lines; an agent looked at the row in
-  that server's Settings at a wide window and a phone's width. The start page was rendered in
-  headless Chrome, in both languages, for a stop that gets the line and two that do not.
-  **Not checked:** the key on the page that says something failed was not rendered (no test
-  reaches that page), no installed app has shown the key or the start page's line, and the
-  form has not been filled in by anyone.
+  that server's Settings at a wide window and a phone's width. `e2e/start-page.e2e.ts` opens
+  the start page as a file in headless Chrome, with a stand-in for the shell: each key calls
+  its command and hands nothing in, a refusal shows the address or the path, a stop with
+  something to do has no keys, and a plain browser gets the address and the log's place; an
+  agent looked at pictures of it in both languages and at a narrow window. The shell with the
+  two commands compiles on Linux.
+  **Not checked:** the two keys were pressed in no window of the app, on any system: that the
+  browser and the file manager then open was not tried, and neither was a browser started
+  from an AppImage, which inherits the settings its start script makes for GTK. The key on the
+  page that says something failed was not rendered (no test reaches that page), no installed
+  app has shown the key in Settings, and the form has not been filled in by anyone.
 
 ## Errors
 
@@ -306,5 +317,6 @@ version.
   dragging onto a project and the Trash, the Trash, Settings, a cut connection, restoring a
   document's, a sheet's and a deck's version with their editors open, Import, Copy link and
   „Move to“ (`frame.e2e.ts`); and every screen of the frame through axe in light and dark, plus
-  the way past the rail by keyboard (`a11y.e2e.ts`). `pnpm e2e` with the app and Convex running
-  locally; not in CI yet (it needs a backend there).
+  the way past the rail by keyboard (`a11y.e2e.ts`). The desktop app's start page is opened as
+  a file, with a stand-in for the shell (`start-page.e2e.ts`). `pnpm e2e` with the app and
+  Convex running locally; not in CI yet (it needs a backend there).

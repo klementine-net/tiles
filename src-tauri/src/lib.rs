@@ -474,9 +474,40 @@ async fn choose_data_folder(webview: tauri::Webview, title: String) -> bool {
     true
 }
 
+/// The form a problem is reported in (src/lib/report.ts names the same address).
+const REPORT_PAGE: &str = "https://github.com/klementine-net/tiles/issues/new?template=bug.yml";
+
+/// The start page's „Report on GitHub“: the report form, in the person's browser. The address
+/// is this file's own and the page hands in nothing, so no page can have another one opened.
+/// False if the system has nothing to open it with: the page then shows the address.
+#[tauri::command]
+async fn open_report_form(webview: tauri::Webview) -> bool {
+    use tauri_plugin_opener::OpenerExt;
+    if !from_start_page(&webview) {
+        return false;
+    }
+    webview.opener().open_url(REPORT_PAGE, None::<&str>).is_ok()
+}
+
+/// The start page's „Show the file“: this app's own log, picked out in the system's file
+/// manager (on a Linux whose file manager cannot pick a file out, its folder). The file is the
+/// shell's own and the page hands in nothing. False if nothing showed it: the page then shows
+/// the path.
+#[tauri::command]
+async fn show_log(webview: tauri::Webview) -> bool {
+    use tauri_plugin_opener::OpenerExt;
+    if !from_start_page(&webview) {
+        return false;
+    }
+    let log = log_file(webview.app_handle());
+    webview.opener().reveal_item_in_dir(log).is_ok()
+}
+
 /// Whether the window may go to an address: this app's own pages and nothing else. Another
 /// site's address is refused and nothing is opened for it, here or in the system's browser: a
 /// page tile runs HTML an agent wrote, and this callback cannot tell its frame from the window.
+/// (The one address the shell hands the system's browser is its own, `REPORT_PAGE`, on the
+/// bundled start page's key.)
 fn own_page(url: &Url) -> bool {
     let server = server_url();
     let bundled = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
@@ -564,7 +595,19 @@ pub fn run() {
         .manage(Up(AtomicBool::new(false)))
         .manage(Again(AtomicBool::new(false)))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![start_again, choose_data_folder])
+        // What opens the report form and shows the log, called from this file only: no page
+        // gets one of its commands, and it puts no script of its own into a page.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![
+            start_again,
+            choose_data_folder,
+            open_report_form,
+            show_log
+        ])
         .setup(|app| {
             #[cfg(not(target_os = "macos"))]
             background::tray::put(app.handle());

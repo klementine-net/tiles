@@ -240,17 +240,28 @@ test('every place that names the form names the same one, and the form is there'
 	const form = read('../.github/ISSUE_TEMPLATE/bug.yml');
 	assert.match(form, /^name: /m);
 	assert.match(form, /^description: /m);
-	// the desktop app's start page has no server to ask: it carries the address itself, says
-	// where to report in both languages, and only for stops that are words it has
+	// the desktop app's start page has no server to ask: its two keys ask the shell, which
+	// opens its own copy of the address and its own log; the page carries the address for
+	// where a key cannot open it, says how to report in both languages and names the log,
+	// and only for stops that are words it has
 	const start = read('../src-tauri/fallback/index.html');
+	const shell = read('../src-tauri/src/lib.rs');
 	assert.ok(start.includes(`const REPORT_PAGE = '${REPORT_PAGE}';`));
-	assert.equal(start.split('\treport:\n').length - 1, 2, 'words in both languages');
+	assert.ok(shell.includes(`const REPORT_PAGE: &str = "${REPORT_PAGE}";`));
+	for (const words of ['report:\n', "report_open: '", "report_show: '"])
+		assert.equal(start.split(`\t${words}`).length - 1, 2, `${words.trim()} in both languages`);
+	assert.ok(
+		start.includes(`the file ${LOG_NAME}.`) && start.includes(`die Datei ${LOG_NAME} hinzu.`)
+	);
+	assert.ok(start.includes("['report-open', 'open_report_form', 'report-page']"));
+	assert.ok(start.includes("['report-show', 'show_log', 'report-log']"));
+	assert.ok(start.includes('await invoke(command)'), 'a key hands the shell nothing');
 	const reported = /const REPORTED = \[([^\]]+)\]/.exec(start)?.[1].match(/[a-z_]+/g) ?? [];
 	assert.ok(reported.length > 0);
 	for (const stop of reported) {
 		assert.equal(start.split(`\t${stop}: [`).length - 1, 2, `the page has words for ${stop}`);
 	}
 	assert.ok(read('../README.md').includes(REPORT_PAGE));
-	// and the log the report reads is the one the desktop app writes
-	assert.ok(read('../src-tauri/src/lib.rs').includes(`.join("${LOG_NAME}")`));
+	// and the log the report reads is the one the desktop app writes, and shows
+	assert.ok(shell.includes(`.join("${LOG_NAME}")`));
 });

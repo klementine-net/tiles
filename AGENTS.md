@@ -243,8 +243,12 @@ you work on, then this.
   counts as run once the app knows its person: so the person's account is made by a page in a
   browser, never by the server (`tests/start-package.test.ts` holds it). The
   shell gives the pages no Tauri permission and opens no address but the app's own: keep it
-  so, because a page tile runs HTML an agent wrote. Closing the window hides it
-  (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal` there, and
+  so, because a page tile runs HTML an agent wrote. One address and one file leave through
+  the system instead (the report form in the person's browser, `server.log` in the file
+  manager): both are the shell's own, on keys of the bundled start page that hand nothing in
+  (`open_report_form`, `show_log`), and no page of the app has such a key. Closing the window
+  hides it (`src-tauri/src/background.rs`); whatever brings it forward goes through `reveal`
+  there, and
   it never hides where no tray icon could bring it back. The window's tabs are web code
   (`src/routes/desktop`, `src/lib/desktop`), one frame per tab; a page of the app must keep
   working inside a frame of this app (`frame-ancestors 'self'`). A tab's right-click menu is

@@ -50,18 +50,36 @@ test('the start page says what to do for every code the start can write', () => 
 		assert.ok(shell.includes(`"${word}"`), word);
 });
 
-test('only the bundled start page may start again or choose the data folder', () => {
+test('only the bundled start page reaches the shell’s commands, and it names nothing to open', () => {
 	const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 	const capability = JSON.parse(read('../src-tauri/capabilities/start-page.json'));
 	assert.equal(capability.remote, undefined, 'no address of the app reaches them');
-	assert.deepEqual(capability.permissions, ['allow-start-again', 'allow-choose-data-folder']);
+	assert.deepEqual(capability.permissions, [
+		'allow-start-again',
+		'allow-choose-data-folder',
+		'allow-open-report-form',
+		'allow-show-log'
+	]);
 	// the commands need a permission at all, and each checks the page itself
 	const build = read('../src-tauri/build.rs');
-	assert.ok(build.includes('.commands(&["start_again", "choose_data_folder"])'));
 	const shell = read('../src-tauri/src/lib.rs');
-	assert.equal(shell.split('if !from_start_page(&webview)').length - 1, 1);
+	const commands = ['start_again', 'choose_data_folder', 'open_report_form', 'show_log'];
+	for (const command of commands) {
+		assert.ok(build.includes(`"${command}"`), `${command} needs a permission`);
+		assert.ok(shell.includes(`fn ${command}(webview: tauri::Webview`), `${command} is there`);
+	}
+	assert.match(shell, new RegExp(`generate_handler!\\[\\s*${commands.join(',\\s*')}\\s*\\]`));
+	assert.equal(shell.split('if !from_start_page(&webview)').length - 1, 3);
 	assert.equal(shell.split('if from_start_page(&webview)').length - 1, 1);
-	// and the title-bar capability, which the app's pages get, has none of it
-	const bar = read('../src-tauri/capabilities/default.json');
-	assert.ok(!bar.includes('start-again') && !bar.includes('choose-data-folder'));
+	// the two that open something outside the window take the page's word for nothing: the
+	// address and the file are the shell's own
+	assert.ok(shell.includes('async fn open_report_form(webview: tauri::Webview) -> bool {'));
+	assert.ok(shell.includes('async fn show_log(webview: tauri::Webview) -> bool {'));
+	// what opens them is called from the shell only: it puts no script of its own into a
+	// page, and no page is allowed one of its commands
+	assert.ok(shell.includes('.open_js_links_on_click(false)'));
+	// and the title-bar capability, which the app's pages get, moves the window and no more
+	const bar = JSON.parse(read('../src-tauri/capabilities/default.json'));
+	assert.ok(bar.permissions.length > 0);
+	for (const permission of bar.permissions) assert.match(permission, /^core:window:allow-/);
 });

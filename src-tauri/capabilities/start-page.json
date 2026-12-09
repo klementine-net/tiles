@@ -1,7 +1,12 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "start-page",
-	"description": "The bundled start page, when a start stopped, may start it again, and may ask for another data folder (the system's folder picker opens; the choice is the person's). Only the bundled page: it names no remote address, so the app's pages on 127.0.0.1 never get these.",
+	"description": "The bundled start page, when a start stopped, may start it again, may ask for another data folder (the system's folder picker opens; the choice is the person's), and may have the report form opened in the person's browser and the app's log shown in the file manager (the address and the file are the shell's own: the page hands in nothing). Only the bundled page: it names no remote address, so the app's pages on 127.0.0.1 never get these.",
 	"windows": ["main"],
-	"permissions": ["allow-start-again", "allow-choose-data-folder"]
+	"permissions": [
+		"allow-start-again",
+		"allow-choose-data-folder",
+		"allow-open-report-form",
+		"allow-show-log"
+	]
 }

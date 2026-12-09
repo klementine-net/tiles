@@ -25,10 +25,19 @@ folder“ where the data folder can't be used (the system's folder picker; the c
 the app's settings folder as `data-folder`, and `TILES_DATA_DIR` still comes first), „Try
 again“ where starting anew may help, none where the person can do nothing. The server writes a
 code for what stopped it into its log (`[start] stopped: <code>`, `server/start-error.ts`), and
-the page has words for every code; the log itself stays in the data folder (`server.log`). The
-two keys are commands of the shell (`start_again`, `choose_data_folder`) that only the bundled
-page may call (`capabilities/start-page.json` names no remote address, and each command checks
-the page again): the app's pages, where a page tile runs HTML an agent wrote, never reach them. Closing the window
+the page has words for every code; the log itself stays in the data folder (`server.log`). A
+stop the person cannot settle (the database or this version did not start, the computer is not
+supported, the reason is not known) also says how to report it, with two smaller keys: „Report
+on GitHub“ opens the report form in the person's browser, and „Show the file“ picks
+`server.log` out in the system's file manager (on a Linux whose file manager cannot pick a file
+out, its folder is opened). Where the system opens nothing, the page shows the address or the
+path instead. All of these keys are commands of the shell (`start_again`, `choose_data_folder`,
+`open_report_form`, `show_log`) that only the bundled page may call
+(`capabilities/start-page.json` names no remote address, and each command checks the page
+again): the app's pages, where a page tile runs HTML an agent wrote, never reach them.
+The two that open something take nothing from the page: the address and the file are the
+shell's own. Tauri's opener plugin opens them, called from the shell only: it puts no script
+into a page, and no page is allowed one of its commands. Closing the window
 keeps all of it running (In the background, below). Quitting stops the server and its database;
 so does killing the app (Linux). Opening it a second time brings the first window forward. Its
 own ports are 47610 (the app, and `http://localhost:47610/mcp` for
@@ -339,7 +348,8 @@ the versions after it: 0.0.3 and the ones before it do not look.
   dot, and Settings, General says under the running version which version is out, with a key
   that copies the address of its download
   (`github.com/klementine-net/tiles/releases/latest`). It is copied, not opened: the window
-  opens no address but the app's own. Where the clipboard refuses, the address stands there to
+  opens no address but the app's own, and a page of the app has no way to have the system open
+  one. Where the clipboard refuses, the address stands there to
   be selected. When the running version is the newest, General says so; when the question got
   no answer, it says nothing.
 - **Turning it off.** The last row of Settings, General („Look for new versions“, On and Off)
