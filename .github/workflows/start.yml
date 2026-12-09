@@ -30,9 +30,6 @@ jobs:
           - name: macOS (Apple silicon)
             runner: macos-15
             files: '*_aarch64.dmg'
-          - name: macOS (Intel)
-            runner: macos-15-intel
-            files: '*_x64.dmg'
           - name: Windows (x64)
             runner: windows-latest
             files: '*_x64-setup.exe'

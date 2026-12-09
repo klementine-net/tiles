@@ -63,14 +63,15 @@ Tiles is a SvelteKit app on [Convex](https://www.convex.dev).
 ## Get the desktop app
 
 Each [release](https://github.com/klementine-net/tiles/releases/latest) has an installer for
-macOS (Apple silicon and Intel), Windows and Linux (a `.deb` and an AppImage): download the
-file for your system and open it. The app needs nothing else on the computer. Its first start
-fetches the database program (50 to 65 MB), and what you make is kept in a folder on your
-computer.
+macOS (Apple silicon), Windows and Linux (a `.deb` and an AppImage): download the file for
+your system and open it. The app needs nothing else on the computer. Its first start fetches
+the database program (50 to 65 MB), and what you make is kept in a folder on your computer.
 
 The installers are not signed: macOS asks for the app to be opened from Privacy & Security the
-first time, and Windows shows SmartScreen's warning. Only the Linux `.deb` has been installed
-and run so far. A new version is a new download. From 0.0.4 on the app says in Settings when a
+first time, and Windows shows SmartScreen's warning. A script installed and started each of
+0.0.4's five files on a GitHub runner of its system, and each came up; it presses nothing in
+the window, and no person has opened the macOS or the Windows installer yet. The files of
+0.0.3 were not started. A new version is a new download. From 0.0.4 on the app says in Settings when a
 newer one is out (it asks GitHub once a day, which Settings turns off) and installs nothing by
 itself; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
 

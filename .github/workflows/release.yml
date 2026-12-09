@@ -32,9 +32,6 @@ jobs:
           - name: macOS (Apple silicon)
             runner: macos-15
             bundles: dmg
-          - name: macOS (Intel)
-            runner: macos-15-intel
-            bundles: dmg
           - name: Windows (x64)
             runner: windows-latest
             bundles: nsis

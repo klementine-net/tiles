@@ -153,8 +153,12 @@ an agent was given stay valid.
   - A real display (NVIDIA and Wayland) has shown the window with the system's title bar,
     which the row of tabs has since replaced.
   - Moving and resizing the window by its own row could not be tried on the virtual display.
-  - macOS and Windows (the code for their title bar, the Dock and the tray is written and
-    never run).
+  - macOS and Windows: a script has started the app on both (Packages), and a picture of each
+    screen shows the window with its row of tabs and Home. Never tried there: the Dock, the
+    tray, moving the window by its row, the row's own keys, closing and coming back. In the
+    pictures of the Mac's window the system's three buttons stand higher than the row's keys,
+    and in the rail's head, where the other systems show the wordmark, there is only a small
+    mark beside them.
 
 ## Packages
 
@@ -183,9 +187,12 @@ server and its database together (`taskkill /T`), and the server reads a process
 through PowerShell, where other systems use `ps`.
 
 The installers are made by `.github/workflows/release.yml` on GitHub's runners, one per system
-(Linux x64: `.deb` and AppImage; macOS on Apple silicon and on Intel: `.dmg`; Windows x64: an
-NSIS installer). A tag `v*` makes a draft release with them, which the maintainer publishes; a
-run started by hand keeps them on the run.
+(Linux x64: `.deb` and AppImage; macOS on Apple silicon: `.dmg`; Windows x64: an NSIS
+installer). A tag `v*` makes a draft release with them, which the maintainer publishes; a run
+started by hand keeps them on the run. No installer is made for a Mac with an Intel processor
+any more. The builds of 0.0.1 to 0.0.4 made one, and the notice of a new version reads a
+release's number only: an app installed from one of them will name a newer version that has
+no file for that Mac.
 
 Each installer is then installed and started on a runner of its system, on a new data folder
 (`scripts/start-package.mjs`). The release build does it with what it has just built, on the
@@ -273,12 +280,32 @@ browser's download does.
     0.0.4's changes and without them (4 of 12 runs, and 2 of 6 on the commit before the new
     look): after Ctrl+A its Backspaces can start before the caret has left the selection, and
     then they delete the whole document.
-- **Built, not run:** the workflow made the installers of all four releases (0.0.1 to 0.0.4:
-  the `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without
-  an error in a build. For 0.0.3 the Apple silicon job was cancelled before it began, because
-  GitHub had no runner free for it, and built on a second start. Nobody has started the macOS
-  and Windows installers or the AppImage yet, and no `.deb` the workflow made either: the
-  ones installed for 0.0.2 and 0.0.3 were built on the machine they ran on.
+- **Built:** the workflow made the installers of all four releases (0.0.1 to 0.0.4: the
+  `.deb`, the AppImage, both `.dmg` and the Windows installer), all four runners without an
+  error in a build. For 0.0.3 the Apple silicon job was cancelled before it began, because
+  GitHub had no runner free for it, and built on a second start. The `.deb` files installed
+  for 0.0.2 and 0.0.3 were built on the machine they ran on, not by the workflow.
+- **Started by a script, on GitHub's runners:** the five files of 0.0.4's draft were installed
+  and started by `start.yml`, each on a runner of its system that had built nothing (Ubuntu
+  22.04, macOS 15 on Apple silicon and on Intel, Windows); each file's SHA-256 in the run is
+  the draft's. All five came up on a new data folder. The Node each package carries ran its
+  server, which fetched the database program for its system (the AppImage, started second on
+  its runner, found it kept), started it, pushed the functions and answered with the app's
+  page 6 to 21 seconds after the start; the package's window had run the app at most two
+  seconds later. A picture of each screen shows the window with its row of tabs and Home. No
+  person started them, nothing was pressed in a window, and the warning for an unsigned app
+  did not come up there. The packages of 0.0.1 to 0.0.3 were not started.
+- **Started inside a build:** a build started by hand (no tag, so no release) installed and
+  started what it had just made on the runner that made it: the `.deb` and the AppImage on
+  Linux, the installer on Windows and, while it was still built, the `.dmg` for an Intel Mac.
+  All four came up, by the same three things as above. The Apple silicon job of that build
+  did not begin: GitHub had no runner free for it.
+- **A Mac's app in a folder reached through a link** does not find the files it carries: the
+  window's framework refuses to say where the program is when its path has a link in it, the
+  shell then looks where it was built, and the window says that Tiles couldn't start, without
+  the reason. The script's first two runs put the app into the system's temporary folder,
+  which a Mac reaches through one (`/var`), and both `.dmg` failed there for that reason
+  alone. `/Applications` has no link on its way.
 - **Not yet:** the packages are not signed: macOS asks for the app to be opened from Privacy &
   Security the first time, and Windows shows SmartScreen's warning. Signing needs a paid
   developer account for each system. The app does not update itself: it says when a newer
