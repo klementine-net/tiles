@@ -5,6 +5,8 @@ make together. People write in the browser, agents read and change the same tile
 everyone sees the others live: who is here, and where their caret, their cell or their pointer
 is, each person in a colour of their own.
 
+![A document in the Tiles desktop app: tabs along the top, the sidebar, a comment beside the passage it is about, and at the foot the agent that changed the document last](docs/img/window-document.webp)
+
 > [!WARNING]
 > **Early development.** Tiles is young and growing fast: what it keeps and the tools agents
 > call may change between versions. It runs on one computer today; teams are the next step
@@ -58,9 +60,23 @@ A **tile** is one thing a team works on. Every tile has a kind:
 
 Tiles is a SvelteKit app on [Convex](https://www.convex.dev).
 
+## Get the desktop app
+
+Each [release](https://github.com/klementine-net/tiles/releases/latest) has an installer for
+macOS (Apple silicon and Intel), Windows and Linux (a `.deb` and an AppImage): download the
+file for your system and open it. The app needs nothing else on the computer. Its first start
+fetches the database program (50 to 65 MB), and what you make is kept in a folder on your
+computer.
+
+The installers are not signed: macOS asks for the app to be opened from Privacy & Security the
+first time, and Windows shows SmartScreen's warning. Only the Linux `.deb` has been installed
+and run so far. A new version is a new download. The versions after 0.0.3 say in Settings when
+a newer one is out (they ask GitHub once a day, which Settings turns off) and install nothing
+by themselves; 0.0.3 does not look. [docs/desktop.md](docs/desktop.md)
+
 ## Run it
 
-Node 24.13 or newer and pnpm 11.
+From source, with Node 24.13 or newer and pnpm 11:
 
 ```sh
 pnpm install
@@ -108,9 +124,8 @@ pnpm desktop       # builds the shell with cargo and opens the window
 
 A Tauri window around the one server, with tabs: one page of the app per tab. Closed, it stays in
 the tray, so your agents still reach it. It needs Rust.
-`pnpm desktop:package` makes the installers for the system it runs on, and each
-[release](https://github.com/klementine-net/tiles/releases) has the ones for macOS, Windows and
-Linux attached; only the Linux package has been run so far. [docs/desktop.md](docs/desktop.md)
+`pnpm desktop:package` makes the installers for the system it runs on; the ones attached to a
+release are built the same way, one system each. [docs/desktop.md](docs/desktop.md)
 
 ## Connect an agent
 
