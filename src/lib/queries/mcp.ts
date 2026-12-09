@@ -122,7 +122,7 @@ function capped(res: Response, max: number): Response {
 /** A session with one server: open it, then list its tools or call one. */
 export class McpSession {
 	#o: Required<Omit<McpOptions, 'token'>> & { token?: string };
-	#client = new Client({ name: 'tiles', version: '0.0.3' }, { listMaxPages: MAX_TOOL_PAGES });
+	#client = new Client({ name: 'tiles', version: '0.0.4' }, { listMaxPages: MAX_TOOL_PAGES });
 	#transport: StreamableHTTPClientTransport;
 	/** Every request that has not answered yet, with what ends it. */
 	#inFlight = new Map<Promise<void>, () => void>();
