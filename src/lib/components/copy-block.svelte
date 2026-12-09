@@ -31,7 +31,7 @@
 	<svelte:element
 		this={words ? 'p' : 'code'}
 		class={[
-			'block w-full rounded-sm bg-cream-sunk p-3 wrap-anywhere whitespace-pre-wrap select-all',
+			'block w-full rounded-sm bg-cream-recess p-3 wrap-anywhere whitespace-pre-wrap select-all',
 			words ? 'text-body' : 'font-mono text-caption'
 		]}>{text}</svelte:element
 	>

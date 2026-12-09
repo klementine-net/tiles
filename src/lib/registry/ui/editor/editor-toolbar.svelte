@@ -16,7 +16,7 @@
 				charcoal: [
 					'bg-charcoal-surface text-charcoal-ink',
 					'[--cream-ink:var(--charcoal-ink)] [--cream-ink2:var(--charcoal-ink2)] [--cream-ink3:var(--charcoal-ink2)]',
-					'[--cream-strong:var(--charcoal-sunk)] [--cream-sunk:var(--charcoal-inset)] [--cream-edge:var(--charcoal-sunk)]',
+					'[--cream-strong:var(--charcoal-sunk)] [--cream-sunk:var(--charcoal-inset)] [--cream-recess:var(--charcoal-inset)] [--cream-edge:var(--charcoal-sunk)]',
 					'[--focus-ring:var(--charcoal-accent)] [--sky-ink:var(--charcoal-accent)]'
 				]
 			}

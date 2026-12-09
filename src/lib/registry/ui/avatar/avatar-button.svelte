@@ -30,7 +30,7 @@
 	 *
 	 * @example
 	 * <AvatarButton aria-label="Konto: Ada Lovelace">
-	 * 	<Avatar><AvatarFallback>SL</AvatarFallback></Avatar>
+	 * 	<Avatar><AvatarFallback>AL</AvatarFallback></Avatar>
 	 * </AvatarButton>
 	 */
 	let {

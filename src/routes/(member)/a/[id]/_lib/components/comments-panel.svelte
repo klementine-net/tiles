@@ -301,7 +301,7 @@
 	.tell .words {
 		padding: 8px 10px;
 		border-radius: 10px;
-		background: var(--cream-sunk);
+		background: var(--cream-recess);
 		color: var(--cream-ink);
 		font-size: var(--text-label);
 		line-height: 1.45;

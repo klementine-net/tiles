@@ -6,7 +6,7 @@
 	/**
 	 * DialogFooter: the actions. Put the dismissing one first and the committing one last: on a
 	 * narrow dialog they stack full width with the committing one on top; from 352px they share one
-	 * row at the end, the committing one last. One primary (the accent key) at most.
+	 * row at the end, the committing one last. One primary (the accent fill) at most.
 	 *
 	 * @example
 	 * <DialogFooter>

@@ -22,14 +22,14 @@ const ON = [
 /*
  * The segmented group (one of a few, type="single"): the Tabs' look at the bar's scale. The group
  * is the cream recess, a capsule 36px across (2px around 32px segments), so it sits in the bar
- * without growing it; the picked segment is the control's one moving piece, a key (bg-key, shadow-key), the
+ * without growing it; the picked segment is flat as a Button is (bg-key and the fine line, shadow-line), the
  * others bare ink 2 that deepens to full ink on hover (no wash: the recess is already that colour).
  * The ::before still stretches each segment to 44px to touch. In a disabled group the track fades
  * once, as a whole, so the segments do not fade a second time.
  */
 const SEGMENT = [
 	'data-[state=on]:bg-key data-[state=on]:text-cream-ink enabled:data-[state=on]:hover:text-cream-ink',
-	'data-[state=on]:shadow-key enabled:data-[state=off]:hover:bg-transparent',
+	'data-[state=on]:shadow-line enabled:data-[state=off]:hover:bg-transparent',
 	'[[data-disabled]>&]:disabled:opacity-100'
 ];
 const SEGMENT_SIZE: Record<ToggleSize & string, string> = {

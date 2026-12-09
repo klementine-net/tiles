@@ -29,7 +29,7 @@
 {#if copier.failed}
 	<!-- the clipboard refused: the prompt itself, one click selects all of it -->
 	<p
-		class="order-first w-full rounded-sm bg-cream-sunk p-3 text-body wrap-anywhere text-cream-ink select-all"
+		class="order-first w-full rounded-sm bg-cream-recess p-3 text-body wrap-anywhere text-cream-ink select-all"
 	>
 		{words}
 	</p>

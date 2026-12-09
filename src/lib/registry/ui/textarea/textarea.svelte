@@ -4,7 +4,7 @@
 	import { cn, type WithElementRef } from '#lib/utils.js';
 
 	/**
-	 * Textarea: the multi-line field, the same recessed well as the Input (crisp 1px top edge, a
+	 * Textarea: the multi-line field, the same flat field as the Input (the recess fill, a fine line, a
 	 * sky caret, `aria-invalid` rings it in ink, never red), three lines of body type tall.
 	 * Without an `aria-invalid` of yours, the browser's own validation (`required`, `minlength`)
 	 * rings it once it was left wrong or a submit was tried, and sets `aria-invalid` with it.

@@ -21,8 +21,10 @@
 	 * every delete, inside the dialog that asks („Löschen“, „Papierkorb leeren“, „Konto löschen“).
 	 * The trigger that opens that dialog stays quiet. One primary per view.
 	 *
-	 * A Button stands on its own, so primary, secondary and destructive are keys (`shadow-key`:
-	 * lit from above in dark, a fine shadow in light). Quiet is text and stays flat.
+	 * A Button is flat (2026-12-07; until then the filled weights were keys, `shadow-key`): primary,
+	 * secondary and destructive are a fill with the fine line (`shadow-line`), never lit from above
+	 * and never over a drop. The line is what keeps the white secondary on a white card, and it
+	 * takes ink 2 under `prefers-contrast: more`. Quiet is text.
 	 */
 	export const buttonVariants = tv({
 		base: [
@@ -36,17 +38,25 @@
 		],
 		variants: {
 			variant: {
-				/** The accent key: the committing action („Erstellen“). Light blue with navy ink in dark, navy with pale ink in light. */
-				primary: `bg-accent text-accent-ink shadow-key ${HOVER}:bg-accent-hover`,
-				/** The rose key: deletes something. A pale red wash with a red word, careful without shouting. */
-				destructive: `bg-danger-surface text-danger-ink shadow-key ${HOVER}:bg-danger-hover`,
-				/** The plain key: a touch lighter than the card in dark, white in light. */
-				secondary: `bg-key text-cream-ink shadow-key ${HOVER}:bg-key-hover`,
+				/** The accent fill: the committing action („Erstellen“). The page's ink: light ink on the dark ground, dark ink on paper. */
+				primary: `bg-accent text-accent-ink shadow-line ${HOVER}:bg-accent-hover`,
+				/** The rose fill: deletes something. A pale red wash with a red word, careful without shouting. */
+				destructive: `bg-danger-surface text-danger-ink shadow-line ${HOVER}:bg-danger-hover`,
+				/** The plain fill: a touch lighter than the card in dark, white in light. */
+				secondary: `bg-key text-cream-ink shadow-line ${HOVER}:bg-key-hover`,
 				/** Text, flat: the least weight („Alle anzeigen“, „Abbrechen“ in a bar, „‹ Einstellungen“). A soft tint on hover. */
 				quiet: `bg-transparent text-cream-ink ${HOVER}:bg-cream-strong`
 			},
 			size: {
-				default: 'h-12 px-6 text-body font-semibold',
+				/*
+				 * default is 44px, the icon button's height, so a text button and an icon button beside it
+				 * are one row (48px with 24px sides until 2026-12-08: too much air around the label).
+				 * Side padding follows the air above the label, not the height: about 1.6 times it (the
+				 * golden ratio, rounded to the 2px grid), so a label sits in one even ring of air at every
+				 * size. Line box in px at the touch density: 44 − 24 → 10 above → 16 at the sides;
+				 * 40 − 20 → 10 → 16; 28 − 16 → 6 → 10.
+				 */
+				default: 'h-11 px-4 text-body font-semibold',
 				/* Drawn 40px; the ::before stretches the hit area to 44px without moving the layout. */
 				sm: "h-10 gap-1.5 px-4 text-tab before:absolute before:inset-x-0 before:-inset-y-0.5 [&_svg:not([class*='size-'])]:size-4.5",
 				/* Inline in a row, 28px (Try again beside a failed write, a row's link); the ::before reaches 44px. */
@@ -77,10 +87,11 @@
 	import { Spinner } from '#lib/registry/ui/spinner/index.js';
 
 	/**
-	 * Button: primary (the accent key), secondary (the plain key), destructive (the rose key) or quiet
-	 * (flat text), in sizes default (48px), sm (40px, a 44px hit area), xs (28px, inline in a row:
+	 * Button: primary (the accent fill), secondary (the plain fill), destructive (the rose fill) or
+	 * quiet (text), in sizes default (44px, the icon button's height), sm (40px, a 44px hit area), xs (28px, inline in a row:
 	 * Try again, a row's link; a 44px hit area), icon (a 44px circle) and icon-sm (a 32px circle
-	 * in the chrome; a 44px hit area). Always a pill. Pressing gives a little (scale 0.97).
+	 * in the chrome; a 44px hit area). Always a pill, always flat: a fill and its fine line, no
+	 * highlight and no drop. Pressing gives a little (scale 0.97).
 	 *
 	 * `loading` keeps the button's width: the label fades and shrinks out while a spinner fades in
 	 * over it. A loading button stays focusable, reports `aria-busy`, and swallows clicks. Under

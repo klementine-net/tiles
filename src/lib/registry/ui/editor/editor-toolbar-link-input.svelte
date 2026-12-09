@@ -77,7 +77,7 @@
 		data-slot="editor-toolbar-link-input"
 		aria-invalid={invalid || undefined}
 		class={cn(
-			'h-9 w-64 min-w-0 rounded-full bg-cream-sunk px-3.5 text-body text-cream-ink shadow-well caret-sky-ink outline-none',
+			'h-9 w-64 min-w-0 rounded-full bg-cream-recess px-3.5 text-body text-cream-ink shadow-[inset_0_0_0_1px_var(--line)] caret-sky-ink outline-none',
 			'placeholder:text-cream-ink-3',
 			'aria-invalid:shadow-[inset_0_0_0_1.5px_light-dark(var(--cream-ink),var(--cream-ink2))]',
 			className

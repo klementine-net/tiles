@@ -4,8 +4,8 @@
 	import { cn } from '#lib/utils.js';
 
 	/**
-	 * CommandInput: the search field at the top, the Input's recessed well (sunk, a 1px edge along
-	 * its top) with a magnifier in ink 3, 6px inside the block so the well is md 14 in its lg 16
+	 * CommandInput: the search field at the top, the Input's flat field (the recess fill, a fine
+	 * line) with a magnifier in ink 3, 6px inside the block so the well is md 14 in its lg 16
 	 * (concentric). Typing filters the list. `bind:value` is the query.
 	 *
 	 * Focus lives here for as long as the command is open, so it draws no ring: the caret says
@@ -26,7 +26,7 @@
 <div data-slot="command-input-wrapper" class="shrink-0 p-1.5">
 	<div
 		data-slot="command-input-well"
-		class="flex h-12 items-center gap-2.5 rounded-md bg-cream-sunk px-3.5 shadow-well has-[input:focus-visible]:shadow-[inset_0_1px_2px_0_var(--well-inset),inset_0_0_0_1px_var(--focus-ring)]"
+		class="flex h-11 items-center gap-2.5 rounded-md bg-cream-recess px-3.5 shadow-[inset_0_0_0_1px_var(--line)] has-[input:focus-visible]:shadow-[inset_0_0_0_1px_var(--focus-ring)]"
 	>
 		<MagnifyingGlass class="size-5 shrink-0 text-cream-ink-3" aria-hidden="true" />
 		<CommandPrimitive.Input

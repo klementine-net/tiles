@@ -16,15 +16,19 @@
  *   - dark first: a warm near-black ground, cards a step lighter, fine warm lines for depth;
  *     light follows the same rules on warm paper
  *   - orange is Klementine's: her key, her stage, her face's disc, and the words that say when
- *     something happens (--clementine, --clementine-ink as text). Nothing else is orange.
- *   - the primary is ink: the strongest key is the ink of the page (dark ink on paper, light ink
- *     on the dark ground), never a second hue
+ *     something happens (--clementine, --clementine-ink as text; --clementine-mark where a browser
+ *     or an OS shows her outside our pages: the favicon, the app icons). Nothing else is orange.
+ *   - the primary is ink: the strongest button is the ink of the page (dark ink on paper, light
+ *     ink on the dark ground), never a second hue
  *   - one voice for display: Instrument Sans 600, tight (display, headline)
- *   - one test for elevation and density: is it one of many? A part of a set (rows, menu items,
- *     days, chips, tabs) is flat and may sit tight, its state a tint; a control on its own (a
- *     Button, the send key, a knob) is a key and stays roomy; a layer on top (popover, menu,
- *     dialog, drawer, toast, tooltip) is the only thing with a shadow, and in dark sits on its own
- *     lighter surface (--layer-surface)
+ *   - flat: a part of a set (rows, menu items, days, chips, tabs) is flat and may sit tight, its
+ *     state a tint; a Button on its own is flat too (a fill and the fine line, since 2026-12-07)
+ *     and keeps a full touch target; a field is flat as well (the recess fill and a fine line,
+ *     since 2026-12-07); so is a control's one moving piece (a knob, a thumb, the selected
+ *     segment: the key surface with a fine edge, in a track with a fine line, since 2026-12-08);
+ *     a layer on top (popover, menu, dialog, drawer, toast, tooltip, a composer docked over
+ *     content) is the only thing with a cast shadow, and in dark sits on its own lighter surface
+ *     (--layer-surface)
  *   - colour as a soft wash with its ink (badges, status), never a loud fill; overdue is amber, red
  *     only a dot or the delete wash; done is never struck through
  *   - generous rounding: pill buttons and segments, 14px fields, 16px cards and layers
@@ -85,12 +89,15 @@
 
 	/* ── cream: the neutral body of the app ─────────────────────────── */
 	--cream-surface: light-dark(#faf9f6, #262420);
-	/* the well a key sits in (fields, the switch, slider and segmented tracks): darker than what it
-	   sits in, with shadow-well. Only where a key (a caret, a knob, a thumb) sits inside. */
+	/* the track a knob or thumb runs in (the switch, slider and segmented tracks, the progress and
+	   meter tracks): darker than what it sits in, with a fine line inside it (inset 0 0 0 1px
+	   --line; no inner shadow since 2026-12-08). Only where a knob, a thumb or a range sits
+	   inside. Not a field: a field is flat, on --cream-recess. */
 	--cream-sunk: light-dark(#ebe7de, #151412);
-	/* the flat recess: a recessed area that holds no key (an off toggle, a sunk row, the sidebar, a
+	/* the flat recess: a field (Input, Select, Textarea, the composer; with a fine line inside, no
+	   shadow) and a recessed area that holds no key (an off toggle, a sunk row, the sidebar, a
 	   board column, a placeholder tile). A gentle step between the page and the card in dark, never
-	   the deep well; in light the same paper as the well. */
+	   the deep track fill; in light the same paper as the track. */
 	--cream-recess: light-dark(#ebe7de, #211f1b);
 	/* the tint for hover, selected and current (a row, a segment, a menu item); an avatar's block */
 	--cream-strong: light-dark(#ebe7de, #2e2b26);
@@ -103,22 +110,30 @@
 	--cream-edge: light-dark(#e2ddd0, #34312b);
 
 	/*
-	 * ── the key: a control that stands on its own (a Button, the send key in a field, the knob of a
-	 * switch or slider, the selected segment's thumb). Dark: a touch lighter than the card, lit from
-	 * above (a 1px warm-white top highlight) over a soft drop. Light: white on a fine shadow with a
-	 * quiet bottom edge. Never on a part of a set (rows, menu items, days, chips).
+	 * ── the key surface: a secondary Button, and a control's one moving piece in its track (the
+	 * selected segment's thumb, the dial's knob, a pressed toolbar tool). Dark: a touch lighter
+	 * than the card. Light: white. Flat everywhere: the surface with the fine line (shadow-line),
+	 * neither a highlight nor a drop (a Button since 2026-12-07, the moving pieces since
+	 * 2026-12-08). Never on a part of a set (rows, menu items, days, chips).
 	 */
 	--key-surface: light-dark(#ffffff, #3a3731);
 	--key-hover: light-dark(#faf9f6, #423f38);
+	/*
+	 * Legacy, values unchanged: the lit key's highlight and drop and the well's inner shadow (the
+	 * look until 2026-12-08). No component here draws with them any more; they stay because apps
+	 * use them in their own code (shadow-key, shadow-well, var(--key-shadow)). Don't use them in
+	 * new work.
+	 */
 	--key-highlight: light-dark(rgb(255 255 255 / 0), rgb(255 248 235 / 0.08));
 	--key-shadow: light-dark(rgb(36 35 29 / 0.16), rgb(0 0 0 / 0.5));
-	/* the well a key or knob sits in: its fine inner shadow at the top */
 	--well-inset: light-dark(rgb(36 35 29 / 0.1), rgb(0 0 0 / 0.38));
 	/*
-	 * the knob: a key that is a control's one moving piece on its track (a slider thumb). A white
-	 * key alone is 1.2:1 on the pale well, so in light it takes an ink-2 edge (5.8:1); in dark the
-	 * face itself is ink 2 and the edge stays the fine line. shadow-key draws `--key-edge` where a
-	 * part sets it (the knob sets it to --knob-edge), the fine line everywhere else.
+	 * the knob: a control's one moving piece that slides on its track (a switch knob, a slider
+	 * thumb). A white knob alone is 1.2:1 on the pale track, so in light it takes an ink-2 edge
+	 * (5.8:1); in dark the slider's face itself is ink 2 (the switch's ink 3 while off) and the
+	 * edge stays the fine line. A knob draws its 1px edge in `--key-edge` where a part sets it
+	 * (the slider sets it to --knob-edge; the switch reads --knob-edge itself), the fine line
+	 * everywhere else.
 	 */
 	--knob-surface: light-dark(var(--key-surface), var(--cream-ink2));
 	--knob-edge: light-dark(var(--cream-ink2), var(--line));
@@ -142,6 +157,19 @@
 	--clementine: light-dark(#f26b1d, #f26b1d);
 	--clementine-ink: light-dark(#a94609, #f47b33);
 	--on-clementine: light-dark(#24231d, #24231d);
+	/*
+	 * ── clementine-mark: the same orange where a browser or an OS shows her outside our pages
+	 * (4 Dec 2026): the favicon and every app icon (web, desktop, iOS, Android), nothing
+	 * else. A mark of hers on a page, however small, stays --clementine: there the page sets the
+	 * surround, so no Tailwind utility exposes the mark. Why: the brand orange sits on the sRGB
+	 * saturation ceiling for its hue at lightness 0.68; as a field it glows, but a small patch of
+	 * it on a brighter surround (a light tab strip, a light wallpaper, next to bright neighbours)
+	 * reads darker than its surround, which is what the eye calls brown. The mark lifts lightness
+	 * to 0.74 (+29 % luminance), turns the hue 5° toward yellow to stay at 94 % of the brand
+	 * chroma, and keeps the ink face at better contrast (APCA 53 against 44). Both themes the
+	 * same, like the fill. Study: "Clementine Icon Orange" (Claude artifact, 4 Dec 2026).
+	 */
+	--clementine-mark: light-dark(#ff8432, #ff8432);
 
 	/* ── sky: the accent's wash (a selected or current row's tint, an info note). In v3 the accent is
 	   ink, so its wash is the warm neutral wash; the name stays so no consumer breaks. ─── */
@@ -731,19 +759,28 @@
 	--spacing-hit: calc(var(--spacing) * 11);
 
 	/*
-	 * elevation, by one test: is it one of many?
+	 * elevation: flat. Only what floats casts a shadow.
 	 *   - part of a set (rows, menu items, days, chips, tabs, toolbar tools): flat. shadow-line at
 	 *     most (a card's fine edge); state is a tint, never height.
-	 *   - on its own (a Button, the send key, a knob, the selected segment's thumb): shadow-key. A key
-	 *     inside a field or track sits in a well (shadow-well): depth always comes as that pair.
-	 *   - floating (popover, menu, dialog, drawer, toast, tooltip, hover card): shadow-float or a
-	 *     sheet, on bg-layer (the layer surface). Nothing else blurs.
+	 *   - a Button on its own (primary, secondary, destructive, the send button in a field): flat
+	 *     too, a fill with shadow-line. Never shadow-key.
+	 *   - a field (Input, Select, Textarea, DateField, the composer): flat. bg-cream-recess and a
+	 *     fine line inside it (inset 0 0 0 1px --line), no inner shadow. Never shadow-well.
+	 *   - a control's one moving piece (a knob, the selected segment's thumb): flat as well. The key
+	 *     or knob surface with a fine edge (shadow-line; a knob's edge is --knob-edge), in a track:
+	 *     bg-cream-sunk and a fine line inside it (inset 0 0 0 1px --line). Never shadow-key, never
+	 *     shadow-well, no highlight and no drop.
+	 *   - floating (popover, menu, dialog, drawer, toast, tooltip, hover card, a composer docked
+	 *     over content: `floating`): shadow-float or a sheet, on bg-layer (the layer surface).
+	 *     Nothing else blurs.
 	 */
-	/* line: the fine edge of a flat surface (a card, a panel). A ring, so it never moves the layout. */
+	/* line: the fine edge of a flat surface (a card, a panel, a Button). A ring, so it never moves the layout. */
 	--shadow-line: 0 0 0 1px var(--line);
-	/* key: lit from above in dark (a warm-white top highlight), a fine shadow and quiet bottom edge in light */
+	/* key (legacy, value unchanged; no component here uses it since 2026-12-08, apps' own code may): lit
+	   from above in dark (a warm-white top highlight), a fine shadow and quiet bottom edge in light */
 	--shadow-key: inset 0 1px 0 0 var(--key-highlight), 0 0 0 1px var(--key-edge, var(--line)), 0 1px 2px 0 var(--key-shadow);
-	/* well: a field or track, darker than its surface, with a fine inner shadow at the top */
+	/* well (legacy, value unchanged; no component here uses it since 2026-12-08, apps' own code may): a
+	   fine inner shadow at the top of a track. A track now takes the plain inset line instead. */
 	--shadow-well: inset 0 1px 2px 0 var(--well-inset), inset 0 0 0 1px var(--line);
 	/* float: what lies on top. The strong line plus two soft layers, stronger in dark. */
 	--shadow-float: 0 0 0 1px var(--line-strong),

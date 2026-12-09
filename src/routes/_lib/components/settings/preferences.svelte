@@ -186,7 +186,7 @@
 				</p>
 				{#if link.failed}
 					<!-- the clipboard refused: the address itself, one click selects all of it -->
-					<p class="w-full rounded-sm bg-cream-sunk p-2 text-caption wrap-anywhere select-all">
+					<p class="w-full rounded-sm bg-cream-recess p-2 text-caption wrap-anywhere select-all">
 						{RELEASES_PAGE}
 					</p>
 					<p role="alert" class="text-caption text-danger-ink">{m.copy_failed()}</p>
