@@ -326,9 +326,14 @@ after 0.0.4. Whoever would rather open an issue finds a form on GitHub
   service, and its form was filled in in headless Chrome with the send answered there. The
   live address was asked only what it refuses before it sends anything (a body that is not
   JSON by its type, nothing written, no app named, an address that is none) and answered each
-  with its code.
-  **Not checked:** no report has been sent: none from the app to the site, none from the
-  site's form, and no email has arrived anywhere. A copy on a host has sent none either; on Cloudflare a
+  with its code. One report went all the way (12 December 2026): an agent pressed „Send report“
+  once in headless Chrome on the development server, with no address given and nothing
+  answered inside the test; the server sent it on, the site answered that it was sent, the
+  dialog thanked, and the maintainer found the email in the inbox. Two before it came back
+  „not sent“, because the site's email service refused the address it then sent to.
+  **Not checked:** a report from an installed app (with its server's system and log lines)
+  has not been sent, nor one from the site's form, nor one with an address to answer, so the
+  reply going to that address was not seen. A copy on a host has sent none either; on Cloudflare a
   Worker that asks an address in its own zone reaches that zone's origin server and no other
   Worker, unless `global_fetch_strictly_public` is set, and then the form says „not sent“ and
   names the page. The shell that opens this page was compiled and tested on Linux only (the
