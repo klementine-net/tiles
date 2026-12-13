@@ -19,10 +19,12 @@
 		DialogContent,
 		DialogTitle
 	} from '#lib/registry/ui/dialog/index.js';
+	import { FieldSeparator } from '#lib/registry/ui/field/index.js';
 	import { Skeleton } from '#lib/registry/ui/skeleton/index.js';
 	import ShortcutsList from '#lib/shell/shortcuts-list.svelte';
 	import { userOf, type Viewer } from '#lib/viewer.js';
 	import { closeSettings, openSettings, takeReopen, type SettingsSection } from '../../settings.js';
+	import AgentClash from './agent-clash.svelte';
 	import AgentTokens from './agent-tokens.svelte';
 	import Connections from './connections.svelte';
 	import Members from './members.svelte';
@@ -163,8 +165,10 @@
 					<div hidden={section !== 'members'}>
 						<Members workspaceId={account.state.workspaceId} {invites} />
 					</div>
-					<div hidden={section !== 'agents'}>
+					<div hidden={section !== 'agents'} class="flex flex-col gap-6">
 						<AgentTokens workspaceId={account.state.workspaceId} />
+						<FieldSeparator />
+						<AgentClash clash={me.data === undefined ? undefined : (me.data?.clash ?? null)} />
 					</div>
 					<div hidden={section !== 'connections'}>
 						<Connections workspaceId={account.state.workspaceId} />

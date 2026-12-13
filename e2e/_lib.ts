@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { examplePage } from '../src/lib/kinds/page/example.ts';
 
 /*
@@ -229,3 +229,48 @@ export const content = {
 		}
 	}
 };
+
+/** An agent of the test's own: a token made in Settings, and its calls at the agents' door. */
+export async function connectAgent(page: Page, request: APIRequestContext, called: string) {
+	await page
+		.getByRole('navigation', { name: 'Tiles' })
+		.getByRole('button', { name: 'Settings' })
+		.click();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	await settings.getByRole('button', { name: 'Agents' }).click();
+	await settings.locator('#token-name').fill(called);
+	await settings.getByRole('button', { name: 'Create token' }).click();
+	const lines = await settings
+		.getByText(/Bearer tiles_[\w-]+/)
+		.first()
+		.innerText();
+	const token = /Bearer (tiles_[\w-]+)/.exec(lines)![1];
+	await page.keyboard.press('Escape');
+	await expect(settings).toBeHidden();
+	return {
+		async call(tool: string, args: object) {
+			const answer = await request.post('/mcp', {
+				headers: { Authorization: `Bearer ${token}` },
+				data: {
+					jsonrpc: '2.0',
+					id: 1,
+					method: 'tools/call',
+					params: { name: tool, arguments: args }
+				}
+			});
+			return (await answer.json()).result.structuredContent;
+		},
+		/** The token is revoked again, so the workspace is as it was. */
+		async leave() {
+			await page
+				.getByRole('navigation', { name: 'Tiles' })
+				.getByRole('button', { name: 'Settings' })
+				.click();
+			await settings.getByRole('button', { name: 'Agents' }).click();
+			const row = settings.locator('[data-slot="item"]').filter({ hasText: called });
+			await row.getByRole('button', { name: 'Revoke' }).click();
+			await expect(row.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
+			await page.keyboard.press('Escape');
+		}
+	};
+}

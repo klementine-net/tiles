@@ -47,7 +47,12 @@ a new kind is checked there without a line of its own.
   An edit is worked out on the artifact as it is now. With `baseRev` (the `rev` of the agent's
   last read) it is refused (`changed_since_read`) when it would write over a record that
   changed since; it never touches records it did not name or imply. An agent and a person can
-  work on one artifact at once. Known limit: the check looks at records that are there
+  work on one artifact at once. The refusal names what changed (a cell by its address, a card
+  by its name, a block or a shape by its id) and tells the agent to read again and decide; a
+  person can have their agents told something else instead, in Settings, Agents („When your
+  agent’s edit clashes“: `account.setClash`, `agent.clashNote`), and those words go with the
+  refusal (`changedSinceDetail`, `src/lib/live/conflict.ts`; `tests/clash.test.ts` holds both
+  texts letter for letter, `e2e/clash.e2e.ts` the way from Settings to the refusal). Known limit: the check looks at records that are there
   (`src/lib/live/conflict.ts`). A record someone removed since the read (a cleared cell, a
   page's item taken away) has no revision any more, so an edit that writes it puts it back
   without a refusal. Cards and slides are named by id, so there such an edit answers

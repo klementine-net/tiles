@@ -19,6 +19,7 @@ export const ERROR_CODES = [
 	'token_invalid',
 	'token_too_short',
 	'name_invalid',
+	'clash_text_invalid',
 	// what a person names and files
 	'title_invalid',
 	'template_has_no_project',
@@ -142,6 +143,8 @@ export const LIMITS = {
 	projectName: 60,
 	/** A person's name, as they set it in Settings. */
 	personName: 60,
+	/** What a person's agents are told when their edit meets someone else's change. */
+	clashText: 500,
 	/** An artifact's title. */
 	title: 200,
 	/** How many records (shapes, cells) one live artifact holds. */

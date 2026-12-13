@@ -101,7 +101,13 @@ export default defineSchema({
 		nameChosen: v.optional(v.boolean()),
 		email: v.optional(v.string()),
 		picture: v.optional(v.string()),
-		createdAt: v.number()
+		createdAt: v.number(),
+		/**
+		 * What this person's agents are told when an edit of theirs is refused because someone
+		 * changed the same thing after they read it (`changed_since_read`). `on` false, or no
+		 * value: they read again and decide for themselves. The text is kept while it is off.
+		 */
+		clash: v.optional(v.object({ on: v.boolean(), text: v.string() }))
 	}).index('by_token_identifier', ['tokenIdentifier']),
 
 	/** The unit that owns everything and that a plan is sold to. */

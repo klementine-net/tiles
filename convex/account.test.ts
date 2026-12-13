@@ -79,3 +79,62 @@ describe('a name of their own', () => {
 		expect((await t.query(api.account.me, {}))?.name).toBe('Dev user');
 	});
 });
+
+describe('what an agent is told when its edit meets someone’s change', () => {
+	const TOKEN = 'tok_clash_0123456789abcdef0123456789';
+
+	test('nothing until the person asks; then their words, and none while it is off', async () => {
+		const t = convexTest(schema, modules);
+		const ada = signedIn(t, 'Ada');
+		const { workspaceId } = await ada.mutation(api.account.ensure, {});
+		await ada.mutation(api.tokens.create, { workspaceId, name: 'Agent', token: TOKEN });
+		const note = () => t.query(api.agent.clashNote, { token: TOKEN });
+
+		expect((await ada.query(api.account.me, {}))?.clash).toBeUndefined();
+		expect(await note()).toBeNull();
+
+		await ada.mutation(api.account.setClash, { on: true, text: '  Ask me first.  ' });
+		expect((await ada.query(api.account.me, {}))?.clash).toEqual({
+			on: true,
+			text: 'Ask me first.'
+		});
+		expect(await note()).toBe('Ask me first.');
+
+		// Off keeps the words for later, and the agent decides for itself again.
+		await ada.mutation(api.account.setClash, { on: false, text: 'Ask me first.' });
+		expect((await ada.query(api.account.me, {}))?.clash).toEqual({
+			on: false,
+			text: 'Ask me first.'
+		});
+		expect(await note()).toBeNull();
+	});
+
+	test('on needs 1 to 500 characters; off may be empty; a revoked token is told nothing', async () => {
+		const t = convexTest(schema, modules);
+		const ada = signedIn(t, 'Ada');
+		const { workspaceId } = await ada.mutation(api.account.ensure, {});
+		const tokenId = await ada.mutation(api.tokens.create, {
+			workspaceId,
+			name: 'Agent',
+			token: TOKEN
+		});
+
+		expect(await code(ada.mutation(api.account.setClash, { on: true, text: '   ' }))).toBe(
+			'clash_text_invalid'
+		);
+		expect(
+			await code(ada.mutation(api.account.setClash, { on: false, text: 'x'.repeat(501) }))
+		).toBe('clash_text_invalid');
+		expect(
+			await code(ada.mutation(api.account.setClash, { on: true, text: 'x'.repeat(500) }))
+		).toBe('ok');
+		expect(await code(ada.mutation(api.account.setClash, { on: false, text: '' }))).toBe('ok');
+		expect(await code(t.mutation(api.account.setClash, { on: false, text: '' }))).toBe(
+			'unauthenticated'
+		);
+
+		await ada.mutation(api.account.setClash, { on: true, text: 'Ask me first.' });
+		await ada.mutation(api.tokens.revoke, { tokenId });
+		expect(await code(t.query(api.agent.clashNote, { token: TOKEN }))).toBe('token_invalid');
+	});
+});

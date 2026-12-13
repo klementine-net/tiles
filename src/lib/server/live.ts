@@ -2,7 +2,7 @@ import { ConvexError } from 'convex/values';
 import { api } from '#convex/_generated/api.js';
 import type { Id } from '#convex/_generated/dataModel.js';
 import { LIMITS } from '#lib/errors.js';
-import { changedSince } from '#lib/live/conflict.js';
+import { changedSince, changedSinceDetail } from '#lib/live/conflict.js';
 import { ArtifactError } from '#lib/live/error.js';
 import type { LiveKind } from '#lib/kinds/records.js';
 import { AgentError, convex } from './agent-core.js';
@@ -98,9 +98,14 @@ export async function editLive<T>(o: {
 			const stale = changedSince({ put, remove }, revs, o.baseRev);
 			if (stale.length > 0) {
 				const names = stale.map((id) => o.name?.(id) ?? id);
+				// What the person who connected this agent asked for such a moment; without it (or
+				// when it cannot be asked) the agent decides for itself.
+				const note = await convex()
+					.query(api.agent.clashNote, { token: o.token })
+					.catch(() => null);
 				throw new ArtifactError(
 					'changed_since_read',
-					`Changed since rev ${o.baseRev}: ${names.join(', ')}. Read the ${o.kind} again, then decide.`
+					changedSinceDetail({ baseRev: o.baseRev, names, kind: o.kind, note })
 				);
 			}
 		}

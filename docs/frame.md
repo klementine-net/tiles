@@ -216,7 +216,10 @@ What surrounds every kind: where artifacts are, and how a person starts and file
   set by vite.config.ts). An installed desktop app also says there when a newer version is
   out, and has a last row that turns the looking off; the rail's Settings key then carries a
   small dot ([desktop.md](desktop.md), New versions). Before that row stands „Report a
-  problem“ (Reporting a problem, below). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
+  problem“ (Reporting a problem, below). Agents holds the workspace's tokens and, for the
+  person, what their agents are told when an edit of theirs meets someone's change: „Let it
+  decide“ (the default), or „Tell it“ with words of their own, kept when the field is left and
+  while it is off ([live.md](live.md), Agents). The rail's Settings key, `g s`, Home's gear key on a phone and Home's
   empty state open it (`src/routes/_lib/settings.ts`); the open section is
   `page.state.settings` (shallow routing), so Back closes it. A new language reloads the page
   and opens General again. On a phone it fills the screen, the sections in a row above.

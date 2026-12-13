@@ -12,3 +12,21 @@ export function changedSince(
 	const ids = [...written.put.map((record) => record.id), ...written.remove];
 	return ids.filter((id) => (revs.get(id) ?? 0) > baseRev);
 }
+
+/**
+ * What an agent is told when its edit is refused (`changed_since_read`): what changed since its
+ * read, and what to do now. Without a `note` it reads again and decides for itself; with one it
+ * reads again and is given what the person who connected it asked for such a moment
+ * (`account.setClash`), word for word.
+ */
+export function changedSinceDetail(o: {
+	baseRev: number;
+	names: readonly string[];
+	kind: string;
+	note?: string | null;
+}): string {
+	const changed = `Changed since rev ${o.baseRev}: ${o.names.join(', ')}.`;
+	return o.note
+		? `${changed} Read the ${o.kind} again. The person you work for asks: ${o.note}`
+		: `${changed} Read the ${o.kind} again, then decide.`;
+}

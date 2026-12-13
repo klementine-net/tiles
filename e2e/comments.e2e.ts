@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
+	connectAgent,
 	deleteForGood,
 	failOnPageErrors,
 	home,
@@ -45,51 +46,6 @@ async function send(page: Page, words: string) {
 	await expect(threads(page).filter({ hasText: words })).toBeVisible();
 }
 
-/** An agent of the test's own: a token made in Settings, and its calls at the agents' door. */
-async function agent(page: Page, request: APIRequestContext, called: string) {
-	await page
-		.getByRole('navigation', { name: 'Tiles' })
-		.getByRole('button', { name: 'Settings' })
-		.click();
-	const settings = page.getByRole('dialog', { name: 'Settings' });
-	await settings.getByRole('button', { name: 'Agents' }).click();
-	await settings.locator('#token-name').fill(called);
-	await settings.getByRole('button', { name: 'Create token' }).click();
-	const lines = await settings
-		.getByText(/Bearer tiles_[\w-]+/)
-		.first()
-		.innerText();
-	const token = /Bearer (tiles_[\w-]+)/.exec(lines)![1];
-	await page.keyboard.press('Escape');
-	await expect(settings).toBeHidden();
-	return {
-		async call(tool: string, args: object) {
-			const answer = await request.post('/mcp', {
-				headers: { Authorization: `Bearer ${token}` },
-				data: {
-					jsonrpc: '2.0',
-					id: 1,
-					method: 'tools/call',
-					params: { name: tool, arguments: args }
-				}
-			});
-			return (await answer.json()).result.structuredContent;
-		},
-		/** The token is revoked again, so the workspace is as it was. */
-		async leave() {
-			await page
-				.getByRole('navigation', { name: 'Tiles' })
-				.getByRole('button', { name: 'Settings' })
-				.click();
-			await settings.getByRole('button', { name: 'Agents' }).click();
-			const row = settings.locator('[data-slot="item"]').filter({ hasText: called });
-			await row.getByRole('button', { name: 'Revoke' }).click();
-			await expect(row.getByRole('button', { name: 'Revoke' })).toHaveCount(0);
-			await page.keyboard.press('Escape');
-		}
-	};
-}
-
 test('a deck: a comment on a slide, its pin, the agent’s answer, resolved; one on the whole deck', async ({
 	page,
 	request
@@ -97,7 +53,7 @@ test('a deck: a comment on a slide, its pin, the agent’s answer, resolved; one
 	test.setTimeout(120_000);
 	const title = name('Commented deck');
 	const id = await startTile(page, 'slides', title);
-	const claude = await agent(page, request, name('Agent'));
+	const claude = await connectAgent(page, request, name('Agent'));
 	await page.getByRole('button', { name: 'Add slide' }).click();
 	await writeSlide(page, ['# Prices', '- A slice: 4.20 EUR']);
 	const strip = page.getByRole('navigation', { name: 'Slides' });
@@ -353,7 +309,7 @@ test('a sheet, a board and a dashboard: a comment on the cells, a shape, a card'
 	// A sheet: about the selected cells, and a press on the thread selects them again.
 	const sheet = name('Commented sheet');
 	const sheetId = await startTile(page, 'sheet', sheet);
-	const claude = await agent(page, request, name('Agent'));
+	const claude = await connectAgent(page, request, name('Agent'));
 	/** What an agent is told a comment of the sheet is on. */
 	const told = async (n: number) => {
 		const read = await claude.call('comments_read', { artifactId: sheetId });
@@ -461,7 +417,7 @@ test('a kanban an agent made: a card dragged to another column, a comment on it,
 	test.setTimeout(120_000);
 	const title = name('Agent’s kanban');
 	await home(page);
-	const claude = await agent(page, request, name('Kanban agent'));
+	const claude = await connectAgent(page, request, name('Kanban agent'));
 
 	// The agent makes it, with ids of its own for what it will name again.
 	const made = await claude.call('kanban_create', {

@@ -310,6 +310,21 @@ export const liveCreate = mutation({
 	}
 });
 
+/**
+ * What the person who made this token asked their agents to do when an edit is refused because
+ * someone changed the same thing after the agent read it (`account.setClash`); null when they
+ * asked nothing, and the agent reads again and decides for itself.
+ */
+export const clashNote = query({
+	args: { token: v.string() },
+	returns: v.union(v.null(), v.string()),
+	handler: async (ctx, { token }) => {
+		const tok = await requireToken(ctx, token);
+		const clash = (await ctx.db.get('users', tok.createdBy))?.clash;
+		return clash?.on && clash.text ? clash.text : null;
+	}
+});
+
 /** A live artifact's records, each with the `rev` it last changed at, and the artifact's own `rev`. */
 export const liveRead = query({
 	args: { token: v.string(), artifactId: v.id('artifacts'), kind: liveKind },

@@ -25,6 +25,8 @@ export const me = query({
 			userId: v.id('users'),
 			name: v.string(),
 			picture: v.optional(v.string()),
+			/** What the person's agents are told when their edit meets someone's change (`setClash`). */
+			clash: v.optional(v.object({ on: v.boolean(), text: v.string() })),
 			workspaces: v.array(workspaceRow)
 		})
 	),
@@ -48,7 +50,13 @@ export const me = query({
 			}
 		}
 		workspaces.sort((a, b) => a.name.localeCompare(b.name));
-		return { userId: user._id, name: user.name, picture: user.picture, workspaces };
+		return {
+			userId: user._id,
+			name: user.name,
+			picture: user.picture,
+			clash: user.clash,
+			workspaces
+		};
 	}
 });
 
@@ -73,6 +81,33 @@ export const rename = mutation({
 			.unique();
 		if (!user) throw fail('user_unknown', 'Open the app once before you change your name.');
 		await ctx.db.patch('users', user._id, { name: kept, nameChosen: true });
+		return null;
+	}
+});
+
+/**
+ * What the caller's agents are told when an edit of theirs is refused because someone changed
+ * the same thing after they read it (`changed_since_read`, src/lib/server/live.ts). `on` false:
+ * they read again and decide for themselves, and the text is kept for later. `on` true: the
+ * text goes with the refusal, trimmed, 1 to `LIMITS.clashText` characters, else
+ * `clash_text_invalid`. Off with no text is the same as never set.
+ */
+export const setClash = mutation({
+	args: { on: v.boolean(), text: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { on, text }) => {
+		const identity = await callerIdentity(ctx);
+		if (!identity) throw fail('unauthenticated', 'Sign in required.');
+		const kept = text.trim();
+		if (kept.length > LIMITS.clashText || (on && !kept)) {
+			throw fail('clash_text_invalid', `Say it in 1 to ${LIMITS.clashText} characters.`);
+		}
+		const user = await ctx.db
+			.query('users')
+			.withIndex('by_token_identifier', (q) => q.eq('tokenIdentifier', identity.tokenIdentifier))
+			.unique();
+		if (!user) throw fail('user_unknown', 'Open the app once before you change a setting.');
+		await ctx.db.patch('users', user._id, { clash: { on, text: kept } });
 		return null;
 	}
 });
